@@ -50,6 +50,10 @@ export interface MenuRootProps<Payload = unknown> {
   handle?: MenuHandle<Payload> | undefined;
   triggerId?: string | null | undefined;
   defaultTriggerId?: string | null | undefined;
+  /** @internal set by Menu.SubmenuRoot */
+  isSubmenu?: boolean | undefined;
+  /** @internal set by ContextMenu.Root */
+  isContextMenu?: boolean | undefined;
   children?: Snippet<[{ payload: Payload | undefined }]> | Snippet | undefined;
 }
 
@@ -90,6 +94,7 @@ export interface MenuSubmenuTriggerProps extends BaseUIComponentProps<
 > {
   label?: string | undefined;
   disabled?: boolean | undefined;
+  nativeButton?: boolean | undefined;
   openOnHover?: boolean | undefined;
   delay?: number | undefined;
   closeDelay?: number | undefined;
@@ -215,6 +220,7 @@ export interface MenuCheckboxItemProps extends BaseUIComponentProps<'div', MenuC
     | undefined;
   disabled?: boolean | undefined;
   closeOnClick?: boolean | undefined;
+  nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
@@ -256,6 +262,7 @@ export interface MenuRadioItemProps extends BaseUIComponentProps<'div', MenuRadi
   label?: string | undefined;
   disabled?: boolean | undefined;
   closeOnClick?: boolean | undefined;
+  nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }
 

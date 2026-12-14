@@ -30,6 +30,7 @@ export interface NavigationMenuRootContextValue {
   readonly viewportElement: HTMLElement | null;
   readonly popupId: string;
   readonly stickIfOpen: boolean;
+  readonly rootElement: HTMLElement | null;
   setValue(
     nextValue: any,
     reason: NavigationMenuRootChangeEventReason,
@@ -43,6 +44,7 @@ export interface NavigationMenuRootContextValue {
   setPositionerElement(el: HTMLElement | null): void;
   setViewportElement(el: HTMLElement | null): void;
   registerTrigger(value: any, el: HTMLElement): () => void;
+  focusTriggerNext(): void;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
 }
 

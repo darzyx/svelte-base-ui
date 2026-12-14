@@ -15,6 +15,7 @@
   import { POPUP_COLLISION_AVOIDANCE } from '../../utils/popups/popupOpenState.js';
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
+  import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
   import {
     setMenuPositionerContext,
     useMenuRootContext,
@@ -43,6 +44,7 @@
   }: MenuPositionerProps = $props();
 
   const store = useMenuRootContext();
+  const menubar = useMenubarContext(true);
   const portalContext = usePopupPortalContext();
   const nodeId = useFloatingParentNodeId();
 
@@ -130,6 +132,13 @@
   });
 
   const showInternalBackdrop = $derived(store.mounted && trueModalNonHover);
+  const backdropCutout = $derived(
+    store.isContextMenu
+      ? null
+      : menubar && !store.nested
+        ? menubar.menubarElement
+        : store.activeTriggerElement,
+  );
 
   const renderProps = $derived([
     {
@@ -147,7 +156,7 @@
 </script>
 
 {#if showInternalBackdrop}
-  <InternalBackdrop inert={inertValue(!store.open)} cutout={store.activeTriggerElement} />
+  <InternalBackdrop inert={inertValue(!store.open)} cutout={backdropCutout} />
 {/if}
 <Render
   defaultTagName="div"

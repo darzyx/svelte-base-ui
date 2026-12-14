@@ -7,6 +7,7 @@ import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import { REASONS } from '../../internals/reasons.js';
 import type { Orientation } from '../../types/index.js';
+import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
 import {
   attachPreventUnmountOnClose,
@@ -37,6 +38,7 @@ export interface MenuStoreOptions<Payload = unknown> {
   highlightItemOnHover: () => boolean;
   closeParentOnEsc: () => boolean;
   nested: () => boolean;
+  isContextMenu?: () => boolean;
   floatingId: () => string;
   onOpenChange: (open: boolean, eventDetails: MenuRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
@@ -78,10 +80,11 @@ export class MenuStore<Payload = unknown> {
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
 
-  // O(1) item highlight state (keyed by item element identity)
+  // O(1) per-element highlight state via HighlightTracker
   #items: MenuItemEntry[] = [];
   #itemsDirty = false;
-  #highlightedElement = $state.raw<HTMLElement | null>(null);
+  #highlight = new HighlightTracker();
+  allowMouseUpTrigger = false;
 
   constructor(options: MenuStoreOptions<Payload>) {
     this.#options = options;
@@ -151,6 +154,10 @@ export class MenuStore<Payload = unknown> {
 
   get nested(): boolean {
     return this.#options.nested();
+  }
+
+  get isContextMenu(): boolean {
+    return this.#options.isContextMenu?.() ?? false;
   }
 
   get floatingId(): string {
@@ -278,13 +285,15 @@ export class MenuStore<Payload = unknown> {
   }
 
   get highlightedElement(): HTMLElement | null {
-    return this.#highlightedElement;
+    return this.#highlight.current;
+  }
+
+  isHighlighted(el: HTMLElement | null): boolean {
+    return this.#highlight.isHighlighted(el);
   }
 
   setHighlightedElement(el: HTMLElement | null, focus = false): void {
-    untrack(() => {
-      this.#highlightedElement = el;
-    });
+    this.#highlight.set(el);
     if (focus && el) {
       el.focus({ preventScroll: false });
     }
@@ -309,11 +318,9 @@ export class MenuStore<Payload = unknown> {
     return () => {
       const idx = this.#items.indexOf(entry);
       if (idx !== -1) this.#items.splice(idx, 1);
-      untrack(() => {
-        if (this.#highlightedElement === entry.element) {
-          this.#highlightedElement = null;
-        }
-      });
+      if (this.#highlight.current === entry.element) {
+        this.#highlight.set(null);
+      }
     };
   }
 
@@ -328,9 +335,10 @@ export class MenuStore<Payload = unknown> {
   }
 
   getActiveIndex(): number | null {
-    if (!this.#highlightedElement) return null;
+    const current = this.#highlight.current;
+    if (!current) return null;
     this.#ensureSorted();
-    const idx = this.#items.findIndex((i) => i.element === this.#highlightedElement);
+    const idx = this.#items.findIndex((i) => i.element === current);
     return idx === -1 ? null : idx;
   }
 
@@ -355,8 +363,9 @@ export class MenuStore<Payload = unknown> {
       return;
     }
 
-    const currentIdx = this.#highlightedElement
-      ? enabled.findIndex((i) => i.element === this.#highlightedElement)
+    const current = this.#highlight.current;
+    const currentIdx = current
+      ? enabled.findIndex((i) => i.element === current)
       : -1;
 
     let nextIdx: number;
@@ -429,11 +438,12 @@ export class MenuStore<Payload = unknown> {
   }
 
   clearAfterUnmount(): void {
+    this.#highlight.set(null);
+    this.allowMouseUpTrigger = false;
     untrack(() => {
       this.context.stickIfOpen = true;
       this.#openChangeReason = null;
       this.#preventUnmountingOnClose = false;
-      this.#highlightedElement = null;
       this.#activeTriggerId = null;
       if (this.context.triggerElements.size === 1) {
         const only = this.context.triggerElements.entries().next();

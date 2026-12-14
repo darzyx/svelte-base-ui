@@ -27,7 +27,7 @@
   let itemElement = $state.raw<HTMLElement | null>(null);
 
   const disabled = $derived(store.disabled);
-  const highlighted = $derived(itemElement !== null && store.highlightedElement === itemElement);
+  const highlighted = $derived(store.isHighlighted(itemElement));
   const resolvedLabel = $derived(labelProp ?? itemElement?.textContent?.trim() ?? '');
   const visible = $derived(filterCtx ? filterCtx.matchesLabel(resolvedLabel) : true);
 
@@ -48,6 +48,12 @@
         store.setOpen(false, createChangeEventDetails(REASONS.itemPress, event));
       }
     }
+  }
+
+  function onmouseup(): void {
+    if (disabled || !store.allowMouseUpTrigger) return;
+    store.allowMouseUpTrigger = false;
+    itemElement?.click();
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -107,6 +113,7 @@
       tabindex: highlighted ? 0 : -1,
       hidden: !visible ? true : undefined,
       onclick,
+      onmouseup,
       onkeydown,
       onmousemove,
       onmouseleave,

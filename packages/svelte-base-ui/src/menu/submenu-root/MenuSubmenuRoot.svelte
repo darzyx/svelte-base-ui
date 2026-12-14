@@ -13,4 +13,4 @@
   setMenuParentContext(parentStore);
 </script>
 
-<MenuRoot bind:open bind:triggerId modal={false} {...restProps} />
+<MenuRoot bind:open bind:triggerId modal={false} isSubmenu={true} {...restProps} />

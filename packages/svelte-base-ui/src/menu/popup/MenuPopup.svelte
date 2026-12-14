@@ -155,7 +155,8 @@
     {
       id: store.floatingId,
       role: 'menu',
-      'aria-orientation': store.orientation,
+      'aria-labelledby': store.activeTriggerId ?? undefined,
+      'aria-orientation': store.orientation !== 'vertical' ? store.orientation : undefined,
       ...FOCUSABLE_POPUP_PROPS,
       onkeydown,
     },
@@ -167,7 +168,7 @@
 <FloatingFocusManager
   context={store.floatingRootContext}
   openInteractionType={store.openMethod}
-  modal={store.modal}
+  modal={store.isContextMenu}
   disabled={!store.mounted || (store.nested && store.openChangeReason === REASONS.triggerHover)}
   initialFocus={() => popupElement}
   returnFocus={finalFocus}

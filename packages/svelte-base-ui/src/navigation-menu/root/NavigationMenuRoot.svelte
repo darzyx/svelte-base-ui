@@ -1,6 +1,9 @@
 <script lang="ts" generics="Value = any">
   import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { isHTMLElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
+  import { ownerDocument } from '../../utils/owner.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
@@ -11,12 +14,15 @@
   } from '../../utils/popups/popupOpenState.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
+    activeElement,
+    contains,
     createDismiss,
     createFloatingNodeId,
     FloatingNode,
     FloatingRootStore,
     FloatingTree,
     FloatingTreeStore,
+    getNextTabbable,
     useFloatingTree,
   } from '../../floating/index.js';
   import {
@@ -64,6 +70,13 @@
 
   const open = $derived(valueState.current != null);
 
+  const blockedReturnFocusReasons = new Set<string>([
+    REASONS.triggerHover,
+    REASONS.outsidePress,
+    REASONS.focusOut,
+  ]);
+
+  let rootElement = $state.raw<HTMLElement | null>(null);
   let popupElement = $state.raw<HTMLElement | null>(null);
   let positionerElement = $state.raw<HTMLElement | null>(null);
   let viewportElement = $state.raw<HTMLElement | null>(null);
@@ -71,6 +84,7 @@
   let activationDirection = $state<NavigationMenuActivationDirection>(null);
   let preventUnmountingOnClose = $state(false);
   let floatingInteractionProps = $state.raw<Record<string, any>>({});
+  let closeReason: NavigationMenuRootChangeEventReason | undefined;
 
   const triggers = new Map<any, HTMLElement>();
   const openTimer = new Timeout();
@@ -111,10 +125,12 @@
         activationDirection = nextRect.top >= prevRect.top ? 'down' : 'up';
       }
     } else if (nextValue == null) {
+      closeReason = reason;
       if (shouldPreventUnmount()) {
         preventUnmountingOnClose = true;
       }
     } else {
+      closeReason = undefined;
       preventUnmountingOnClose = false;
       activationDirection = null;
     }
@@ -159,6 +175,19 @@
       preventUnmountingOnClose = val;
     },
     onUnmount() {
+      const doc = ownerDocument(rootElement ?? popupElement);
+      const activeEl = activeElement(doc);
+      const isReturnFocusBlocked = closeReason ? blockedReturnFocusReasons.has(closeReason) : false;
+
+      if (
+        !isReturnFocusBlocked &&
+        isHTMLElement(activeTriggerElement) &&
+        (activeEl === doc.body || contains(popupElement, activeEl))
+      ) {
+        activeTriggerElement.focus({ preventScroll: true });
+      }
+
+      closeReason = undefined;
       activationDirection = null;
       onOpenChangeComplete?.(false);
     },
@@ -247,6 +276,9 @@
     get stickIfOpen() {
       return stickIfOpen;
     },
+    get rootElement() {
+      return rootElement;
+    },
     get onOpenChangeComplete() {
       return onOpenChangeComplete;
     },
@@ -304,7 +336,37 @@
         }
       };
     },
+    focusTriggerNext() {
+      if (activeTriggerElement) {
+        const next = getNextTabbable(activeTriggerElement);
+        setValue(null, REASONS.focusOut);
+        next?.focus();
+      }
+    },
   });
+
+  function onfocusout(event: FocusEvent): void {
+    if (!open) return;
+    const next = event.relatedTarget as Element | null;
+    if (!next) return;
+    if (contains(rootElement, next) || contains(popupElement, next) || contains(positionerElement, next)) {
+      return;
+    }
+    setValue(null, REASONS.focusOut, event);
+  }
+
+  const rootAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      rootElement = node;
+    });
+    return () => {
+      untrack(() => {
+        if (rootElement === node) {
+          rootElement = null;
+        }
+      });
+    };
+  };
 
   export function close(): void {
     setValue(null, REASONS.imperativeAction);
@@ -322,6 +384,7 @@
   const renderProps = $derived([
     {
       'data-orientation': orientation,
+      onfocusout,
     },
     restProps,
   ]);
@@ -336,6 +399,7 @@
       class={classProp}
       style={styleProp}
       bind:ref
+      attachment={rootAttachment}
       props={renderProps}
     >
       {@render children?.()}
@@ -351,6 +415,7 @@
         class={classProp}
         style={styleProp}
         bind:ref
+        attachment={rootAttachment}
         props={renderProps}
       >
         {@render children?.()}

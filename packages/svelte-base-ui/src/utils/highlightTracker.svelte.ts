@@ -1,13 +1,39 @@
-import { untrack } from 'svelte';
+import { createSubscriber } from 'svelte/reactivity';
 
 class HighlightSlot {
-  highlighted = $state(false);
+  #subscribe: () => void;
+  #update: (() => void) | undefined;
+  highlighted: boolean;
+
+  constructor(initial: boolean) {
+    this.highlighted = initial;
+    this.#subscribe = createSubscriber((update) => {
+      this.#update = update;
+      return () => {
+        this.#update = undefined;
+      };
+    });
+  }
+
+  read(): boolean {
+    this.#subscribe();
+    return this.highlighted;
+  }
+
+  write(next: boolean): void {
+    if (this.highlighted === next) {
+      return;
+    }
+    this.highlighted = next;
+    this.#update?.();
+  }
 }
 
 /**
  * O(1) per-element highlight tracker for large lists (Menu, Select, Combobox).
- * Each item reads only its own `HighlightSlot.highlighted` signal via `isHighlighted(el)`.
- * Moving highlight from `prev` to `next` updates at most two reactive slots regardless of list size.
+ * Each item reads only its own `HighlightSlot` via `isHighlighted(el)`.
+ * Moving highlight from `prev` to `next` notifies at most two reactive slots
+ * regardless of list size.
  */
 export class HighlightTracker {
   #slots = new WeakMap<HTMLElement, HighlightSlot>();
@@ -16,7 +42,7 @@ export class HighlightTracker {
   #getSlot(element: HTMLElement): HighlightSlot {
     let slot = this.#slots.get(element);
     if (!slot) {
-      slot = new HighlightSlot();
+      slot = new HighlightSlot(this.#current === element);
       this.#slots.set(element, slot);
     }
     return slot;
@@ -30,7 +56,7 @@ export class HighlightTracker {
     if (!element) {
       return false;
     }
-    return this.#getSlot(element).highlighted;
+    return this.#getSlot(element).read();
   }
 
   set(next: HTMLElement | null): void {
@@ -39,16 +65,11 @@ export class HighlightTracker {
       return;
     }
     this.#current = next;
-    untrack(() => {
-      if (prev) {
-        const prevSlot = this.#slots.get(prev);
-        if (prevSlot) {
-          prevSlot.highlighted = false;
-        }
-      }
-      if (next) {
-        this.#getSlot(next).highlighted = true;
-      }
-    });
+    if (prev) {
+      this.#slots.get(prev)?.write(false);
+    }
+    if (next) {
+      this.#slots.get(next)?.write(true);
+    }
   }
 }

@@ -30,7 +30,7 @@
   let itemElement = $state.raw<HTMLElement | null>(null);
 
   const disabled = $derived(disabledProp || store.disabled);
-  const highlighted = $derived(itemElement !== null && store.highlightedElement === itemElement);
+  const highlighted = $derived(store.isHighlighted(itemElement));
 
   const resolvedLabel = $derived(labelProp ?? itemElement?.textContent?.trim() ?? '');
   const visible = $derived(filterCtx ? filterCtx.matchesLabel(resolvedLabel) : true);
@@ -56,6 +56,13 @@
         store.setOpen(false, createChangeEventDetails(REASONS.itemPress, event));
       }
     }
+  }
+
+  function onmouseup(event: MouseEvent): void {
+    if (disabled || !store.allowMouseUpTrigger) return;
+    store.allowMouseUpTrigger = false;
+    itemElement?.click();
+    event.preventDefault();
   }
 
   function onmousemove(): void {
@@ -111,6 +118,7 @@
       'aria-disabled': disabled ? 'true' : undefined,
       hidden: !visible ? true : undefined,
       onclick,
+      onmouseup,
       onmousemove,
       onmouseleave,
       onfocus,

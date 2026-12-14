@@ -15,9 +15,12 @@ export interface MenubarContextValue {
   readonly loopFocus: boolean;
   readonly hasSubmenuOpen: boolean;
   readonly activeMenuId: string | null;
+  readonly menubarElement: HTMLElement | null;
   setActiveMenuId(id: string | null): void;
+  setFocusedMenuId(id: string): void;
+  isRovingActive(id: string): boolean;
   registerMenu(entry: MenubarMenuEntry): () => void;
-  focusAdjacentMenu(currentId: string, delta: 1 | -1, openTarget: boolean): void;
+  focusAdjacentMenu(currentId: string, delta: 1 | -1 | 'first' | 'last', openTarget: boolean): void;
 }
 
 const MENUBAR_KEY = Symbol('BaseUIMenubarContext');

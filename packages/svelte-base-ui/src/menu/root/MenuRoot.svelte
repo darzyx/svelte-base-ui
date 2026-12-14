@@ -30,13 +30,15 @@
     handle,
     triggerId = $bindable<string | null | undefined>(),
     defaultTriggerId = null,
+    isSubmenu = false,
+    isContextMenu = false,
     children,
   }: MenuRootProps<Payload> = $props();
 
   const generatedPopupId = $props.id();
   const parentMenu = useMenuRootContext(true);
   const menubar = useMenubarContext(true);
-  const nested = parentMenu !== null;
+  const nested = untrack(() => isSubmenu && parentMenu !== null);
   const existingTree = useFloatingTree();
 
   const disabled = $derived(disabledProp || (menubar?.disabled ?? false));
@@ -75,6 +77,7 @@
     highlightItemOnHover: () => highlightItemOnHover,
     closeParentOnEsc: () => closeParentOnEsc,
     nested: () => nested,
+    isContextMenu: () => isContextMenu,
     floatingId: () => generatedPopupId,
     initialTriggerId: untrack(() => triggerIdState.current),
     onOpenChange(nextOpen: boolean, eventDetails: MenuRootChangeEventDetails) {

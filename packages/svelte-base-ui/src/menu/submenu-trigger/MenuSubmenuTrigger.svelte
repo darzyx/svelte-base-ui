@@ -34,6 +34,7 @@
     id: idProp,
     label,
     disabled: disabledProp = false,
+    nativeButton: _nativeButton = false,
     openOnHover = true,
     delay = 100,
     closeDelay = 0,
@@ -54,9 +55,7 @@
 
   let triggerEl = $state.raw<HTMLElement | null>(null);
   const disabled = $derived(disabledProp || submenuStore.disabled);
-  const highlighted = $derived(
-    parentStore != null && triggerEl != null && parentStore.highlightedElement === triggerEl,
-  );
+  const highlighted = $derived(parentStore?.isHighlighted(triggerEl) ?? false);
 
   // Register as trigger for the submenu
   $effect.pre(() => {
@@ -124,7 +123,9 @@
 
   function onpointermove(): void {
     if (!disabled && parentStore?.highlightItemOnHover && triggerEl) {
-      parentStore.setHighlightedElement(triggerEl, false);
+      if (parentStore.highlightedElement !== triggerEl) {
+        parentStore.setHighlightedElement(triggerEl, true);
+      }
     }
   }
 

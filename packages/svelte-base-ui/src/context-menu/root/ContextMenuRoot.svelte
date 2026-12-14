@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { VirtualElement } from '@floating-ui/dom';
   import MenuRoot from '../../menu/root/MenuRoot.svelte';
+  import { setMenuRootContext } from '../../menu/MenuContext.svelte.js';
   import { setContextMenuRootContext } from '../ContextMenuContext.svelte.js';
   import type { ContextMenuRootProps } from '../types.js';
 
@@ -22,6 +23,9 @@
   let anchor = $state.raw<VirtualElement | null>(null);
   let initialCursorPoint = $state.raw<{ x: number; y: number } | null>(null);
   let menuRootRef: { close: () => void; unmount: () => void } | undefined;
+
+  // Reset any outer menu context so ContextMenu and nested standalone Menu.Roots never become submenus
+  setMenuRootContext(null);
 
   setContextMenuRootContext({
     get anchor() {
@@ -63,6 +67,7 @@
   {loopFocus}
   {highlightItemOnHover}
   {closeParentOnEsc}
+  isContextMenu={true}
 >
   {@render children?.()}
 </MenuRoot>

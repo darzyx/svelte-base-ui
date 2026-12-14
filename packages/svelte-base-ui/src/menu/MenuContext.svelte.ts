@@ -21,7 +21,7 @@ const MENU_RADIO_GROUP_KEY = Symbol('BaseUIMenuRadioGroupContext');
 const MENU_RADIO_ITEM_KEY = Symbol('BaseUIMenuRadioItemContext');
 const MENU_FILTER_KEY = Symbol('BaseUIMenuFilterContext');
 
-export function setMenuRootContext<Payload = unknown>(store: MenuStore<Payload>): void {
+export function setMenuRootContext<Payload = unknown>(store: MenuStore<Payload> | null): void {
   setContext(MENU_ROOT_KEY, store);
 }
 

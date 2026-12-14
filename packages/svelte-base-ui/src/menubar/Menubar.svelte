@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../use-render/index.js';
   import type { StateAttributesMapping } from '../internals/getStateAttributesProps.js';
   import { setMenubarContext, type MenubarMenuEntry } from './MenubarContext.svelte.js';
@@ -31,42 +32,81 @@
   }: MenubarProps = $props();
 
   let activeMenuId = $state<string | null>(null);
+  let rovingMenuId = $state<string | null>(null);
+  let menubarElement = $state.raw<HTMLElement | null>(null);
   const menus: MenubarMenuEntry[] = [];
 
   function registerMenu(entry: MenubarMenuEntry): () => void {
     menus.push(entry);
+    untrack(() => {
+      if (rovingMenuId === null) {
+        rovingMenuId = entry.id;
+      }
+    });
     return () => {
       const idx = menus.indexOf(entry);
       if (idx !== -1) menus.splice(idx, 1);
-      if (activeMenuId === entry.id) {
-        untrack(() => {
+      untrack(() => {
+        if (activeMenuId === entry.id) {
           activeMenuId = null;
-        });
-      }
+        }
+        if (rovingMenuId === entry.id) {
+          rovingMenuId = menus[0]?.id ?? null;
+        }
+      });
     };
   }
 
-  function focusAdjacentMenu(currentId: string, delta: 1 | -1, openTarget: boolean): void {
+  function focusAdjacentMenu(
+    currentId: string,
+    delta: 1 | -1 | 'first' | 'last',
+    openTarget: boolean,
+  ): void {
     if (menus.length === 0) return;
     const idx = menus.findIndex((m) => m.id === currentId);
     if (idx === -1) return;
-    let nextIdx = idx + delta;
-    if (loopFocus) {
-      nextIdx = (nextIdx + menus.length) % menus.length;
+
+    let nextIdx: number;
+    if (delta === 'first') {
+      nextIdx = 0;
+    } else if (delta === 'last') {
+      nextIdx = menus.length - 1;
     } else {
-      nextIdx = Math.max(0, Math.min(menus.length - 1, nextIdx));
+      nextIdx = idx + delta;
+      if (loopFocus) {
+        nextIdx = (nextIdx + menus.length) % menus.length;
+      } else {
+        nextIdx = Math.max(0, Math.min(menus.length - 1, nextIdx));
+      }
     }
+
     if (nextIdx === idx) return;
     const current = menus[idx]!;
     const target = menus[nextIdx]!;
     if (current.isOpen()) {
       current.setOpen(false);
     }
+    untrack(() => {
+      rovingMenuId = target.id;
+    });
     target.getTrigger()?.focus();
     if (openTarget) {
       target.setOpen(true);
     }
   }
+
+  const menubarAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      menubarElement = node;
+    });
+    return () => {
+      untrack(() => {
+        if (menubarElement === node) {
+          menubarElement = null;
+        }
+      });
+    };
+  };
 
   const hasSubmenuOpen = $derived(activeMenuId !== null);
 
@@ -89,6 +129,9 @@
     get activeMenuId() {
       return activeMenuId;
     },
+    get menubarElement() {
+      return menubarElement;
+    },
     setActiveMenuId(id) {
       untrack(() => {
         if (id !== null && activeMenuId !== null && activeMenuId !== id) {
@@ -96,7 +139,21 @@
           prev?.setOpen(false);
         }
         activeMenuId = id;
+        if (id !== null) {
+          rovingMenuId = id;
+        }
       });
+    },
+    setFocusedMenuId(id) {
+      untrack(() => {
+        rovingMenuId = id;
+      });
+    },
+    isRovingActive(id) {
+      if (rovingMenuId === null) {
+        return menus.length === 0 || menus[0]?.id === id;
+      }
+      return rovingMenuId === id;
     },
     registerMenu,
     focusAdjacentMenu,
@@ -125,6 +182,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={menubarAttachment}
   props={renderProps}
 >
   {@render children?.()}

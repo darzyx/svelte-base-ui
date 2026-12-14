@@ -3,6 +3,9 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
+  import { REASONS } from '../../internals/reasons.js';
+  import { contains, FocusGuard } from '../../floating/index.js';
+  import { getCssDimensions } from '../../utils/getCssDimensions.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
     FOCUSABLE_POPUP_PROPS,
@@ -49,12 +52,45 @@
     root.scheduleClose(event);
   }
 
+  function onfocusout(event: FocusEvent): void {
+    if (!root.open) return;
+    const next = event.relatedTarget as Element | null;
+    if (!next) return;
+    if (
+      contains(popupElement, next) ||
+      contains(root.positionerElement, next) ||
+      contains(root.rootElement, next)
+    ) {
+      return;
+    }
+    root.setValue(null, REASONS.focusOut, event);
+  }
+
+  function syncDimensions(node: HTMLElement): void {
+    const dims = getCssDimensions(node);
+    if (dims.width > 0) {
+      node.style.setProperty('--popup-width', `${dims.width}px`);
+      root.positionerElement?.style.setProperty('--positioner-width', `${dims.width}px`);
+    }
+    if (dims.height > 0) {
+      node.style.setProperty('--popup-height', `${dims.height}px`);
+      root.positionerElement?.style.setProperty('--positioner-height', `${dims.height}px`);
+    }
+  }
+
   const popupAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       popupElement = node;
       root.setPopupElement(node);
     });
+    syncDimensions(node);
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => syncDimensions(node));
+      ro.observe(node);
+    }
     return () => {
+      ro?.disconnect();
       untrack(() => {
         if (popupElement === node) {
           popupElement = null;
@@ -78,12 +114,16 @@
       ...FOCUSABLE_POPUP_PROPS,
       onpointerenter,
       onpointerleave,
+      onfocusout,
     },
     getDisabledMountTransitionStyles(root.transitionStatus),
     restProps,
   ]);
 </script>
 
+{#if root.open}
+  <FocusGuard onfocus={() => root.activeTriggerElement?.focus()} />
+{/if}
 <Render
   defaultTagName="div"
   {render}
@@ -97,3 +137,6 @@
 >
   {@render children?.()}
 </Render>
+{#if root.open}
+  <FocusGuard onfocus={() => root.focusTriggerNext()} />
+{/if}

@@ -22,6 +22,7 @@
     onCheckedChange,
     disabled: disabledProp = false,
     closeOnClick = false,
+    nativeButton = false,
     class: classProp,
     style: styleProp,
     render,
@@ -48,7 +49,7 @@
   });
 
   const disabled = $derived(disabledProp || store.disabled);
-  const highlighted = $derived(itemElement !== null && store.highlightedElement === itemElement);
+  const highlighted = $derived(store.isHighlighted(itemElement));
   const resolvedLabel = $derived(labelProp ?? itemElement?.textContent?.trim() ?? '');
   const visible = $derived(filterCtx ? filterCtx.matchesLabel(resolvedLabel) : true);
 
@@ -78,8 +79,14 @@
     disabled: () => disabled,
     focusableWhenDisabled: () => true,
     composite: () => true,
-    native: () => false,
+    native: () => nativeButton,
   });
+
+  function onmouseup(): void {
+    if (disabled || !store.allowMouseUpTrigger) return;
+    store.allowMouseUpTrigger = false;
+    itemElement?.click();
+  }
 
   function onclick(event: MouseEvent): void {
     if (disabled) return;
@@ -153,6 +160,7 @@
       tabindex: highlighted ? 0 : -1,
       hidden: !visible ? true : undefined,
       onclick,
+      onmouseup,
       onmousemove,
       onmouseleave,
       onfocus,

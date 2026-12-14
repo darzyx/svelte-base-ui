@@ -63,10 +63,8 @@
 
     allowMouseUp = false;
     store.openMethod = isTouchEvent ? 'touch' : 'mouse';
-    store.setOpen(
-      true,
-      createChangeEventDetails(REASONS.triggerPress, event, triggerElement ?? undefined),
-    );
+    store.allowMouseUpTrigger = !isTouchEvent;
+    store.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event));
 
     allowMouseUpTimeout.start(LONG_PRESS_DELAY, () => {
       allowMouseUp = true;
@@ -152,7 +150,10 @@
     const cleanupDoc = addEventListener(doc, 'contextmenu', (event) => {
       if (store.disabled) return;
       const target = getTarget(event) as Element | null;
-      if (contains(node, target)) {
+      if (
+        contains(node, target) ||
+        (target instanceof Element && target.hasAttribute('data-base-ui-inert'))
+      ) {
         event.preventDefault();
       }
     });

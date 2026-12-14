@@ -4,6 +4,8 @@
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { useDirection } from '../../direction-provider/index.js';
+  import { FocusGuard, tabbable } from '../../floating/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import {
     useNavigationMenuItemContext,
@@ -23,6 +25,7 @@
 
   const root = useNavigationMenuRootContext();
   const item = useNavigationMenuItemContext();
+  const direction = useDirection();
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
 
@@ -52,14 +55,34 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (
-      (root.orientation === 'horizontal' && event.key === 'ArrowDown') ||
-      (root.orientation === 'vertical' && event.key === 'ArrowRight')
-    ) {
+    const isRtl = direction.current === 'rtl';
+    const openKey =
+      root.orientation === 'horizontal'
+        ? 'ArrowDown'
+        : isRtl
+          ? 'ArrowLeft'
+          : 'ArrowRight';
+    if (event.key === openKey) {
+      event.preventDefault();
       if (!item.open) {
-        event.preventDefault();
         root.setValue(item.value, REASONS.listNavigation, event, triggerElement);
       }
+      queueMicrotask(() => {
+        if (root.popupElement) {
+          const focusables = tabbable(root.popupElement);
+          (focusables[0] ?? root.popupElement).focus();
+        }
+      });
+    }
+  }
+
+  function handleAfterGuardFocus(): void {
+    if (!item.open || !root.popupElement) return;
+    const focusables = tabbable(root.popupElement);
+    if (focusables.length > 0) {
+      focusables[0]!.focus();
+    } else {
+      root.popupElement.focus();
     }
   }
 
@@ -89,6 +112,7 @@
       type: nativeButton ? 'button' : undefined,
       'aria-expanded': item.open ? 'true' : 'false',
       'aria-controls': item.open ? item.contentId : undefined,
+      'aria-owns': item.open ? root.popupId : undefined,
       onclick,
       onpointerenter,
       onpointerleave,
@@ -112,3 +136,6 @@
 >
   {@render children?.()}
 </Render>
+{#if item.open}
+  <FocusGuard onfocus={handleAfterGuardFocus} />
+{/if}

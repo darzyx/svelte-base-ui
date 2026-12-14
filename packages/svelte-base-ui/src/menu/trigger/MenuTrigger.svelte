@@ -13,6 +13,7 @@
     safePolygon,
   } from '../../floating/index.js';
   import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
+  import { ownerDocument } from '../../utils/owner.js';
   import { useDirection } from '../../direction-provider/index.js';
   import { createOpenInteractionType } from '../../utils/popups/createOpenInteractionType.svelte.js';
   import { createTriggerFocusGuards } from '../../utils/popups/createTriggerFocusGuards.js';
@@ -67,7 +68,8 @@
         (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
   );
 
-  const hasFocusGuards = $derived(isActiveTrigger && !store.modal);
+  // Upstream MenuTrigger.tsx:290 always renders trigger focus guards while active & open
+  const hasFocusGuards = $derived(isActiveTrigger);
 
   $effect.pre(() => {
     const el = triggerElement;
@@ -95,9 +97,31 @@
 
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,
-    event: () => (menubar ? 'mousedown' : 'click'),
+    event: () => (menubar ? 'click' : 'mousedown'),
     stickIfOpen: () => store.context.stickIfOpen,
   });
+
+  function onmousedown(event: MouseEvent): void {
+    if (disabled || event.button !== 0 || menubar) return;
+    store.allowMouseUpTrigger = true;
+    const doc = ownerDocument(triggerElement);
+    doc.addEventListener(
+      'mouseup',
+      () => {
+        // Clear on microtask so item onmouseup runs first
+        queueMicrotask(() => {
+          store.allowMouseUpTrigger = false;
+        });
+      },
+      { once: true },
+    );
+  }
+
+  function onfocus(): void {
+    if (menubar && !store.nested) {
+      menubar.setFocusedMenuId(store.floatingId);
+    }
+  }
 
   const hoverRef = createHoverReferenceInteraction(() => store.floatingRootContext, {
     enabled: () => !disabled && (openOnHover || (menubar?.hasSubmenuOpen ?? false)),
@@ -141,6 +165,12 @@
       } else if (event.key === prevKey) {
         event.preventDefault();
         menubar.focusAdjacentMenu(store.floatingId, -1, store.open);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, 'first', store.open);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, 'last', store.open);
       }
     }
   }
@@ -187,6 +217,16 @@
     disabled,
   });
 
+  const menubarTabIndex = $derived(
+    menubar && !store.nested
+      ? disabled
+        ? -1
+        : menubar.isRovingActive(store.floatingId)
+          ? 0
+          : -1
+      : undefined,
+  );
+
   const renderProps = $derived([
     click().reference,
     hoverRef(),
@@ -195,10 +235,13 @@
     {
       id,
       role: menubar ? 'menuitem' : undefined,
+      tabindex: menubarTabIndex,
       'aria-haspopup': 'menu' as const,
       'aria-expanded': isActiveTrigger,
       'aria-controls': isActiveTrigger ? store.floatingId : undefined,
       [CLICK_TRIGGER_IDENTIFIER]: '',
+      onmousedown,
+      onfocus,
       onkeydown,
     },
     restProps,

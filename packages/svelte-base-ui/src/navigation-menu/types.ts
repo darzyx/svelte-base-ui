@@ -20,6 +20,7 @@ export type NavigationMenuRootChangeEventReason =
   | typeof REASONS.triggerPress
   | typeof REASONS.triggerHover
   | typeof REASONS.outsidePress
+  | typeof REASONS.focusOut
   | typeof REASONS.listNavigation
   | typeof REASONS.escapeKey
   | typeof REASONS.linkPress

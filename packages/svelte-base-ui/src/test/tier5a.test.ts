@@ -23,11 +23,11 @@ describe('Tier 5A: Menu, Menubar, ContextMenu, NavigationMenu', () => {
       expect(popup.getAttribute('role')).toBe('menu');
 
       await fireEvent.keyDown(popup, { key: 'ArrowDown' });
-      expect(screen.getByTestId('item-copy').hasAttribute('data-highlighted')).toBe(true);
+      expect(screen.getByTestId('item-copy')).toHaveAttribute('data-highlighted');
 
       // Next ArrowDown skips disabled item and highlights Paste
       await fireEvent.keyDown(popup, { key: 'ArrowDown' });
-      expect(screen.getByTestId('item-paste').hasAttribute('data-highlighted')).toBe(true);
+      expect(screen.getByTestId('item-paste')).toHaveAttribute('data-highlighted');
 
       await fireEvent.click(screen.getByTestId('item-paste'));
       expect(onSelect).toHaveBeenCalledWith('paste');

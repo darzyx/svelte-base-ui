@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { setMenuRadioGroupContext, useMenuRootContext } from '../MenuContext.svelte.js';
+  import {
+    setMenuGroupContext,
+    setMenuRadioGroupContext,
+    useMenuRootContext,
+  } from '../MenuContext.svelte.js';
   import type { MenuRadioGroupProps } from '../types.js';
 
   let {
@@ -32,6 +37,15 @@
   });
 
   const disabled = $derived(disabledProp || store.disabled);
+  let labelId = $state<string | undefined>(undefined);
+
+  setMenuGroupContext({
+    setLabelId(id) {
+      untrack(() => {
+        labelId = id;
+      });
+    },
+  });
 
   setMenuRadioGroupContext({
     get value() {
@@ -58,6 +72,7 @@
   const renderProps = $derived([
     {
       role: 'group',
+      'aria-labelledby': labelId,
       'aria-disabled': disabled ? 'true' : undefined,
     },
     restProps,
