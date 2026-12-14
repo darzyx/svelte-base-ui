@@ -1,0 +1,24 @@
+export { default as Root } from './root/AutocompleteRoot.svelte';
+export { default as Value } from './value/AutocompleteValue.svelte';
+export { default as Trigger } from '../combobox/trigger/ComboboxTrigger.svelte';
+export { default as Input } from '../combobox/input/ComboboxInput.svelte';
+export { default as InputGroup } from '../combobox/input-group/ComboboxInputGroup.svelte';
+export { default as Icon } from '../combobox/icon/ComboboxIcon.svelte';
+export { default as Clear } from '../combobox/clear/ComboboxClear.svelte';
+export { default as List } from '../combobox/list/ComboboxList.svelte';
+export { default as Status } from '../combobox/status/ComboboxStatus.svelte';
+export { default as Portal } from '../combobox/portal/ComboboxPortal.svelte';
+export { default as Backdrop } from '../combobox/backdrop/ComboboxBackdrop.svelte';
+export { default as Positioner } from '../combobox/positioner/ComboboxPositioner.svelte';
+export { default as Popup } from '../combobox/popup/ComboboxPopup.svelte';
+export { default as Arrow } from '../combobox/arrow/ComboboxArrow.svelte';
+export { default as Group } from '../combobox/group/ComboboxGroup.svelte';
+export { default as GroupLabel } from '../combobox/group-label/ComboboxGroupLabel.svelte';
+export { default as Item } from '../combobox/item/ComboboxItem.svelte';
+export { default as Row } from '../combobox/row/ComboboxRow.svelte';
+export { default as Collection } from '../combobox/collection/ComboboxCollection.svelte';
+export { default as Empty } from '../combobox/empty/ComboboxEmpty.svelte';
+export { default as Separator } from '../separator/Separator.svelte';
+
+export { useFilter } from '../internals/filter.js';
+export { useFilteredItems } from '../combobox/ComboboxContext.svelte.js';

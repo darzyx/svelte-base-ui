@@ -1,0 +1,84 @@
+import { getContext, setContext } from 'svelte';
+import type { Align, Side } from '../internals/createAnchorPositioning.svelte.js';
+import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
+import type { StyleProperties } from '../types/index.js';
+import type { SelectStore } from './store/SelectStore.svelte.js';
+
+const SELECT_ROOT_KEY = Symbol('BaseUISelectRootContext');
+const SELECT_POSITIONER_KEY = Symbol('BaseUISelectPositionerContext');
+const SELECT_ITEM_KEY = Symbol('BaseUISelectItemContext');
+const SELECT_GROUP_KEY = Symbol('BaseUISelectGroupContext');
+
+export function setSelectRootContext(store: SelectStore): void {
+  setContext(SELECT_ROOT_KEY, store);
+}
+
+export function useSelectRootContext(optional?: false): SelectStore;
+export function useSelectRootContext(optional: true): SelectStore | null;
+export function useSelectRootContext(optional = false): SelectStore | null {
+  const ctx = getContext<SelectStore | undefined>(SELECT_ROOT_KEY) ?? null;
+  if (!ctx && !optional) {
+    throw new Error('Base UI: Select parts must be rendered inside <Select.Root>.');
+  }
+  return ctx;
+}
+
+export interface SelectPositionerContextValue {
+  readonly side: Side;
+  readonly align: Align;
+  readonly arrowStyles: StyleProperties;
+  readonly arrowUncentered: boolean;
+  setArrowElement(el: Element | null): void;
+}
+
+export function setSelectPositionerContext(value: SelectPositionerContextValue): void {
+  setContext(SELECT_POSITIONER_KEY, value);
+}
+
+export function useSelectPositionerContext(): SelectPositionerContextValue {
+  const ctx = getContext<SelectPositionerContextValue | undefined>(SELECT_POSITIONER_KEY);
+  if (!ctx) {
+    throw new Error(
+      'Base UI: <Select.Popup> / <Select.Arrow> must be rendered inside <Select.Positioner>.',
+    );
+  }
+  return ctx;
+}
+
+export interface SelectItemContextValue {
+  readonly selected: boolean;
+  readonly highlighted: boolean;
+  readonly disabled: boolean;
+  readonly transitionStatus: TransitionStatus;
+  setTextLabel(text: string): void;
+}
+
+export function setSelectItemContext(value: SelectItemContextValue): void {
+  setContext(SELECT_ITEM_KEY, value);
+}
+
+export function useSelectItemContext(): SelectItemContextValue {
+  const ctx = getContext<SelectItemContextValue | undefined>(SELECT_ITEM_KEY);
+  if (!ctx) {
+    throw new Error(
+      'Base UI: <Select.ItemText> / <Select.ItemIndicator> must be rendered inside <Select.Item>.',
+    );
+  }
+  return ctx;
+}
+
+export interface SelectGroupContextValue {
+  setLabelId(id: string | undefined): void;
+}
+
+export function setSelectGroupContext(value: SelectGroupContextValue): void {
+  setContext(SELECT_GROUP_KEY, value);
+}
+
+export function useSelectGroupContext(): SelectGroupContextValue {
+  const ctx = getContext<SelectGroupContextValue | undefined>(SELECT_GROUP_KEY);
+  if (!ctx) {
+    throw new Error('Base UI: <Select.GroupLabel> must be rendered inside <Select.Group>.');
+  }
+  return ctx;
+}

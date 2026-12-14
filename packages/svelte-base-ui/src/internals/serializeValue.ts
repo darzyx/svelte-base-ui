@@ -12,6 +12,13 @@ export function serializeValue(value: unknown): string {
   }
 }
 
+export function stringifyAsValue(item: unknown, itemToString?: (item: any) => string): string {
+  if (itemToString && item != null) {
+    return itemToString(item) ?? '';
+  }
+  return serializeValue(item);
+}
+
 export function stringifyAsLabel(item: unknown, itemToString?: (item: any) => string): string {
   if (itemToString && item != null) {
     return itemToString(item) ?? '';

@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 41 / 44 (0 spike)
+- **Public Exports Ported:** 44 / 44 (0 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -23,13 +23,13 @@
 | --- | --- | --- | --- | --- | --- |
 | `./accordion` | Ported | 6 (44 cases, 3 browser) | 1 (2 cases, 0 browser) | 5% | Yes |
 | `./alert-dialog` | Ported | 2 (10 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./autocomplete` | Pending | 4 (98 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./autocomplete` | Ported | 4 (98 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./avatar` | Ported | 4 (44 cases, 2 browser) | 1 (3 cases, 0 browser) | 7% | Yes |
 | `./button` | Ported | 2 (9 cases, 1 browser) | 1 (3 cases, 0 browser) | 33% | Yes |
 | `./checkbox` | Ported | 3 (95 cases, 2 browser) | 1 (6 cases, 0 browser) | 6% | Yes |
 | `./checkbox-group` | Ported | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./collapsible` | Ported | 4 (51 cases, 2 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
-| `./combobox` | Pending | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./combobox` | Ported | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./context-menu` | Ported | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./dialog` | Ported | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -52,7 +52,7 @@
 | `./radio` | Ported | 3 (15 cases, 1 browser) | 1 (3 cases, 0 browser) | 20% | Yes |
 | `./radio-group` | Ported | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./scroll-area` | Ported | 6 (96 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./select` | Pending | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./select` | Ported | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./separator` | Ported | 1 (1 cases, 0 browser) | 1 (2 cases, 0 browser) | 200% | Yes |
 | `./slider` | Ported | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | 28% | Yes |
