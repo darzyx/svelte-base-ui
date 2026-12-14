@@ -2,7 +2,10 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
+  import {
+    setComboboxChipsContext,
+    useComboboxRootContext,
+  } from '../ComboboxContext.svelte.js';
   import type { ComboboxChipsProps } from '../types.js';
 
   let {
@@ -15,6 +18,41 @@
   }: ComboboxChipsProps = $props();
 
   const store = useComboboxRootContext();
+
+  const chipSet = new Set<HTMLElement>();
+  let orderedChips = $state.raw<HTMLElement[]>([]);
+
+  function syncChips(): void {
+    orderedChips = Array.from(chipSet).sort((a, b) => {
+      if (a === b) return 0;
+      const pos = a.compareDocumentPosition(b);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+  }
+
+  setComboboxChipsContext({
+    registerChip(el: HTMLElement) {
+      untrack(() => {
+        chipSet.add(el);
+        syncChips();
+      });
+      return () => {
+        untrack(() => {
+          chipSet.delete(el);
+          syncChips();
+        });
+      };
+    },
+    getChipIndex(el: HTMLElement | null) {
+      if (!el) return -1;
+      return orderedChips.indexOf(el);
+    },
+    getChips() {
+      return orderedChips;
+    },
+  });
 
   const chipsAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {

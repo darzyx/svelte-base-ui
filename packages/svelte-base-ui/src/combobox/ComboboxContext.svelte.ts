@@ -8,6 +8,7 @@ const COMBOBOX_ROOT_KEY = Symbol('BaseUIComboboxRootContext');
 const COMBOBOX_POSITIONER_KEY = Symbol('BaseUIComboboxPositionerContext');
 const COMBOBOX_ITEM_KEY = Symbol('BaseUIComboboxItemContext');
 const COMBOBOX_GROUP_KEY = Symbol('BaseUIComboboxGroupContext');
+const COMBOBOX_CHIPS_KEY = Symbol('BaseUIComboboxChipsContext');
 const COMBOBOX_CHIP_KEY = Symbol('BaseUIComboboxChipContext');
 
 export function setComboboxRootContext(store: ComboboxStore): void {
@@ -84,8 +85,29 @@ export function useComboboxGroupContext(optional = false): ComboboxGroupContextV
   return ctx;
 }
 
+export interface ComboboxChipsContextValue {
+  registerChip(el: HTMLElement): () => void;
+  getChipIndex(el: HTMLElement | null): number;
+  getChips(): readonly HTMLElement[];
+}
+
+export function setComboboxChipsContext(value: ComboboxChipsContextValue): void {
+  setContext(COMBOBOX_CHIPS_KEY, value);
+}
+
+export function useComboboxChipsContext(optional?: false): ComboboxChipsContextValue;
+export function useComboboxChipsContext(optional: true): ComboboxChipsContextValue | null;
+export function useComboboxChipsContext(optional = false): ComboboxChipsContextValue | null {
+  const ctx = getContext<ComboboxChipsContextValue | undefined>(COMBOBOX_CHIPS_KEY) ?? null;
+  if (!ctx && !optional) {
+    throw new Error('Base UI: <Combobox.Chip> must be rendered inside <Combobox.Chips>.');
+  }
+  return ctx;
+}
+
 export interface ComboboxChipContextValue {
   readonly value: any;
+  readonly index: number;
   remove(event?: Event): void;
 }
 

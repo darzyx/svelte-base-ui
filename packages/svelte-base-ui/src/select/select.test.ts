@@ -6,6 +6,7 @@ import { describePopupConformance } from '../test/popupConformanceTests.js';
 import { describePopupFocusProps } from '../test/popupFocusPropsTests.js';
 import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import SelectRegressionHost from './__fixtures__/SelectRegressionHost.svelte';
+import SelectDeepHost from './__fixtures__/SelectDeepHost.svelte';
 
 afterEach(() => {
   cleanup();
@@ -127,5 +128,73 @@ describe('<Select />', () => {
     itemRole: 'option',
     selectable: true,
     listEnd: 'stop',
+  });
+
+  describe('deep behavioral parity', () => {
+    it('wires Select.Group/GroupLabel ARIA, renders ItemIndicator only for selected item, and supports cancel()', async () => {
+      let cancel = true;
+      const onValueChange = vi.fn((_v: unknown, details: { cancel: () => void }) => {
+        if (cancel) details.cancel();
+      });
+      render(SelectDeepHost, { onValueChange });
+
+      const trigger = screen.getByTestId('sel-trigger');
+      expect(screen.getByTestId('sel-value')).toHaveTextContent('Choose fruit');
+
+      await fireEvent.click(trigger);
+      const group = screen.getByTestId('sel-group-citrus');
+      const label = screen.getByTestId('sel-label-citrus');
+      expect(group).toHaveAttribute('role', 'group');
+      expect(group).toHaveAttribute('aria-labelledby', label.id);
+      expect(screen.queryByTestId('sel-ind-lemon')).toBeNull();
+
+      // Canceled selection leaves placeholder intact
+      await fireEvent.click(screen.getByTestId('sel-lemon'));
+      expect(screen.getByTestId('sel-value')).toHaveTextContent('Choose fruit');
+
+      // Uncanceled selection updates value and renders ItemIndicator
+      cancel = false;
+      await fireEvent.click(trigger);
+      await fireEvent.click(screen.getByTestId('sel-orange'));
+      expect(screen.getByTestId('sel-value')).toHaveTextContent('Orange');
+
+      await fireEvent.click(trigger);
+      expect(screen.getByTestId('sel-ind-orange')).toBeTruthy();
+      expect(screen.queryByTestId('sel-ind-lemon')).toBeNull();
+    });
+
+    it('supports multiple selection keeping popup open, toggling off, and submitting FormData.getAll()', async () => {
+      render(SelectDeepHost, {
+        multiple: true,
+        defaultValue: ['lemon'],
+        name: 'fruits',
+        inForm: true,
+      });
+
+      const trigger = screen.getByTestId('sel-trigger');
+      await fireEvent.click(trigger);
+
+      await fireEvent.click(screen.getByTestId('sel-mango'));
+      // Popup stays open in multiple mode
+      expect(screen.getByTestId('sel-popup')).toBeTruthy();
+      expect(screen.getByTestId('sel-lemon')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('sel-mango')).toHaveAttribute('aria-selected', 'true');
+
+      const form = screen.getByTestId('sel-form') as HTMLFormElement;
+      expect(new FormData(form).getAll('fruits')).toEqual(['lemon', 'mango']);
+
+      // Clicking selected item again deselects it
+      await fireEvent.click(screen.getByTestId('sel-lemon'));
+      expect(screen.getByTestId('sel-lemon')).toHaveAttribute('aria-selected', 'false');
+      expect(new FormData(form).getAll('fruits')).toEqual(['mango']);
+    });
+
+    it('blocks opening when disabled=true', async () => {
+      render(SelectDeepHost, { disabled: true });
+      const trigger = screen.getByTestId('sel-trigger');
+      expect(trigger).toBeDisabled();
+      await fireEvent.click(trigger);
+      expect(screen.queryByTestId('sel-popup')).toBeNull();
+    });
   });
 });

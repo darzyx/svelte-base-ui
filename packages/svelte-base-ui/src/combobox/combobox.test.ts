@@ -5,6 +5,7 @@ import { describeConformance } from '../test/describeConformance.js';
 import { describePopupConformance } from '../test/popupConformanceTests.js';
 import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import ComboboxRegressionHost from './__fixtures__/ComboboxRegressionHost.svelte';
+import ComboboxDeepHost from './__fixtures__/ComboboxDeepHost.svelte';
 
 afterEach(() => {
   cleanup();
@@ -146,5 +147,78 @@ describe('<Combobox />', () => {
     enterSpaceOpen: false,
     triggerClickCloses: false,
     listEnd: 'escape',
+  });
+
+  describe('deep behavioral parity', () => {
+    it('supports Chips/ChipRemove, Backspace chip removal, Clear, and FormData.getAll() in multiple mode', async () => {
+      render(ComboboxDeepHost, {
+        multiple: true,
+        defaultValue: ['Apple', 'Banana'],
+        inForm: true,
+      });
+
+      const input = screen.getByTestId('cb-input') as HTMLInputElement;
+      const form = screen.getByTestId('cb-form') as HTMLFormElement;
+      expect(screen.getByTestId('cb-chip-Apple')).toBeTruthy();
+      expect(screen.getByTestId('cb-chip-Banana')).toBeTruthy();
+      expect(new FormData(form).getAll('fruits')).toEqual(['Apple', 'Banana']);
+
+      // Open popup, remove Banana via ChipRemove -> chip removed, popup stays open
+      await fireEvent.click(input);
+      expect(screen.getByTestId('cb-popup')).toBeTruthy();
+      await fireEvent.click(screen.getByTestId('cb-chip-rm-Banana'));
+      expect(screen.queryByTestId('cb-chip-Banana')).toBeNull();
+      expect(screen.getByTestId('cb-chip-Apple')).toBeTruthy();
+      expect(new FormData(form).getAll('fruits')).toEqual(['Apple']);
+
+      // Backspace in empty input removes last chip (Apple)
+      await fireEvent.keyDown(input, { key: 'Backspace' });
+      expect(screen.queryByTestId('cb-chip-Apple')).toBeNull();
+      expect(new FormData(form).getAll('fruits')).toEqual([]);
+    });
+
+    it('supports autoHighlight, limit, Combobox.Empty, Combobox.Clear, and Trigger toggle', async () => {
+      render(ComboboxDeepHost, { autoHighlight: true, limit: 2 });
+      const input = screen.getByTestId('cb-input') as HTMLInputElement;
+      const trigger = screen.getByTestId('cb-trigger');
+
+      // Trigger toggles open and closed cleanly
+      await fireEvent.click(trigger);
+      expect(screen.getByTestId('cb-popup')).toBeTruthy();
+      // limit=2 caps rendered options
+      expect(screen.getByTestId('cb-list').querySelectorAll('[role="option"]').length).toBe(2);
+
+      await fireEvent.click(trigger);
+      expect(screen.queryByTestId('cb-popup')).toBeNull();
+
+      // Typing with autoHighlight highlights first match so Enter selects immediately
+      await fireEvent.input(input, { target: { value: 'Blue' } });
+      expect(screen.getByTestId('cb-opt-Blueberry')).toHaveAttribute('data-highlighted');
+      await fireEvent.keyDown(input, { key: 'Enter' });
+      expect(input.value).toBe('Blueberry');
+
+      // Typing unmatched query renders Empty
+      await fireEvent.input(input, { target: { value: 'zzzz' } });
+      expect(screen.getByTestId('cb-empty')).toBeTruthy();
+
+      // Clear resets input & value
+      await fireEvent.click(screen.getByTestId('cb-clear'));
+      expect(input.value).toBe('');
+    });
+
+    it('renders Combobox.Status live region and respects onValueChange cancel()', async () => {
+      render(ComboboxDeepHost, {
+        defaultValue: 'Apple',
+        onValueChange: (_v: unknown, details: { cancel: () => void }) => details.cancel(),
+      });
+      const status = screen.getByTestId('cb-status');
+      expect(status).toHaveAttribute('role', 'status');
+      expect(status).toHaveAttribute('aria-live', 'polite');
+
+      const input = screen.getByTestId('cb-input') as HTMLInputElement;
+      await fireEvent.click(input);
+      await fireEvent.click(screen.getByTestId('cb-opt-Cherry'));
+      expect(input.value).toBe('Apple');
+    });
   });
 });

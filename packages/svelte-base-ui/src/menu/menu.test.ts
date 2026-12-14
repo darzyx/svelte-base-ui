@@ -9,6 +9,7 @@ import { describeDetachedTriggersConformance } from '../test/detachedTriggersCon
 import { describeViewportConformance } from '../test/viewportConformanceTests.js';
 import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import MenuRegressionHost from './__fixtures__/MenuRegressionHost.svelte';
+import MenuDeepHost from './__fixtures__/MenuDeepHost.svelte';
 
 afterEach(() => {
   cleanup();
@@ -149,5 +150,130 @@ describe('<Menu />', () => {
     kind: 'menu',
     itemRole: 'menuitem',
     listEnd: 'wrap',
+  });
+
+  describe('deep behavioral parity', () => {
+    it('supports CheckboxItem, RadioGroup/RadioItem, LinkItem, and cancelable changes', async () => {
+      let cancelCheck = true;
+      const onCheckboxChange = vi.fn((_c: boolean, details: { cancel: () => void }) => {
+        if (cancelCheck) details.cancel();
+      });
+      const onRadioChange = vi.fn();
+      const onLinkClick = vi.fn();
+
+      render(MenuDeepHost, {
+        defaultOpen: true,
+        onCheckboxChange,
+        onRadioChange,
+        onLinkClick,
+      });
+
+      const check = screen.getByTestId('m-check');
+      expect(check).toHaveAttribute('role', 'menuitemcheckbox');
+      expect(check).toHaveAttribute('aria-checked', 'false');
+
+      // Canceled toggle stays unchecked and menu stays open
+      await fireEvent.click(check);
+      expect(check).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('m-popup')).toBeTruthy();
+
+      // Uncanceled toggle checks and keeps menu open (closeOnClick=false)
+      cancelCheck = false;
+      await fireEvent.click(check);
+      expect(check).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('m-check-ind')).toBeTruthy();
+      expect(screen.getByTestId('m-popup')).toBeTruthy();
+
+      // RadioGroup updates selection
+      const asc = screen.getByTestId('m-radio-asc');
+      const desc = screen.getByTestId('m-radio-desc');
+      expect(asc).toHaveAttribute('role', 'menuitemradio');
+      expect(asc).toHaveAttribute('aria-checked', 'true');
+      await fireEvent.click(desc);
+      expect(onRadioChange).toHaveBeenCalledWith('desc', expect.anything());
+      expect(desc).toHaveAttribute('aria-checked', 'true');
+      expect(asc).toHaveAttribute('aria-checked', 'false');
+
+      // LinkItem fires onclick and closes menu by default
+      await fireEvent.click(screen.getByTestId('m-link'));
+      expect(onLinkClick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('m-popup')).toBeNull();
+    });
+
+    it('opens submenu with ArrowRight, closes with ArrowLeft, and respects closeParentOnEsc', async () => {
+      const { unmount } = render(MenuDeepHost, { defaultOpen: true, closeParentOnEsc: false });
+      const subTrigger = screen.getByTestId('m-sub-trigger');
+      subTrigger.focus();
+
+      await fireEvent.keyDown(subTrigger, { key: 'ArrowRight' });
+      await tick();
+      expect(screen.getByTestId('m-sub-popup')).toBeTruthy();
+
+      // closeParentOnEsc=false closes only submenu, leaving parent menu open
+      await fireEvent.keyDown(screen.getByTestId('m-sub-popup'), { key: 'Escape' });
+      await tick();
+      expect(screen.queryByTestId('m-sub-popup')).toBeNull();
+      expect(screen.getByTestId('m-popup')).toBeTruthy();
+
+      // Re-open submenu and close via ArrowLeft
+      subTrigger.focus();
+      await fireEvent.keyDown(subTrigger, { key: 'ArrowRight' });
+      await tick();
+      const subPopup = screen.getByTestId('m-sub-popup');
+      await fireEvent.keyDown(subPopup, { key: 'ArrowLeft' });
+      await tick();
+      expect(screen.queryByTestId('m-sub-popup')).toBeNull();
+      expect(screen.getByTestId('m-popup')).toBeTruthy();
+      unmount();
+
+      // closeParentOnEsc=true closes both submenu and root menu
+      render(MenuDeepHost, { defaultOpen: true, closeParentOnEsc: true });
+      const st2 = screen.getByTestId('m-sub-trigger');
+      st2.focus();
+      await fireEvent.keyDown(st2, { key: 'ArrowRight' });
+      await tick();
+      await fireEvent.keyDown(screen.getByTestId('m-sub-popup'), { key: 'Escape' });
+      await tick();
+      expect(screen.queryByTestId('m-sub-popup')).toBeNull();
+      expect(screen.queryByTestId('m-popup')).toBeNull();
+    });
+
+    it('supports horizontal orientation and loopFocus=false', async () => {
+      render(MenuDeepHost, { defaultOpen: true, orientation: 'horizontal', loopFocus: false });
+      const popup = screen.getByTestId('m-popup');
+
+      await fireEvent.keyDown(popup, { key: 'ArrowRight' });
+      expect(screen.getByTestId('m-apple')).toHaveAttribute('data-highlighted');
+      await fireEvent.keyDown(popup, { key: 'ArrowRight' });
+      expect(screen.getByTestId('m-banana')).toHaveAttribute('data-highlighted');
+
+      // ArrowLeft goes back to Apple and stops at start when loopFocus=false
+      await fireEvent.keyDown(popup, { key: 'ArrowLeft' });
+      expect(screen.getByTestId('m-apple')).toHaveAttribute('data-highlighted');
+      await fireEvent.keyDown(popup, { key: 'ArrowLeft' });
+      expect(screen.getByTestId('m-apple')).toHaveAttribute('data-highlighted');
+    });
+
+    it('filters items via Menu.FilterProvider, Menu.Input, Menu.Empty, and Menu.Clear', async () => {
+      render(MenuDeepHost, { defaultOpen: true, filterable: true });
+      const input = screen.getByTestId('f-input') as HTMLInputElement;
+
+      expect(screen.getByTestId('f-item-Cut')).toBeTruthy();
+      expect(screen.getByTestId('f-item-Paste')).toBeTruthy();
+
+      await fireEvent.input(input, { target: { value: 'Pas' } });
+      await tick();
+      expect(screen.getByTestId('f-item-Paste')).not.toHaveAttribute('hidden');
+      expect(screen.getByTestId('f-item-Cut')).toHaveAttribute('hidden');
+
+      await fireEvent.input(input, { target: { value: 'zzz' } });
+      await tick();
+      expect(screen.getByTestId('f-empty')).toBeTruthy();
+
+      await fireEvent.click(screen.getByTestId('f-clear'));
+      await tick();
+      expect(input.value).toBe('');
+      expect(screen.getByTestId('f-item-Cut')).not.toHaveAttribute('hidden');
+    });
   });
 });

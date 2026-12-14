@@ -602,6 +602,25 @@ export class ComboboxStore {
     }
   }
 
+  removeChipAtIndex(
+    index: number,
+    event?: Event,
+    reason: ComboboxRootChangeEventReason = REASONS.chipRemovePress,
+  ): void {
+    if (this.disabled || this.readOnly || !this.multiple) return;
+    const current = Array.isArray(this.value) ? this.value : [];
+    if (index < 0 || index >= current.length) return;
+    const nextValue = current.filter((_, i) => i !== index);
+    const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
+      reason,
+      event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+    );
+    this.#options.onValueChange(nextValue, details);
+    if (!details.isCanceled) {
+      this.#options.commitValue(nextValue);
+    }
+  }
+
   clear(event?: Event): void {
     if (this.disabled || this.readOnly) return;
     const nextValue = this.freeSolo ? '' : this.multiple ? [] : null;

@@ -17,6 +17,7 @@
     autoHighlight = false,
     highlightItemOnHover = true,
     openOnInputClick = false,
+    mode = 'list',
     inline = false,
     name,
     id,
@@ -27,6 +28,8 @@
     limit = -1,
     children,
   }: AutocompleteRootProps<Item> = $props();
+
+  const resolvedFilter = $derived(mode === 'inline' || mode === 'none' ? null : filter);
 
   let comboboxRootRef: { close: () => void; unmount: () => void } | undefined;
 
@@ -43,7 +46,7 @@
   bind:this={comboboxRootRef}
   {items}
   {filteredItems}
-  {filter}
+  filter={resolvedFilter}
   bind:value
   {defaultValue}
   {onValueChange}

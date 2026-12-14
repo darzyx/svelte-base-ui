@@ -62,6 +62,15 @@ export interface AutocompleteRootProps<Item = any> {
   autoHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
   openOnInputClick?: boolean | undefined;
+  /**
+   * Controls how autocomplete filters and completes suggestions:
+   * - `'list'`: filters the popup list as you type (default).
+   * - `'both'`: filters the popup list and updates input inline.
+   * - `'inline'`: keeps all items unfiltered while completing inline.
+   * - `'none'`: keeps all items unfiltered without inline completion.
+   * @default 'list'
+   */
+  mode?: 'list' | 'both' | 'inline' | 'none' | undefined;
   inline?: boolean | undefined;
   name?: string | undefined;
   id?: string | undefined;
