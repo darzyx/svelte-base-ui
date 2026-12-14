@@ -80,6 +80,8 @@ export interface ComboboxRootProps<Item = any, Multiple extends boolean = false>
   inline?: boolean | undefined;
   /** Internal mode flag used by Autocomplete to sync free-text string value with inputValue. */
   freeSolo?: boolean | undefined;
+  /** Controls `aria-autocomplete` and inline completion preview (`'list' | 'both' | 'inline' | 'none'`). */
+  autoComplete?: 'list' | 'both' | 'inline' | 'none' | undefined;
   name?: string | undefined;
   id?: string | undefined;
   disabled?: boolean | undefined;
@@ -282,7 +284,11 @@ export interface ComboboxChipsProps extends BaseUIComponentProps<'div', Record<s
   children?: Snippet | undefined;
 }
 
-export interface ComboboxChipProps extends BaseUIComponentProps<'div', Record<string, never>> {
+export interface ComboboxChipState {
+  disabled: boolean;
+}
+
+export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {
   value?: any;
   children?: Snippet | undefined;
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
+  import { createLabel } from '../../internals/labelable-provider/index.js';
   import {
     sliderStateAttributesMapping,
     useSliderRootContext,
@@ -19,24 +20,18 @@
   const slider = useSliderRootContext();
   const id = $derived(idProp ?? slider.rootLabelId);
 
-  $effect.pre(() => {
-    slider.setLabelId(id);
-    return () => {
-      slider.setLabelId(undefined);
-    };
+  const label = createLabel({
+    id: () => id,
+    native: () => false,
+    setLabelId: (nextId) => slider.setLabelId(nextId),
+    focusControl() {
+      if (!slider.disabled) {
+        slider.focusThumb(slider.lastUsedThumbIndex >= 0 ? slider.lastUsedThumbIndex : 0);
+      }
+    },
   });
 
-  const renderProps = $derived([
-    {
-      id,
-      onclick() {
-        if (!slider.disabled) {
-          slider.focusThumb(slider.lastUsedThumbIndex >= 0 ? slider.lastUsedThumbIndex : 0);
-        }
-      },
-    },
-    restProps,
-  ]);
+  const renderProps = $derived([label.props, restProps]);
 </script>
 
 <Render

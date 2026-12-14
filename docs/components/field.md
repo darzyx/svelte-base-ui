@@ -21,7 +21,7 @@ Coordinates labeling, descriptions, validation state, and error messages for for
 - `Field.Control` (`<input>`): `bind:value`, `defaultValue`, `onValueChange`
 - `Field.Description` (`<p>`)
 - `Field.Error` (`<div>`): `match`, `forceShow`
-- `Field.Validity`: `{#snippet children(validityData)}`
+- `Field.Validity`: `{#snippet children(validityState)}` receiving `FieldValidityState` (`validity` combining native/custom + external `invalid`, `error`, `errors`, `value`, `initialValue`, `transitionStatus`)
 - `Field.Item`: nested `LabelableProvider` for grouped controls
 
 ## Data Attributes

@@ -1,4 +1,5 @@
 import type { InteractionType } from '../../floating/types.js';
+import { platform } from '../platform/index.js';
 
 export interface OpenInteractionTypeTracker {
   readonly openMethod: InteractionType | null;
@@ -10,7 +11,9 @@ export interface OpenInteractionTypeTracker {
 }
 
 /**
- * Tracks the interaction type (`'mouse' | 'touch' | 'pen' | 'keyboard' | ''`) that opened a popup.
+ * Tracks the interaction type (`'mouse' | 'touch' | 'pen' | 'keyboard' | ''`) that opened a popup,
+ * matching upstream `useOpenInteractionType` + `useEnhancedClickHandler` (including the iOS Safari
+ * hit-slop touch fallback).
  */
 export function createOpenInteractionType(
   open: () => boolean,
@@ -36,7 +39,7 @@ export function createOpenInteractionType(
     reset,
     triggerProps: {
       onpointerdown(event: PointerEvent) {
-        if (open()) {
+        if (event.defaultPrevented || open()) {
           return;
         }
         lastPointerType = (event.pointerType as InteractionType) || '';
@@ -48,10 +51,17 @@ export function createOpenInteractionType(
         if (open()) {
           return;
         }
-        const next: InteractionType =
-          event.detail === 0 && !lastPointerType ? 'keyboard' : lastPointerType || 'mouse';
+        const clickPointerType =
+          'pointerType' in event ? ((event as PointerEvent).pointerType as InteractionType) : '';
+        let interactionType: InteractionType;
+        if (event.detail === 0 && !lastPointerType && !clickPointerType) {
+          interactionType = 'keyboard';
+        } else {
+          interactionType = lastPointerType || clickPointerType || '';
+        }
         lastPointerType = '';
-        setMethod(next);
+        // On iOS Safari, hit-slop taps may fire click/mousedown without pointerdown.
+        setMethod(interactionType || (platform.os.ios ? 'touch' : ''));
       },
     },
   };

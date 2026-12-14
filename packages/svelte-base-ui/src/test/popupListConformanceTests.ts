@@ -320,19 +320,70 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
     });
 
     describe('boundaries & edge cases', () => {
-      it('handles navigating past first and last items according to listEnd policy', async () => {
+      it('handles navigating past the first item according to listEnd policy', async () => {
         const user = userEvent.setup();
         render(PopupListConformanceHost, { kind });
         await openWithKeyboard(user);
+        await expectFocusOnItem(0);
 
         await user.keyboard('{ArrowUp}');
         if (listEnd === 'wrap') {
           await expectFocusOnItem(ITEMS.length - 1);
-          await user.keyboard('{ArrowDown}');
-          await expectFocusOnItem(0);
         } else if (listEnd === 'stop') {
           await expectFocusOnItem(0);
+        } else if (listEnd === 'escape') {
+          await waitFor(() => {
+            expect(getTrigger().getAttribute('aria-activedescendant')).toBeNull();
+            expect(
+              screen.getAllByRole(itemRole).every((el) => !el.hasAttribute('data-highlighted')),
+            ).toBe(true);
+          });
+          // Pressing ArrowUp again enters from the end of the list
+          await user.keyboard('{ArrowUp}');
+          await expectFocusOnItem(ITEMS.length - 1);
         }
+      });
+
+      it('handles navigating past the last item according to listEnd policy', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind });
+        const trigger = getTrigger();
+        trigger.focus();
+        await user.keyboard('{ArrowUp}');
+        await waitForOpen();
+        await expectFocusOnItem(ITEMS.length - 1);
+
+        await user.keyboard('{ArrowDown}');
+        if (listEnd === 'wrap') {
+          await expectFocusOnItem(0);
+        } else if (listEnd === 'stop') {
+          await expectFocusOnItem(ITEMS.length - 1);
+        } else if (listEnd === 'escape') {
+          await waitFor(() => {
+            expect(getTrigger().getAttribute('aria-activedescendant')).toBeNull();
+            expect(
+              screen.getAllByRole(itemRole).every((el) => !el.hasAttribute('data-highlighted')),
+            ).toBe(true);
+          });
+          // Pressing ArrowDown again re-enters at the first item
+          await user.keyboard('{ArrowDown}');
+          await expectFocusOnItem(0);
+        }
+      });
+
+      it('handles navigation keys safely when the list is empty', async () => {
+        const user = userEvent.setup();
+        const onItemClick = vi.fn();
+        render(PopupListConformanceHost, { kind, items: [], onItemClick });
+        const trigger = getTrigger();
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'true');
+          expect(screen.getByTestId('popup')).toBeVisible();
+        });
+
+        await user.keyboard('{ArrowDown}{ArrowUp}{Home}{End}{Enter}');
+        expect(onItemClick).not.toHaveBeenCalled();
       });
 
       it('keeps a single item reachable and activatable', async () => {

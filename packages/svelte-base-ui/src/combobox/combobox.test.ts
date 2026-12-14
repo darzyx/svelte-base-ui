@@ -220,5 +220,94 @@ describe('<Combobox />', () => {
       await fireEvent.click(screen.getByTestId('cb-opt-Cherry'));
       expect(input.value).toBe('Apple');
     });
+
+    it('navigates chips with Arrow keys (LTR + RTL), focuses next chip on Delete/Backspace, and hands off Enter/ArrowDown/printable keys to input', async () => {
+      const { unmount } = render(ComboboxDeepHost, {
+        multiple: true,
+        defaultValue: ['Apple', 'Banana', 'Cherry'],
+      });
+
+      const input = screen.getByTestId('cb-input');
+      const apple = screen.getByTestId('cb-chip-Apple');
+      const banana = screen.getByTestId('cb-chip-Banana');
+      const cherry = screen.getByTestId('cb-chip-Cherry');
+
+      // ArrowLeft / ArrowRight navigation in LTR
+      banana.focus();
+      await fireEvent.keyDown(banana, { key: 'ArrowLeft' });
+      expect(apple).toHaveFocus();
+      await fireEvent.keyDown(apple, { key: 'ArrowRight' });
+      expect(banana).toHaveFocus();
+
+      // Deleting middle chip (Banana) focuses NEXT chip (Cherry), matching upstream getIndexAfterChipRemoval
+      await fireEvent.keyDown(banana, { key: 'Delete' });
+      expect(screen.queryByTestId('cb-chip-Banana')).toBeNull();
+      expect(cherry).toHaveFocus();
+
+      // Deleting last chip (Cherry) focuses previous chip (Apple)
+      await fireEvent.keyDown(cherry, { key: 'Backspace' });
+      expect(screen.queryByTestId('cb-chip-Cherry')).toBeNull();
+      expect(apple).toHaveFocus();
+
+      // Enter & printable key return focus to input
+      await fireEvent.keyDown(apple, { key: 'Enter' });
+      expect(input).toHaveFocus();
+      apple.focus();
+      await fireEvent.keyDown(apple, { key: 'x' });
+      expect(input).toHaveFocus();
+
+      // ArrowDown on chip opens popup and focuses input
+      apple.focus();
+      await fireEvent.keyDown(apple, { key: 'ArrowDown' });
+      expect(input).toHaveFocus();
+      expect(screen.getByTestId('cb-popup')).toBeTruthy();
+
+      // Deleting the final remaining chip focuses input
+      apple.focus();
+      await fireEvent.keyDown(apple, { key: 'Delete' });
+      expect(screen.queryByTestId('cb-chip-Apple')).toBeNull();
+      expect(input).toHaveFocus();
+      unmount();
+
+      // RTL reverses chip arrow keys
+      const rtl = render(ComboboxDeepHost, {
+        multiple: true,
+        defaultValue: ['Apple', 'Banana'],
+        direction: 'rtl',
+      });
+      const rApple = rtl.getByTestId('cb-chip-Apple');
+      const rBanana = rtl.getByTestId('cb-chip-Banana');
+      rApple.focus();
+      await fireEvent.keyDown(rApple, { key: 'ArrowLeft' });
+      expect(rBanana).toHaveFocus();
+      await fireEvent.keyDown(rBanana, { key: 'ArrowRight' });
+      expect(rApple).toHaveFocus();
+      rtl.unmount();
+
+      // Disabled and readOnly chips expose ARIA attributes & block keyboard removal
+      const ro = render(ComboboxDeepHost, {
+        multiple: true,
+        defaultValue: ['Apple'],
+        readOnly: true,
+      });
+      const roChip = ro.getByTestId('cb-chip-Apple');
+      expect(roChip).toHaveAttribute('aria-readonly', 'true');
+      roChip.focus();
+      await fireEvent.keyDown(roChip, { key: 'Delete' });
+      expect(ro.getByTestId('cb-chip-Apple')).toBeTruthy();
+      ro.unmount();
+
+      const dis = render(ComboboxDeepHost, {
+        multiple: true,
+        defaultValue: ['Apple'],
+        disabled: true,
+      });
+      const disChip = dis.getByTestId('cb-chip-Apple');
+      expect(disChip).toHaveAttribute('aria-disabled', 'true');
+      expect(disChip).toHaveAttribute('data-disabled', '');
+      disChip.focus();
+      await fireEvent.keyDown(disChip, { key: 'Delete' });
+      expect(dis.getByTestId('cb-chip-Apple')).toBeTruthy();
+    });
   });
 });

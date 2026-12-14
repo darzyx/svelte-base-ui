@@ -332,6 +332,7 @@
 
 <FloatingFocusManager
   context={store.floatingRootContext}
+  openInteractionType={store.openMethod}
   modal={store.modal}
   disabled={!store.mounted}
   initialFocus={() => store.highlightedElement ?? popupElement}

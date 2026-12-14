@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { useDirection } from '../../direction-provider/index.js';
+  import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     setComboboxChipContext,
     useComboboxChipsContext,
     useComboboxRootContext,
   } from '../ComboboxContext.svelte.js';
-  import type { ComboboxChipProps } from '../types.js';
+  import type { ComboboxChipProps, ComboboxChipState } from '../types.js';
 
   let {
     value,
@@ -43,7 +44,15 @@
     };
   };
 
-  function removeSelf(event?: Event, reason: typeof REASONS.chipRemovePress | typeof REASONS.none = REASONS.chipRemovePress): void {
+  function getIndexAfterChipRemoval(removedIndex: number, chipCount: number): number | undefined {
+    const nextIdx = removedIndex >= chipCount - 1 ? chipCount - 2 : removedIndex;
+    return nextIdx >= 0 ? nextIdx : undefined;
+  }
+
+  function removeSelf(
+    event?: Event,
+    reason: typeof REASONS.chipRemovePress | typeof REASONS.none = REASONS.chipRemovePress,
+  ): void {
     if (value !== undefined) {
       store.removeChipValue(value, event);
     } else if (index >= 0) {
@@ -52,31 +61,58 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
+    if (store.disabled || store.readOnly) {
+      return;
+    }
+
     const chips = chipsCtx?.getChips() ?? [];
     const prevKey = direction.current === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
     const nextKey = direction.current === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
 
+    let nextIndex: number | undefined;
+
     if (event.key === prevKey) {
       event.preventDefault();
-      if (index > 0) {
-        chips[index - 1]?.focus();
-      } else {
-        store.inputElement?.focus();
-      }
+      nextIndex = index > 0 ? index - 1 : undefined;
     } else if (event.key === nextKey) {
       event.preventDefault();
-      if (index >= 0 && index < chips.length - 1) {
-        chips[index + 1]?.focus();
-      } else {
-        store.inputElement?.focus();
-      }
+      nextIndex = index >= 0 && index < chips.length - 1 ? index + 1 : undefined;
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
       event.stopPropagation();
-      const targetIndex = index > 0 ? index - 1 : chips.length > 1 ? 1 : -1;
-      const nextFocusTarget = targetIndex >= 0 ? chips[targetIndex] : store.inputElement;
-      removeSelf(event, REASONS.none);
-      nextFocusTarget?.focus();
+      const chipCount = Array.isArray(store.value) ? store.value.length : chips.length;
+      nextIndex = getIndexAfterChipRemoval(index, chipCount);
+      flushSync(() => {
+        store.setHighlightedEntry(null, 'none');
+        removeSelf(event, REASONS.none);
+      });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      nextIndex = undefined;
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      flushSync(() => {
+        store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
+      });
+      nextIndex = undefined;
+    } else if (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      nextIndex = undefined;
+    } else {
+      return;
+    }
+
+    if (nextIndex === undefined) {
+      store.inputElement?.focus();
+    } else {
+      const updatedChips = chipsCtx?.getChips() ?? [];
+      updatedChips[nextIndex]?.focus();
     }
   }
 
@@ -92,10 +128,15 @@
     },
   });
 
-  const componentState: Record<string, never> = {};
+  const componentState = $derived<ComboboxChipState>({
+    disabled: store.disabled,
+  });
+
   const renderProps = $derived([
     {
-      tabindex: store.disabled ? undefined : -1,
+      tabindex: -1,
+      'aria-disabled': store.disabled ? 'true' : undefined,
+      'aria-readonly': store.readOnly ? 'true' : undefined,
       onkeydown,
     },
     restProps,

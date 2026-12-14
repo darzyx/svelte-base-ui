@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DirectionProvider } from '../../direction-provider/index.js';
   import { Combobox } from '../index.js';
 
   let {
@@ -7,6 +8,8 @@
     autoHighlight = false,
     limit,
     disabled = false,
+    readOnly = false,
+    direction = 'ltr',
     name = 'fruits',
     inForm = false,
     onValueChange,
@@ -16,6 +19,8 @@
     autoHighlight?: boolean;
     limit?: number;
     disabled?: boolean;
+    readOnly?: boolean;
+    direction?: 'ltr' | 'rtl';
     name?: string;
     inForm?: boolean;
     onValueChange?: (val: any, details: any) => void;
@@ -26,17 +31,19 @@
 </script>
 
 {#snippet widget()}
-  <Combobox.Root
-    {items}
-    {multiple}
-    {defaultValue}
-    bind:value
-    {autoHighlight}
-    {limit}
-    {disabled}
-    {name}
-    {onValueChange}
-  >
+  <DirectionProvider {direction}>
+    <Combobox.Root
+      {items}
+      {multiple}
+      {defaultValue}
+      bind:value
+      {autoHighlight}
+      {limit}
+      {disabled}
+      {readOnly}
+      {name}
+      {onValueChange}
+    >
     <Combobox.InputGroup data-testid="cb-group">
       {#if multiple}
         <Combobox.Chips data-testid="cb-chips">
@@ -69,6 +76,7 @@
       </Combobox.Positioner>
     </Combobox.Portal>
   </Combobox.Root>
+  </DirectionProvider>
 {/snippet}
 
 {#if inForm}

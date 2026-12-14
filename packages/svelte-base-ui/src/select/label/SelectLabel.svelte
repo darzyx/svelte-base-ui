@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import { createLabel } from '../../internals/labelable-provider/index.js';
   import { useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectLabelProps } from '../types.js';
 
@@ -19,26 +20,18 @@
   const fieldCtx = useFieldRootContext();
   const id = $derived(idProp ?? generatedId);
 
-  $effect.pre(() => {
-    store.setLabelId(id);
-    return () => {
-      store.setLabelId(undefined);
-    };
+  const label = createLabel({
+    id: () => id,
+    native: () => false,
+    setLabelId: (nextId) => store.setLabelId(nextId),
+    focusControl() {
+      if (!store.disabled) {
+        store.triggerElement?.focus({ focusVisible: true } as Parameters<HTMLElement['focus']>[0]);
+      }
+    },
   });
 
-  function onclick(): void {
-    if (!store.disabled) {
-      store.triggerElement?.focus();
-    }
-  }
-
-  const renderProps = $derived([
-    {
-      id,
-      onclick,
-    },
-    restProps,
-  ]);
+  const renderProps = $derived([label.props, restProps]);
 </script>
 
 <Render

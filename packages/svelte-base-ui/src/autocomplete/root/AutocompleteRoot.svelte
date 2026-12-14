@@ -61,6 +61,7 @@
   {openOnInputClick}
   {inline}
   freeSolo={true}
+  autoComplete={mode}
   {name}
   {id}
   {disabled}

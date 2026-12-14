@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import { createLabel } from '../../internals/labelable-provider/index.js';
   import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxLabelProps } from '../types.js';
 
@@ -19,20 +20,14 @@
   const fieldCtx = useFieldRootContext();
   const id = $derived(idProp ?? generatedId);
 
-  $effect.pre(() => {
-    store.setLabelId(id);
-    return () => {
-      store.setLabelId(undefined);
-    };
+  const label = createLabel({
+    id: () => id,
+    fallbackControlId: () => store.inputId,
+    native: () => true,
+    setLabelId: (nextId) => store.setLabelId(nextId),
   });
 
-  const renderProps = $derived([
-    {
-      id,
-      for: store.inputId,
-    },
-    restProps,
-  ]);
+  const renderProps = $derived([label.props, restProps]);
 </script>
 
 <Render

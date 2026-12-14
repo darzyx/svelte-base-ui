@@ -55,13 +55,16 @@
   function onmousemove(): void {
     if (!disabled && store.highlightItemOnHover && itemElement) {
       if (store.highlightedElement !== itemElement) {
-        store.setHighlightedEntry({
-          id,
-          element: itemElement,
-          getValue: () => value,
-          getLabel: () => store.getItemLabel(value) || itemElement?.textContent?.trim() || '',
-          isDisabled: () => disabled,
-        });
+        store.setHighlightedEntry(
+          {
+            id,
+            element: itemElement,
+            getValue: () => value,
+            getLabel: () => store.getItemLabel(value) || itemElement?.textContent?.trim() || '',
+            isDisabled: () => disabled,
+          },
+          'pointer',
+        );
       }
     }
   }

@@ -75,13 +75,64 @@ describe('<Autocomplete />', () => {
       expect(screen.queryByTestId('ac-popup')).toBeNull();
     });
 
-    it('keeps all items unfiltered when mode="none"', async () => {
-      render(AutocompleteDeepHost, { mode: 'none' });
+    it('keeps all items unfiltered when mode="none" and sets aria-autocomplete accurately', async () => {
+      const { unmount } = render(AutocompleteDeepHost, { mode: 'none' });
       const input = screen.getByTestId('ac-input') as HTMLInputElement;
+      expect(input).toHaveAttribute('aria-autocomplete', 'none');
 
       await fireEvent.input(input, { target: { value: 'zzz' } });
       expect(screen.getByTestId('ac-item-Apple')).toBeTruthy();
       expect(screen.getByTestId('ac-item-Cherry')).toBeTruthy();
+      unmount();
+
+      const ro = render(AutocompleteDeepHost, { mode: 'both', readOnly: true });
+      expect(ro.getByTestId('ac-input')).toHaveAttribute('aria-autocomplete', 'none');
+    });
+
+    it('supports inline completion for mode="both" and mode="inline" without altering filterQuery or pointer hover', async () => {
+      // mode="both": filters list by typed query AND previews highlighted item inline on keyboard navigation
+      const rBoth = render(AutocompleteDeepHost, { mode: 'both' });
+      const input = rBoth.getByTestId('ac-input') as HTMLInputElement;
+      expect(input).toHaveAttribute('aria-autocomplete', 'both');
+
+      await fireEvent.input(input, { target: { value: 'Ap' } });
+      expect(rBoth.getByTestId('ac-item-Apple')).toBeTruthy();
+      expect(rBoth.getByTestId('ac-item-Apricot')).toBeTruthy();
+      expect(rBoth.queryByTestId('ac-item-Banana')).toBeNull();
+
+      // Pointer hover does NOT overwrite inline input value
+      await fireEvent.mouseMove(rBoth.getByTestId('ac-item-Apple'));
+      expect(input.value).toBe('Ap');
+
+      // Keyboard navigation writes inline preview while preserving filter results ("Ap" matches both)
+      await fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input.value).toBe('Apricot');
+      expect(rBoth.getByTestId('ac-item-Apple')).toBeTruthy();
+
+      // Navigating past last item clears highlight and reverts inline preview back to typed query
+      await fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input.value).toBe('Ap');
+
+      // Entering again from top previews Apple, then Escape reverts to typed query
+      await fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input.value).toBe('Apple');
+      await fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input.value).toBe('Ap');
+      rBoth.unmount();
+
+      // mode="inline": keeps all items unfiltered AND previews on keyboard navigation
+      const rInline = render(AutocompleteDeepHost, { mode: 'inline' });
+      const inlineInput = rInline.getByTestId('ac-input') as HTMLInputElement;
+      expect(inlineInput).toHaveAttribute('aria-autocomplete', 'inline');
+
+      await fireEvent.input(inlineInput, { target: { value: 'Ch' } });
+      expect(rInline.getByTestId('ac-item-Apple')).toBeTruthy();
+      expect(rInline.getByTestId('ac-item-Cherry')).toBeTruthy();
+
+      await fireEvent.keyDown(inlineInput, { key: 'ArrowDown' });
+      expect(inlineInput.value).toBe('Apple');
+      await fireEvent.keyDown(inlineInput, { key: 'Enter' });
+      expect(inlineInput.value).toBe('Apple');
     });
   });
 });

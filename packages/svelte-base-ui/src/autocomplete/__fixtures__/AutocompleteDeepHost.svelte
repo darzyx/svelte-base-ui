@@ -4,10 +4,12 @@
   let {
     defaultValue = '',
     mode = 'list',
+    readOnly = false,
     onValueChange,
   }: {
     defaultValue?: string;
     mode?: 'list' | 'both' | 'inline' | 'none';
+    readOnly?: boolean;
     onValueChange?: (val: string, details: any) => void;
   } = $props();
 
@@ -15,7 +17,7 @@
 </script>
 
 <button type="button" data-testid="ac-outside">Outside</button>
-<Autocomplete.Root {items} {defaultValue} {mode} {onValueChange}>
+<Autocomplete.Root {items} {defaultValue} {mode} {readOnly} {onValueChange}>
   <Autocomplete.Input data-testid="ac-input" />
   <Autocomplete.Clear data-testid="ac-clear">Clear</Autocomplete.Clear>
   <Autocomplete.Portal>

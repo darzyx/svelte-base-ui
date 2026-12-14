@@ -29,13 +29,14 @@
 
   function oninput(event: Event): void {
     if (disabled || store.readOnly) {
-      (event.currentTarget as HTMLInputElement).value = store.inputValue;
+      (event.currentTarget as HTMLInputElement).value = store.displayInputValue;
       return;
     }
+    store.clearInlineInputValue();
     const target = event.currentTarget as HTMLInputElement;
     const accepted = store.setInputValue(target.value, REASONS.inputChange, event);
     if (!accepted) {
-      target.value = store.inputValue;
+      target.value = store.displayInputValue;
       return;
     }
     if (!store.open && !store.inline) {
@@ -192,7 +193,7 @@
       type: 'text',
       role: 'combobox',
       name: store.freeSolo ? store.name : undefined,
-      value: store.inputValue,
+      value: store.displayInputValue,
       disabled,
       readonly: store.readOnly,
       required: store.freeSolo ? store.required : undefined,
@@ -200,7 +201,7 @@
       autocorrect: 'off',
       autocapitalize: 'none',
       spellcheck: false,
-      'aria-autocomplete': 'list' as const,
+      'aria-autocomplete': store.readOnly ? ('none' as const) : store.autoComplete,
       'aria-haspopup': 'listbox' as const,
       'aria-expanded': store.open || store.inline ? 'true' : 'false',
       'aria-controls': store.mounted || store.inline ? store.floatingId : undefined,

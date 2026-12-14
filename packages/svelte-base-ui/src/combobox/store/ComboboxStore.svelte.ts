@@ -42,6 +42,7 @@ export interface ComboboxStoreOptions {
   transitionStatus: () => TransitionStatus;
   multiple: () => boolean;
   freeSolo: () => boolean;
+  autoComplete?: () => 'list' | 'both' | 'inline' | 'none';
   inline: () => boolean;
   autoHighlight: () => boolean;
   highlightItemOnHover: () => boolean;
@@ -97,6 +98,7 @@ export class ComboboxStore {
   #highlight = new HighlightTracker();
   #highlightedId = $state<string | undefined>(undefined);
   #hasEditedInput = $state(false);
+  #inlineInputValue = $state('');
 
   readonly #defaultFilter = getFilter();
 
@@ -122,6 +124,27 @@ export class ComboboxStore {
 
   get inputValue(): string {
     return this.#options.inputValue();
+  }
+
+  get autoComplete(): 'list' | 'both' | 'inline' | 'none' {
+    return this.#options.autoComplete?.() ?? 'list';
+  }
+
+  get enableInlineCompletion(): boolean {
+    return (this.autoComplete === 'inline' || this.autoComplete === 'both') && !this.readOnly;
+  }
+
+  get displayInputValue(): string {
+    if (this.enableInlineCompletion && this.#inlineInputValue !== '') {
+      return this.#inlineInputValue;
+    }
+    return this.inputValue;
+  }
+
+  clearInlineInputValue(): void {
+    untrack(() => {
+      this.#inlineInputValue = '';
+    });
   }
 
   get open(): boolean {
@@ -452,6 +475,7 @@ export class ComboboxStore {
     reason: ComboboxRootChangeEventReason = REASONS.inputChange,
     event?: Event,
   ): boolean {
+    this.clearInlineInputValue();
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       reason,
       event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
@@ -531,6 +555,7 @@ export class ComboboxStore {
 
   selectItem(itemValue: any, event?: Event): void {
     if (this.disabled || this.readOnly) return;
+    this.clearInlineInputValue();
 
     if (this.freeSolo) {
       const label = this.getItemLabel(itemValue);
@@ -673,10 +698,16 @@ export class ComboboxStore {
     return this.#items.filter((i) => !i.isDisabled() && i.element.isConnected);
   }
 
-  setHighlightedEntry(entry: ComboboxOptionEntry | null): void {
+  setHighlightedEntry(
+    entry: ComboboxOptionEntry | null,
+    reason: 'keyboard' | 'pointer' | 'none' = 'keyboard',
+  ): void {
     this.#highlight.set(entry?.element ?? null);
     untrack(() => {
       this.#highlightedId = entry?.id;
+      if (this.enableInlineCompletion && reason !== 'pointer') {
+        this.#inlineInputValue = entry ? entry.getLabel() : '';
+      }
     });
     if (entry?.element) {
       entry.element.scrollIntoView?.({ block: 'nearest' });
@@ -686,29 +717,32 @@ export class ComboboxStore {
   highlightSelectedOr(fallback: 'first' | 'last'): void {
     const enabled = this.getEnabledItems();
     if (enabled.length === 0) {
-      this.setHighlightedEntry(null);
+      this.setHighlightedEntry(null, 'keyboard');
       return;
     }
     const selected = enabled.find((e) => this.isSelected(e.getValue()));
     if (selected) {
-      this.setHighlightedEntry(selected);
+      this.setHighlightedEntry(selected, 'keyboard');
       return;
     }
-    this.setHighlightedEntry(fallback === 'first' ? enabled[0]! : enabled[enabled.length - 1]!);
+    this.setHighlightedEntry(
+      fallback === 'first' ? enabled[0]! : enabled[enabled.length - 1]!,
+      'keyboard',
+    );
   }
 
   moveHighlight(delta: 1 | -1 | 'first' | 'last'): void {
     const enabled = this.getEnabledItems();
     if (enabled.length === 0) {
-      this.setHighlightedEntry(null);
+      this.setHighlightedEntry(null, 'keyboard');
       return;
     }
     if (delta === 'first') {
-      this.setHighlightedEntry(enabled[0]!);
+      this.setHighlightedEntry(enabled[0]!, 'keyboard');
       return;
     }
     if (delta === 'last') {
-      this.setHighlightedEntry(enabled[enabled.length - 1]!);
+      this.setHighlightedEntry(enabled[enabled.length - 1]!, 'keyboard');
       return;
     }
     const current = this.#highlight.current;
@@ -719,9 +753,20 @@ export class ComboboxStore {
     if (currentIdx === -1) {
       nextIdx = delta > 0 ? 0 : enabled.length - 1;
     } else {
-      nextIdx = (currentIdx + delta + enabled.length) % enabled.length;
+      const rawNext = currentIdx + delta;
+      // Match upstream AriaCombobox `allowEscape: loopFocus && !autoHighlight`:
+      // moving past first/last item clears highlight back to the input before wrapping on next press.
+      if (rawNext < 0 || rawNext >= enabled.length) {
+        if (!this.autoHighlight) {
+          this.setHighlightedEntry(null, 'keyboard');
+          return;
+        }
+        nextIdx = (rawNext + enabled.length) % enabled.length;
+      } else {
+        nextIdx = rawNext;
+      }
     }
-    this.setHighlightedEntry(enabled[nextIdx]!);
+    this.setHighlightedEntry(enabled[nextIdx]!, 'keyboard');
   }
 
   selectHighlighted(event?: Event): boolean {
@@ -737,6 +782,7 @@ export class ComboboxStore {
     this.#highlight.set(null);
     untrack(() => {
       this.#highlightedId = undefined;
+      this.#inlineInputValue = '';
       this.#preventUnmountingOnClose = false;
     });
   }
@@ -764,6 +810,7 @@ export class ComboboxStore {
     if (nextOpen) {
       this.#preventUnmountingOnClose = false;
     } else {
+      this.clearInlineInputValue();
       if (shouldPreventUnmount()) {
         this.#preventUnmountingOnClose = true;
       }

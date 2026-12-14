@@ -49,10 +49,12 @@
   // Apply keyboard-requested initial item highlight once MenuPopup and items have mounted
   $effect(() => {
     if (store.open && popupElement) {
-      const target = store.consumeOpenHighlightTarget();
-      if (target) {
-        store.moveHighlight(target, true);
-      }
+      untrack(() => {
+        const target = store.consumeOpenHighlightTarget();
+        if (target) {
+          store.moveHighlight(target, true);
+        }
+      });
     }
   });
 

@@ -149,7 +149,7 @@ export interface SelectPopupState {
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
-  finalFocus?: ReturnFocusProp;
+  finalFocus?: ReturnFocusProp | undefined;
   children?: Snippet | undefined;
 }
 
