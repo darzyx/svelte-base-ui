@@ -8,6 +8,7 @@ import { Form } from '../form/index.js';
 import { Input } from '../input/index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import FormFieldHost from './__fixtures__/FormFieldHost.svelte';
+import FieldDeepHost from './__fixtures__/FieldDeepHost.svelte';
 
 describe('<Field />, <Fieldset />, <Form />, <Input />', () => {
   describeConformance(Field.Root, () => ({
@@ -144,5 +145,129 @@ describe('<Field />, <Fieldset />, <Form />, <Input />', () => {
     await fireEvent.blur(input);
     expect(field).toHaveAttribute('data-touched', '');
     expect(field).not.toHaveAttribute('data-focused');
+  });
+
+  describe('deep behavioral parity', () => {
+    it('supports Field.Label nativeLabel=false (non-label element focusing control on click)', async () => {
+      const { getByTestId } = render(FieldDeepHost, { nativeLabel: false });
+      const label = getByTestId('pw-label');
+      const input = getByTestId('pw-input');
+
+      expect(label.tagName).toBe('DIV');
+      expect(input).toHaveAttribute('aria-labelledby', label.id);
+      await fireEvent.click(label);
+      expect(input).toHaveFocus();
+    });
+
+    it('merges user aria-describedby with Field.Description instead of overwriting it', () => {
+      const { getByTestId } = render(FieldDeepHost, { userDescribedBy: 'custom-hint' });
+      const input = getByTestId('pw-input');
+      const desc = getByTestId('pw-desc');
+
+      const describedBy = input.getAttribute('aria-describedby') ?? '';
+      expect(describedBy).toContain('custom-hint');
+      expect(describedBy).toContain(desc.id);
+    });
+
+    it('supports validationMode="onBlur", Field.Validity snippet, and Field.Item disabled inheritance', async () => {
+      const { getByTestId, queryByTestId } = render(FieldDeepHost, {
+        validationMode: 'onBlur',
+        itemDisabled: true,
+      });
+      const input = getByTestId('pw-input') as HTMLInputElement;
+      const itemCb = getByTestId('item-cb');
+
+      expect(itemCb).toHaveAttribute('data-disabled', '');
+      expect(queryByTestId('pw-err')).toBeNull();
+
+      // Typing short value before blur does not validate yet in onBlur mode
+      await fireEvent.focus(input);
+      await fireEvent.input(input, { target: { value: 'ab' } });
+      expect(queryByTestId('pw-err')).toBeNull();
+
+      // Blur triggers validation and updates Field.Validity
+      await fireEvent.blur(input);
+      await tick();
+      expect(getByTestId('pw-err')).toBeInTheDocument();
+      expect(getByTestId('pw-validity').textContent).toContain('false|');
+
+      // Once invalid, subsequent input revalidates immediately
+      await fireEvent.input(input, { target: { value: 'abcd' } });
+      await tick();
+      expect(queryByTestId('pw-err')).toBeNull();
+      expect(getByTestId('pw-validity').textContent).toContain('true|');
+    });
+
+    it('supports validationMode="onChange" with validationDebounceTime', async () => {
+      vi.useFakeTimers();
+      try {
+        const validatePassword = vi.fn((val: unknown) =>
+          typeof val === 'string' && val === 'bad1' ? 'Too weak' : null,
+        );
+        const { getByTestId, queryByTestId } = render(FieldDeepHost, {
+          validationMode: 'onChange',
+          validationDebounceTime: 200,
+          validatePassword,
+        });
+        const input = getByTestId('pw-input') as HTMLInputElement;
+
+        await fireEvent.input(input, { target: { value: 'bad1' } });
+        expect(queryByTestId('pw-err')).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(250);
+        await tick();
+        expect(getByTestId('pw-err')).toHaveTextContent('Too weak');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('passes formValues to cross-field validate() on submit and supports async validate() on blur', async () => {
+      const onFormSubmit = vi.fn();
+      const { getByTestId, queryByTestId, unmount } = render(FieldDeepHost, {
+        validationMode: 'onSubmit',
+        validateConfirm: (val: unknown, formValues: Record<string, unknown>) =>
+          val !== formValues.password ? 'Passwords must match' : null,
+        onFormSubmit,
+      });
+
+      const pw = getByTestId('pw-input') as HTMLInputElement;
+      const confirm = getByTestId('confirm-input') as HTMLInputElement;
+
+      await fireEvent.input(pw, { target: { value: 'secret' } });
+      await fireEvent.input(confirm, { target: { value: 'other' } });
+      await fireEvent.submit(getByTestId('deep-form'));
+      await tick();
+
+      expect(onFormSubmit).not.toHaveBeenCalled();
+      expect(getByTestId('confirm-err')).toHaveTextContent('Passwords must match');
+      expect(confirm).toHaveFocus();
+
+      await fireEvent.input(confirm, { target: { value: 'secret' } });
+      await fireEvent.submit(getByTestId('deep-form'));
+      await tick();
+
+      expect(queryByTestId('confirm-err')).toBeNull();
+      expect(onFormSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ password: 'secret', confirm: 'secret' }),
+        expect.anything(),
+      );
+      unmount();
+
+      // Async validate() on blur
+      const asyncRender = render(FieldDeepHost, {
+        validationMode: 'onBlur',
+        validatePassword: async (val: unknown) => {
+          await Promise.resolve();
+          return val === 'taken' ? 'Password compromised' : null;
+        },
+      });
+      const asyncPw = asyncRender.getByTestId('pw-input') as HTMLInputElement;
+      await fireEvent.input(asyncPw, { target: { value: 'taken' } });
+      await fireEvent.blur(asyncPw);
+      await Promise.resolve();
+      await tick();
+      expect(asyncRender.getByTestId('pw-err')).toHaveTextContent('Password compromised');
+    });
   });
 });

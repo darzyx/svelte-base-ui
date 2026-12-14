@@ -13,6 +13,7 @@ export type {
   FieldControlProps,
   FieldControlChangeEventReason,
   FieldControlChangeEventDetails,
+  FieldValidityState,
   FieldValidityProps,
   FieldItemState,
   FieldItemProps,

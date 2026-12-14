@@ -69,7 +69,7 @@ describe('shared utilities', () => {
       expect(formatNumber(1234.56, 'de-DE')).toBe('1.234,56');
       expect(formatNumber(42, 'en-US', { style: 'currency', currency: 'USD' })).toBe('$42.00');
       expect(formatNumber(null, 'en-US')).toBe('');
-      expect(formatNumber(undefined, 'en-US')).toBe('');
+      expect(formatNumber(null, 'de-DE')).toBe('');
     });
 
     it('parses ASCII, European, Arabic-Indic, Persian, fullwidth, Han, percent, permille, and currency numerals', () => {
@@ -121,9 +121,10 @@ describe('shared utilities', () => {
 
     it('resolves Svelte ClassValue strings, arrays, nested arrays, and conditional objects', () => {
       expect(resolveClassValue('a b')).toBe('a b');
-      expect(resolveClassValue(['a', false && 'b', ['c', { d: true, e: false }]])).toBe('a c d');
-      expect(resolveClassValue(null)).toBe('');
-      expect(resolveClassValue(undefined)).toBe('');
+      const skipB = false;
+      expect(resolveClassValue(['a', skipB && 'b', ['c', { d: true, e: false }]])).toBe('a c d');
+      expect(resolveClassValue(null as any)).toBe('');
+      expect(resolveClassValue(undefined as any)).toBe('');
     });
   });
 

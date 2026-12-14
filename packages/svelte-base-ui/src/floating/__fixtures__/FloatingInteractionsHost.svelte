@@ -12,7 +12,6 @@
     defaultOpen = false,
     toggle = true,
     clickEvent = 'click',
-    keyboardHandlers = true,
     escapeKey = true,
     outsidePress = true,
     typeaheadItems = ['Apple', 'Apricot', 'Banana', null, 'Blueberry'],
@@ -24,9 +23,8 @@
     defaultOpen?: boolean;
     toggle?: boolean;
     clickEvent?: 'click' | 'mousedown';
-    keyboardHandlers?: boolean;
     escapeKey?: boolean;
-    outsidePress?: boolean | ((event: MouseEvent) => boolean);
+    outsidePress?: boolean | ((event: MouseEvent | TouchEvent) => boolean);
     typeaheadItems?: Array<string | null>;
     onOpenChange?: (open: boolean, details: any) => void;
     onMatch?: (index: number) => void;
@@ -51,7 +49,6 @@
     enabled: () => mode === 'click',
     toggle: () => toggle,
     event: () => clickEvent,
-    keyboardHandlers: () => keyboardHandlers,
   });
 
   const dismiss = createDismiss(store, {

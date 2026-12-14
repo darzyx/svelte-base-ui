@@ -4,6 +4,7 @@ import type {
   BaseUIComponentProps,
 } from '../types/index.js';
 import type { REASONS } from '../internals/reasons.js';
+import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type {
   FieldRootState,
   FieldValidityData,
@@ -76,8 +77,13 @@ export interface FieldControlProps
     | undefined;
 }
 
+export interface FieldValidityState extends Omit<FieldValidityData, 'state'> {
+  validity: FieldValidityData['state'];
+  transitionStatus: TransitionStatus;
+}
+
 export interface FieldValidityProps {
-  children: Snippet<[validity: FieldValidityData]>;
+  children: Snippet<[validity: FieldValidityState]>;
 }
 
 export interface FieldItemState extends FieldRootState {}

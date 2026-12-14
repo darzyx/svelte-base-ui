@@ -4,6 +4,7 @@ import { Slider } from './index.js';
 import { resolveThumbCollision } from './utils.js';
 import { describeConformance } from '../test/describeConformance.js';
 import SliderRegressionHost from './__fixtures__/SliderRegressionHost.svelte';
+import SliderDeepHost from './__fixtures__/SliderDeepHost.svelte';
 
 afterEach(() => {
   cleanup();
@@ -129,5 +130,146 @@ describe('<Slider />', () => {
     await fireEvent.pointerDown(track, { button: 0, pointerId: 1, clientX: 25, clientY: 10 });
     expect(onValueChange).toHaveBeenCalledTimes(1);
     expect(onValueChange.mock.calls[0]![0]).toBe(25);
+  });
+
+  describe('deep behavioral parity', () => {
+    it('supports Arrow, Shift+Arrow, PageUp/PageDown, Home, and End keyboard navigation', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      render(SliderDeepHost, {
+        defaultValue: 50,
+        min: 0,
+        max: 100,
+        step: 5,
+        largeStep: 20,
+        onValueChange,
+        onValueCommitted,
+      });
+
+      const thumb = screen.getByTestId('thumb-0');
+      const input = thumb.querySelector('input[type="range"]') as HTMLInputElement;
+
+      await fireEvent.keyDown(input, { key: 'ArrowRight' });
+      expect(input.value).toBe('55');
+
+      await fireEvent.keyDown(input, { key: 'ArrowLeft' });
+      expect(input.value).toBe('50');
+
+      await fireEvent.keyDown(input, { key: 'PageUp' });
+      expect(input.value).toBe('70');
+
+      await fireEvent.keyDown(input, { key: 'PageDown' });
+      expect(input.value).toBe('50');
+
+      await fireEvent.keyDown(input, { key: 'End' });
+      expect(input.value).toBe('100');
+
+      await fireEvent.keyDown(input, { key: 'Home' });
+      expect(input.value).toBe('0');
+      expect(onValueCommitted).toHaveBeenLastCalledWith(0, expect.anything());
+    });
+
+    it('inverts ArrowLeft and ArrowRight in RTL direction', async () => {
+      render(SliderDeepHost, { defaultValue: 50, step: 5, direction: 'rtl' });
+      const input = screen
+        .getByTestId('thumb-0')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+
+      await fireEvent.keyDown(input, { key: 'ArrowLeft' });
+      expect(input.value).toBe('55');
+
+      await fireEvent.keyDown(input, { key: 'ArrowRight' });
+      expect(input.value).toBe('50');
+    });
+
+    it('supports vertical orientation with aria-orientation and ArrowUp/ArrowDown', async () => {
+      render(SliderDeepHost, { defaultValue: 40, step: 10, orientation: 'vertical' });
+      const root = screen.getByTestId('slider-root');
+      const input = screen
+        .getByTestId('thumb-0')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+
+      expect(root).toHaveAttribute('data-orientation', 'vertical');
+      expect(input).toHaveAttribute('aria-orientation', 'vertical');
+
+      await fireEvent.keyDown(input, { key: 'ArrowUp' });
+      expect(input.value).toBe('50');
+
+      await fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input.value).toBe('40');
+    });
+
+    it('enforces minStepsBetweenValues on multi-thumb range sliders', async () => {
+      render(SliderDeepHost, {
+        defaultValue: [40, 50],
+        min: 0,
+        max: 100,
+        step: 5,
+        minStepsBetweenValues: 2,
+      });
+
+      const input0 = screen
+        .getByTestId('thumb-0')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+      const input1 = screen
+        .getByTestId('thumb-1')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+
+      // Minimum gap is 2 * 5 = 10, so thumb 0 cannot pass 40 while thumb 1 is at 50
+      await fireEvent.keyDown(input0, { key: 'ArrowRight' });
+      expect(input0.value).toBe('40');
+      expect(input1.value).toBe('50');
+
+      // Moving thumb 1 up allows thumb 0 to follow
+      await fireEvent.keyDown(input1, { key: 'ArrowRight' });
+      expect(input1.value).toBe('55');
+      await fireEvent.keyDown(input0, { key: 'ArrowRight' });
+      expect(input0.value).toBe('45');
+    });
+
+    it('keeps thumb value unchanged when onValueChange cancels and blocks edits when disabled', async () => {
+      const { rerender } = render(SliderDeepHost, {
+        defaultValue: 30,
+        onValueChange: (_v: number | number[], details: { cancel: () => void }) => details.cancel(),
+      });
+      const input = screen
+        .getByTestId('thumb-0')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+
+      await fireEvent.keyDown(input, { key: 'ArrowRight' });
+      expect(input.value).toBe('30');
+
+      await rerender({ defaultValue: 30, disabled: true });
+      expect(screen.getByTestId('slider-root')).toHaveAttribute('data-disabled');
+      expect(input.disabled).toBe(true);
+    });
+
+    it('renders current value in Slider.Value and submits single and multi-thumb FormData values', async () => {
+      const { unmount } = render(SliderDeepHost, {
+        defaultValue: 25,
+        name: 'volume',
+        inForm: true,
+      });
+      const valueEl = screen.getByTestId('slider-value');
+      const input = screen
+        .getByTestId('thumb-0')
+        .querySelector('input[type="range"]') as HTMLInputElement;
+
+      expect(valueEl).toHaveTextContent('25');
+      await fireEvent.keyDown(input, { key: 'ArrowRight' });
+      expect(valueEl).toHaveTextContent('26');
+
+      const form = screen.getByTestId('slider-form') as HTMLFormElement;
+      expect(new FormData(form).get('volume')).toBe('26');
+      unmount();
+
+      render(SliderDeepHost, {
+        defaultValue: [20, 80],
+        name: 'range',
+        inForm: true,
+      });
+      const rangeForm = screen.getByTestId('slider-form') as HTMLFormElement;
+      expect(new FormData(rangeForm).getAll('range')).toEqual(['20', '80']);
+    });
   });
 });

@@ -257,7 +257,8 @@ describe('Floating UI & Popup Engine', () => {
         mode: 'dismiss',
         defaultOpen: true,
         escapeKey: false,
-        outsidePress: (event) => (event.target as HTMLElement)?.dataset?.testid !== 'outside',
+        outsidePress: (event: MouseEvent | TouchEvent) =>
+          (event.target as HTMLElement)?.dataset?.testid !== 'outside',
       });
 
       await fireEvent.keyDown(document, { key: 'Escape' });

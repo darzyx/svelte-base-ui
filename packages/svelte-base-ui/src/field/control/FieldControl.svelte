@@ -11,7 +11,10 @@
   } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
-  import { createLabelableId } from '../../internals/labelable-provider/index.js';
+  import {
+  createLabelableId,
+  useLabelableContext,
+} from '../../internals/labelable-provider/index.js';
   import type { BaseUIEvent } from '../../types/index.js';
   import type { FieldControlProps } from '../types.js';
 
@@ -32,6 +35,7 @@
   const generatedId = $props.id();
   const field = useFieldRootContext();
   const form = useFormContext();
+  const labelable = useLabelableContext();
 
   const controlId = createLabelableId({
     id: () => idProp ?? undefined,
@@ -124,6 +128,7 @@
       id: controlId(),
       name,
       disabled,
+      'aria-labelledby': labelable.labelId,
       value: valueState.current,
       oninput: handleInput,
       onfocus: handleFocus,

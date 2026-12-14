@@ -49,4 +49,20 @@ describe('<CheckboxGroup />', () => {
     await fireEvent.click(banana);
     expect(banana.getAttribute('aria-checked')).toBe('false');
   });
+
+  it('disables all child checkboxes when group disabled=true and submits checked values in FormData', async () => {
+    const { rerender } = render(CheckboxGroupTestHost, {
+      defaultValue: ['apple', 'cherry'],
+      inForm: true,
+    });
+    const form = screen.getByTestId('cb-form') as HTMLFormElement;
+    expect(new FormData(form).getAll('fruits')).toEqual(['apple', 'cherry']);
+
+    await rerender({ defaultValue: ['apple', 'cherry'], disabled: true, inForm: true });
+    expect(screen.getByTestId('cb-group')).toHaveAttribute('data-disabled', '');
+    expect(screen.getByTestId('cb-apple')).toHaveAttribute('data-disabled', '');
+    expect(screen.getByTestId('cb-banana')).toHaveAttribute('data-disabled', '');
+    await fireEvent.click(screen.getByTestId('cb-banana'));
+    expect(screen.getByTestId('cb-banana').getAttribute('aria-checked')).toBe('false');
+  });
 });
