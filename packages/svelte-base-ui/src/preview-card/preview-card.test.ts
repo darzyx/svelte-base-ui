@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { PreviewCard } from './index.js';
+import { describeConformance } from '../test/describeConformance.js';
+import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
+
+describe('<PreviewCard />', () => {
+  describeConformance(PreviewCard.Trigger, () => ({
+    refInstanceof: HTMLAnchorElement,
+    wrapper: PreviewCard.Root,
+    componentProps: { href: 'https://example.com' },
+  }));
+
+  it('opens on focus and closes on Escape', async () => {
+    const { getByTestId, queryByTestId } = render(Tier3Host, { mode: 'preview-card', delay: 0 });
+    const trigger = getByTestId('pc-trigger');
+
+    await fireEvent.focus(trigger);
+    await tick();
+    expect(getByTestId('pc-popup')).toBeInTheDocument();
+
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    await tick();
+    expect(queryByTestId('pc-popup')).toBeNull();
+  });
+});
