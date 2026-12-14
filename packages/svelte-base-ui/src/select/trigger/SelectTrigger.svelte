@@ -9,6 +9,7 @@
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
+  import { createOpenInteractionType } from '../../utils/popups/createOpenInteractionType.svelte.js';
   import { useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectTriggerProps, SelectTriggerState } from '../types.js';
 
@@ -34,6 +35,13 @@
   const button = createButton({
     disabled: () => disabled,
     native: () => nativeButton,
+  });
+
+  const interactionTracker = createOpenInteractionType(() => store.open);
+  $effect.pre(() => {
+    if (interactionTracker.openMethod != null) {
+      store.openMethod = interactionTracker.openMethod;
+    }
   });
 
   function onclick(event: MouseEvent): void {
@@ -102,6 +110,7 @@
   });
 
   const renderProps = $derived([
+    interactionTracker.triggerProps,
     {
       id: idProp ?? store.triggerId,
       type: nativeButton ? 'button' : undefined,

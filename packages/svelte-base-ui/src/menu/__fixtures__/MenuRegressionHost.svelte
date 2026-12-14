@@ -10,19 +10,25 @@
     onSelect,
     onOpenChange,
     dir = 'ltr',
+    popupAriaLabel,
   }: {
     mode?:
       | 'menu-basic'
       | 'menu-radio-group-label'
       | 'menu-inside-context'
+      | 'context-checkbox'
       | 'menubar-roving'
+      | 'menubar-disabled-middle'
+      | 'menubar-vertical'
       | 'nav-menu';
     onSelect?: (name: string) => void;
     onOpenChange?: (open: boolean, details: any) => void;
     dir?: 'ltr' | 'rtl';
+    popupAriaLabel?: string;
   } = $props();
 
   let radioVal = $state('a');
+  let ctxChecked = $state(false);
 </script>
 
 <DirectionProvider direction={dir}>
@@ -32,7 +38,7 @@
       <Menu.Trigger data-testid="trigger">Open Menu</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner>
-          <Menu.Popup data-testid="popup">
+          <Menu.Popup data-testid="popup" aria-label={popupAriaLabel}>
             <Menu.Item data-testid="item-1" onclick={() => onSelect?.('item-1')}>First</Menu.Item>
             <Menu.Item data-testid="item-2" onclick={() => onSelect?.('item-2')}>Second</Menu.Item>
             <Menu.SubmenuRoot>
@@ -55,7 +61,7 @@
       <Menu.Trigger data-testid="trigger">Align</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner>
-          <Menu.Popup data-testid="popup">
+          <Menu.Popup data-testid="popup" aria-label={popupAriaLabel}>
             <Menu.RadioGroup bind:value={radioVal} data-testid="radio-group">
               <Menu.GroupLabel data-testid="radio-group-label">Alignment</Menu.GroupLabel>
               <Menu.RadioItem value="a" data-testid="radio-a">Left</Menu.RadioItem>
@@ -92,6 +98,82 @@
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
     </ContextMenu.Root>
+  {:else if mode === 'context-checkbox'}
+    <ContextMenu.Root>
+      <ContextMenu.Trigger data-testid="ctx-trigger">Right click area</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner>
+          <ContextMenu.Popup data-testid="ctx-popup">
+            <ContextMenu.Item data-testid="ctx-delete" onclick={() => onSelect?.('delete')}>
+              Delete
+            </ContextMenu.Item>
+            <ContextMenu.CheckboxItem
+              data-testid="ctx-check"
+              bind:checked={ctxChecked}
+              onclick={() => onSelect?.('check')}
+            >
+              Show Hidden
+            </ContextMenu.CheckboxItem>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  {:else if mode === 'menubar-disabled-middle'}
+    <Menubar data-testid="menubar">
+      <Menu.Root>
+        <Menu.Trigger data-testid="mb-file">File</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="mb-file-popup">
+              <Menu.Item>New</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <Menu.Root disabled>
+        <Menu.Trigger data-testid="mb-edit">Edit</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="mb-edit-popup">
+              <Menu.Item>Undo</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <Menu.Root>
+        <Menu.Trigger data-testid="mb-view">View</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="mb-view-popup">
+              <Menu.Item>Zoom</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </Menubar>
+  {:else if mode === 'menubar-vertical'}
+    <Menubar orientation="vertical" data-testid="menubar">
+      <Menu.Root>
+        <Menu.Trigger data-testid="mb-file">File</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="mb-file-popup">
+              <Menu.Item>New</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <Menu.Root>
+        <Menu.Trigger data-testid="mb-view">View</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="mb-view-popup">
+              <Menu.Item>Zoom</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </Menubar>
   {:else if mode === 'menubar-roving'}
     <Menubar data-testid="menubar">
       <Menu.Root>

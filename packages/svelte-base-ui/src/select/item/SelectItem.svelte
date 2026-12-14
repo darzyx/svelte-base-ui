@@ -21,6 +21,7 @@
   const store = useSelectRootContext();
 
   let itemElement = $state.raw<HTMLElement | null>(null);
+  let textElement = $state.raw<HTMLElement | null>(null);
   let itemTextLabel = $state<string>('');
 
   const selected = $derived(store.isSelected(value));
@@ -45,6 +46,11 @@
       untrack(() => {
         itemTextLabel = text;
         store.updateItemLabel(value, labelProp ?? text);
+      });
+    },
+    setTextElement(el: HTMLElement | null) {
+      untrack(() => {
+        textElement = el;
       });
     },
   });
@@ -85,6 +91,7 @@
       element: node,
       getValue: () => value,
       getLabel,
+      getTextElement: () => textElement ?? node,
       isDisabled: () => disabled,
     });
     return () => {

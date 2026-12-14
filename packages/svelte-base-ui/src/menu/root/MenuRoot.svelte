@@ -143,6 +143,7 @@
         store.setOpen(next, createChangeEventDetails(REASONS.siblingOpen));
       },
       isOpen: () => openState.current,
+      isDisabled: () => disabled || Boolean(store.activeTriggerElement?.hasAttribute('disabled') || store.activeTriggerElement?.getAttribute('aria-disabled') === 'true'),
     });
   });
 
@@ -155,16 +156,21 @@
     }
   });
 
-  // Listen for tree-wide 'close' event (e.g. clicking an item in a nested submenu)
+  // Listen for tree-wide 'close' event (e.g. clicking an item in a nested submenu or cancelOpen)
   $effect(() => {
     const activeTree = existingTree ?? store.context.floatingTreeRoot;
-    function onTreeClose(event?: Event): void {
+    function onTreeClose(
+      payload?: Event | { domEvent?: Event; reason?: typeof REASONS.itemPress | typeof REASONS.cancelOpen },
+    ): void {
       if (openState.current) {
+        const isPayloadObj = payload != null && typeof payload === 'object' && 'reason' in payload;
+        const domEvent = isPayloadObj ? payload.domEvent : (payload as Event | undefined);
+        const reason = isPayloadObj && payload.reason ? payload.reason : REASONS.itemPress;
         store.setOpen(
           false,
           createChangeEventDetails(
-            REASONS.itemPress,
-            event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+            reason,
+            domEvent as MouseEvent | PointerEvent | KeyboardEvent | undefined,
           ),
         );
       }

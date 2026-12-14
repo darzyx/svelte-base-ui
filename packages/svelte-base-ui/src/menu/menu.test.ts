@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { Menu } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import MenuRegressionHost from './__fixtures__/MenuRegressionHost.svelte';
@@ -48,18 +49,61 @@ describe('<Menu />', () => {
     expect(document.activeElement).toBe(subTrigger);
   });
 
-  it('supports press-drag-release activation (mousedown on trigger, mouseup on item)', async () => {
-    const onSelect = vi.fn();
-    render(MenuRegressionHost, { mode: 'menu-basic', onSelect });
+  it('does not overwrite custom aria-label on Menu.Popup with aria-labelledby', async () => {
+    render(MenuRegressionHost, { mode: 'menu-basic', popupAriaLabel: 'Custom Actions' });
+    await fireEvent.click(screen.getByTestId('trigger'));
 
-    const trigger = screen.getByTestId('trigger');
-    await fireEvent.mouseDown(trigger, { button: 0 });
+    const popup = screen.getByTestId('popup');
+    expect(popup.getAttribute('aria-label')).toBe('Custom Actions');
+    expect(popup.getAttribute('aria-labelledby')).toBeNull();
+  });
 
-    const item1 = await vi.waitFor(() => screen.getByTestId('item-1'));
-    await fireEvent.mouseUp(item1);
+  it('supports 200ms press-drag-release activation and closes with cancelOpen when released outside', async () => {
+    vi.useFakeTimers();
+    try {
+      const onSelect = vi.fn();
+      const onOpenChange = vi.fn();
+      render(MenuRegressionHost, { mode: 'menu-basic', onSelect, onOpenChange });
 
-    expect(onSelect).toHaveBeenCalledWith('item-1');
-    expect(screen.queryByTestId('popup')).toBeNull();
+      const trigger = screen.getByTestId('trigger');
+      await fireEvent.mouseDown(trigger, { button: 0 });
+      vi.advanceTimersByTime(20);
+      await tick();
+      const item1 = screen.getByTestId('item-1');
+
+      // Releasing before 200ms must NOT activate the menu item
+      await fireEvent.mouseUp(item1, { button: 0 });
+      await tick();
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(screen.getByTestId('popup')).toBeTruthy();
+
+      // Close, then hold >200ms and release on item -> activates once and closes
+      await fireEvent.keyDown(document, { key: 'Escape' });
+      await tick();
+      expect(screen.queryByTestId('popup')).toBeNull();
+
+      await fireEvent.mouseDown(trigger, { button: 0 });
+      vi.advanceTimersByTime(250);
+      await tick();
+      await fireEvent.mouseUp(screen.getByTestId('item-1'), { button: 0 });
+      await tick();
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenCalledWith('item-1');
+      expect(screen.queryByTestId('popup')).toBeNull();
+
+      // Hold and release outside trigger & popup -> closes with cancel-open
+      onOpenChange.mockClear();
+      await fireEvent.mouseDown(trigger, { button: 0 });
+      vi.advanceTimersByTime(250);
+      await tick();
+      await fireEvent.mouseUp(screen.getByTestId('outside-after'), { button: 0 });
+      await tick();
+      expect(screen.queryByTestId('popup')).toBeNull();
+      const closeCall = onOpenChange.mock.calls.find(([open]) => open === false);
+      expect(closeCall?.[1]?.reason).toBe('cancel-open');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('allows canceling onOpenChange to keep menu closed', async () => {

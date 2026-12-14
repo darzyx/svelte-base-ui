@@ -6,6 +6,7 @@ export interface MenubarMenuEntry {
   getTrigger: () => HTMLElement | null;
   setOpen: (open: boolean) => void;
   isOpen: () => boolean;
+  isDisabled: () => boolean;
 }
 
 export interface MenubarContextValue {

@@ -155,7 +155,7 @@
     {
       id: store.floatingId,
       role: 'menu',
-      'aria-labelledby': store.activeTriggerId ?? undefined,
+      'aria-labelledby': restProps['aria-label'] ? undefined : (store.activeTriggerId ?? undefined),
       'aria-orientation': store.orientation !== 'vertical' ? store.orientation : undefined,
       ...FOCUSABLE_POPUP_PROPS,
       onkeydown,

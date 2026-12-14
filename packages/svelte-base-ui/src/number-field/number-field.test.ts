@@ -127,4 +127,43 @@ describe('<NumberField />', () => {
     await fireEvent.wheel(input, { deltaY: -100 });
     expect(hidden.value).toBe('6');
   });
+
+  it('does not clamp out-of-range value on Enter when allowOutOfRange=true', async () => {
+    const { container } = render(NumberFieldRegressionHost, {
+      defaultValue: 50,
+      min: 0,
+      max: 100,
+      allowOutOfRange: true,
+    });
+
+    const input = screen.getByTestId('nf-input') as HTMLInputElement;
+    const hidden = container.querySelector('input[type="number"]') as HTMLInputElement;
+
+    await fireEvent.input(input, { target: { value: '200' } });
+    expect(hidden.value).toBe('200');
+
+    // Pressing Enter must NOT clamp back to max=100
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(hidden.value).toBe('200');
+    expect(input.value).toBe('200');
+  });
+
+  it('does not mutate or commit on blur when readOnly=true', async () => {
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+    render(NumberFieldRegressionHost, {
+      defaultValue: 42,
+      readOnly: true,
+      onValueChange,
+      onValueCommitted,
+    });
+
+    const input = screen.getByTestId('nf-input') as HTMLInputElement;
+    await fireEvent.focus(input);
+    await fireEvent.blur(input);
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onValueCommitted).not.toHaveBeenCalled();
+    expect(input.value).toBe('42');
+  });
 });

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { clamp } from '../../utils/clamp.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { useDirection } from '../../direction-provider/index.js';
   import {
@@ -76,10 +77,16 @@
 
     const rect = barEl.getBoundingClientRect();
     if (orientation === 'vertical') {
-      const ratio = (event.clientY - rect.top) / Math.max(1, rect.height);
+      const thumbSize = area.thumbHeight;
+      const maxThumbOffset = Math.max(1, rect.height - thumbSize);
+      const clickPos = event.clientY - rect.top - thumbSize / 2;
+      const ratio = clamp(clickPos / maxThumbOffset, 0, 1);
       vp.scrollTop = ratio * (vp.scrollHeight - vp.clientHeight);
     } else {
-      const ratio = (event.clientX - rect.left) / Math.max(1, rect.width);
+      const thumbSize = area.thumbWidth;
+      const maxThumbOffset = Math.max(1, rect.width - thumbSize);
+      const clickPos = event.clientX - rect.left - thumbSize / 2;
+      const ratio = clamp(clickPos / maxThumbOffset, 0, 1);
       const maxScrollX = vp.scrollWidth - vp.clientWidth;
       vp.scrollLeft =
         direction.current === 'rtl' ? -(1 - ratio) * maxScrollX : ratio * maxScrollX;

@@ -6,6 +6,9 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { useFloatingTree } from '../../floating/index.js';
+  import { platform } from '../../utils/platform/index.js';
+  import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
+  import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
   import { useMenuFilterContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import type { MenuItemProps, MenuItemState } from '../types.js';
 
@@ -24,6 +27,7 @@
 
   const generatedId = $props.id();
   const store = useMenuRootContext();
+  const contextMenuCtx = useContextMenuRootContext(true);
   const floatingTree = useFloatingTree();
   const filterCtx = useMenuFilterContext(true);
 
@@ -59,10 +63,37 @@
   }
 
   function onmouseup(event: MouseEvent): void {
-    if (disabled || !store.allowMouseUpTrigger) return;
-    store.allowMouseUpTrigger = false;
-    itemElement?.click();
-    event.preventDefault();
+    if (disabled) return;
+    if (contextMenuCtx) {
+      const initialCursorPoint = contextMenuCtx.initialCursorPoint;
+      contextMenuCtx.setInitialCursorPoint(null);
+      if (
+        store.isContextMenu &&
+        initialCursorPoint &&
+        Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
+        Math.abs(event.clientY - initialCursorPoint.y) <= 1
+      ) {
+        return;
+      }
+
+      // On non-macOS platforms, this mouseup belongs to the right-click gesture
+      // that opened the context menu, so it must not activate an item.
+      if (store.isContextMenu && !platform.os.mac && event.button === 2) {
+        return;
+      }
+    }
+
+    if (
+      itemElement &&
+      store.allowMouseUpTrigger &&
+      (!store.isContextMenu || event.button === 2)
+    ) {
+      store.allowMouseUpTrigger = false;
+      dispatchClickWithModifiers(itemElement, event, {
+        detail: 1,
+        pointerType: 'mouse',
+      });
+    }
   }
 
   function onmousemove(): void {

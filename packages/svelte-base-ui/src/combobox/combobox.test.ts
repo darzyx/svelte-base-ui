@@ -72,4 +72,57 @@ describe('<Combobox />', () => {
     expect(hidden).not.toBeNull();
     expect(hidden.value).toBe('ap');
   });
+
+  it('never leaks $state proxies into multiple onValueChange or strict isItemEqualToValue', async () => {
+    const rawItems = [
+      { value: 'ap', label: 'Apple' },
+      { value: 'bn', label: 'Banana' },
+    ];
+    const onValueChange = vi.fn();
+    render(ComboboxRegressionHost, {
+      mode: 'multiple-objects',
+      rawObjectItems: rawItems,
+      onValueChange,
+    });
+
+    const input = screen.getByTestId('input');
+    await fireEvent.click(input);
+
+    // Strict reference equality (a, b) => a === b matches defaultValue item
+    expect(screen.getByTestId('opt-ap').getAttribute('aria-selected')).toBe('true');
+
+    await fireEvent.click(screen.getByTestId('opt-bn'));
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    const emitted = onValueChange.mock.calls[0]![0] as typeof rawItems;
+    expect(emitted[0]).toBe(rawItems[0]);
+    expect(emitted[1]).toBe(rawItems[1]);
+    expect(screen.getByTestId('opt-ap').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('opt-bn').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('closes popup with focusOut when blurring input to an outside element', async () => {
+    const onOpenChange = vi.fn();
+    render(ComboboxRegressionHost, { mode: 'single', externalValue: 'Apple', onOpenChange });
+
+    const input = screen.getByTestId('input');
+    const outside = screen.getByTestId('outside-btn');
+    await fireEvent.click(input);
+    expect(screen.getByTestId('popup')).toBeTruthy();
+
+    await fireEvent.blur(input, { relatedTarget: outside });
+    expect(screen.queryByTestId('popup')).toBeNull();
+    const closeCall = onOpenChange.mock.calls.find(([open]) => open === false);
+    expect(closeCall?.[1]?.reason).toBe('focus-out');
+  });
+
+  it('restores accepted value label when a locked value binding rejects selection', async () => {
+    render(ComboboxRegressionHost, { mode: 'locked-value' });
+
+    const input = screen.getByTestId('input') as HTMLInputElement;
+    expect(input.value).toBe('Apple');
+
+    await fireEvent.click(input);
+    await fireEvent.click(screen.getByTestId('opt-Banana'));
+    expect(input.value).toBe('Apple');
+  });
 });

@@ -90,7 +90,9 @@
     }
 
     const target = event.target as HTMLElement | null;
-    const thumbEl = target?.closest<HTMLElement>('[data-index]');
+    const candidateThumb = target?.closest<HTMLElement>('[data-index]') ?? null;
+    const thumbEl =
+      candidateThumb && slider.thumbElements.includes(candidateThumb) ? candidateThumb : null;
     if (thumbEl?.hasAttribute('data-disabled')) {
       slider.setPressedState(-1, null, null);
       return;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectValueProps, SelectValueState } from '../types.js';
@@ -40,6 +42,19 @@
     },
   };
 
+  const valueAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      store.setValueElement(node);
+    });
+    return () => {
+      untrack(() => {
+        if (store.valueElement === node) {
+          store.setValueElement(null);
+        }
+      });
+    };
+  };
+
   const renderProps = $derived([restProps]);
 </script>
 
@@ -51,6 +66,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={valueAttachment}
   props={renderProps}
 >
   {#if children}

@@ -87,18 +87,9 @@
 
   const hasExternalInputValue = untrack(() => inputValue !== undefined);
   const inputValueState = createControllableState<string>({
-    prop: () =>
-      freeSolo && !hasExternalInputValue
-        ? value !== undefined
-          ? String(value)
-          : undefined
-        : inputValue,
+    prop: () => inputValue,
     onPropWrite: (next) => {
-      if (freeSolo && !hasExternalInputValue) {
-        value = next as any;
-      } else {
-        inputValue = next;
-      }
+      inputValue = next;
     },
     defaultValue: () => {
       if (defaultInputValue !== undefined) return defaultInputValue;
@@ -130,7 +121,8 @@
     filteredItems: () => filteredItems,
     filter: () => filter,
     value: () => valueState.current,
-    inputValue: () => inputValueState.current,
+    inputValue: () =>
+      freeSolo && !hasExternalInputValue ? String(valueState.current ?? '') : inputValueState.current,
     open: () => openState.current,
     mounted: () => unmountLifecycle.mounted,
     transitionStatus: () => unmountLifecycle.transitionStatus,
@@ -155,7 +147,10 @@
       onValueChange?.(nextVal, details);
     },
     commitValue(nextVal) {
-      valueState.set(nextVal);
+      const accepted = valueState.set(nextVal);
+      if (!accepted) {
+        return false;
+      }
       fieldCtx.setDirty(!defaultItemEquality(nextVal, fieldCtx.validityData.initialValue));
       fieldCtx.setFilled(
         multiple
@@ -164,12 +159,16 @@
       );
       formCtx.clearErrors(name);
       fieldCtx.validation.change(nextVal);
+      return true;
     },
     onInputValueChange(nextInput, details) {
       onInputValueChange?.(nextInput, details);
     },
     commitInputValue(nextInput) {
-      inputValueState.set(nextInput);
+      if (freeSolo && !hasExternalInputValue) {
+        return true;
+      }
+      return inputValueState.set(nextInput);
     },
     onOpenChange(nextOpen: boolean, details: ComboboxRootChangeEventDetails) {
       onOpenChangeProp?.(nextOpen, details);
@@ -213,7 +212,7 @@
 
   // Auto-highlight first match when typing or opening if autoHighlight is enabled
   $effect(() => {
-    const _query = inputValueState.current;
+    const _query = store.inputValue;
     void _query;
     if (autoHighlight && (openState.current || inline)) {
       queueMicrotask(() => {
@@ -280,10 +279,10 @@
   const hiddenStyle = serializeStyle(visuallyHiddenInput);
   const showHiddenInput = $derived(!freeSolo && Boolean(name || required || fieldCtx.name));
   const serializedValues = $derived.by(() => {
-    if (freeSolo) return [inputValueState.current];
+    if (freeSolo) return [store.inputValue];
     const val = valueState.current;
     if (multiple) {
-      if (!Array.isArray(val) || val.length === 0) return [''];
+      if (!Array.isArray(val) || val.length === 0) return required ? [''] : [];
       return val.map((v) => store.getSerializedValue(v));
     }
     if (val === null || val === undefined) return [''];

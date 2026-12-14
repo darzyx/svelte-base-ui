@@ -24,10 +24,13 @@ export function useSelectRootContext(optional = false): SelectStore | null {
 }
 
 export interface SelectPositionerContextValue {
-  readonly side: Side;
+  readonly side: Side | 'none';
   readonly align: Align;
   readonly arrowStyles: StyleProperties;
   readonly arrowUncentered: boolean;
+  readonly alignItemWithTriggerActive: boolean;
+  readonly isPositioned: boolean;
+  setControlledAlignItemWithTrigger(value: boolean): void;
   setArrowElement(el: Element | null): void;
 }
 
@@ -51,6 +54,7 @@ export interface SelectItemContextValue {
   readonly disabled: boolean;
   readonly transitionStatus: TransitionStatus;
   setTextLabel(text: string): void;
+  setTextElement(el: HTMLElement | null): void;
 }
 
 export function setSelectItemContext(value: SelectItemContextValue): void {

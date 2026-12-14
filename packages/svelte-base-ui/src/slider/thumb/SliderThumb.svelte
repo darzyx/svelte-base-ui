@@ -345,7 +345,7 @@
       position: 'absolute',
       [startEdge]: isInset ? 'var(--position)' : `${percent}%`,
       [crossEdge]: '50%',
-      transform: `translate(${tx}, ${ty})`,
+      translate: `${tx} ${ty}`,
       zIndex,
       ...(isInset && {
         '--position': `${positionPercent ?? 0}%`,

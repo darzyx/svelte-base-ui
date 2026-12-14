@@ -13,15 +13,17 @@ describe('<NavigationMenu />', () => {
     refInstanceof: HTMLElement,
   }));
 
-  it('wires aria-owns and restores focus to trigger on Escape', async () => {
-    render(MenuRegressionHost, { mode: 'nav-menu' });
+  it('wires aria-owns on visually-hidden owner span and restores focus to trigger on Escape', async () => {
+    const { container } = render(MenuRegressionHost, { mode: 'nav-menu' });
 
     const trigger = screen.getByTestId('nav-trigger-docs');
     await fireEvent.click(trigger);
 
     const popup = screen.getByTestId('nav-popup');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.getAttribute('aria-owns')).toBe(popup.id);
+    expect(trigger.getAttribute('aria-owns')).toBeNull();
+    const ownerSpan = container.querySelector(`span[aria-owns="${popup.id}"]`);
+    expect(ownerSpan).not.toBeNull();
 
     await fireEvent.keyDown(popup, { key: 'Escape' });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');

@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { isDev } from '../utils/env.js';
 import { error } from '../utils/log.js';
+import { defaultItemEquality } from './itemEquality.js';
 
 export interface ControllableStateOptions<T> {
   /**
@@ -42,7 +43,7 @@ export interface ControllableState<T> {
 export function createControllableState<T>(
   options: ControllableStateOptions<T>,
 ): ControllableState<T> {
-  let internal = $state<T>(untrack(() => options.defaultValue()));
+  let internal = $state.raw<T>(untrack(() => options.defaultValue()));
   const initialControlled = untrack(() => options.prop() !== undefined);
   let hasWrittenSelf = false;
   let lastSelfWritten: T | undefined = undefined;
@@ -78,6 +79,11 @@ export function createControllableState<T>(
   return {
     get current(): T {
       const propValue = options.prop();
+      // When uncontrolled, writing to an unbound `$bindable()` prop wraps objects/arrays
+      // in Svelte `$state` proxies. Return raw `internal` when the prop only reflects our own write.
+      if (!initialControlled && hasWrittenSelf && Object.is(propValue, lastSelfWritten)) {
+        return internal;
+      }
       return propValue !== undefined ? propValue : internal;
     },
     get isControlled(): boolean {
@@ -90,12 +96,22 @@ export function createControllableState<T>(
       options.onPropWrite(next);
       const afterProp = untrack(() => options.prop());
       lastSelfWritten = afterProp;
+      if (!initialControlled) {
+        return true;
+      }
       const after = afterProp !== undefined ? afterProp : internal;
-      if (wasControlled && !Object.is(after, next)) {
+      const accepted =
+        Object.is(after, next) ||
+        (typeof next === 'object' &&
+          next !== null &&
+          typeof after === 'object' &&
+          after !== null &&
+          defaultItemEquality(after, next));
+      if (wasControlled && !accepted) {
         internal = after;
         return false;
       }
-      return Object.is(after, next);
+      return accepted;
     },
   };
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { Autocomplete } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
@@ -28,5 +28,25 @@ describe('<Autocomplete />', () => {
     await fireEvent.input(input, { target: { value: 'Ban' } });
     expect(screen.getByTestId('ac-popup')).toBeTruthy();
     expect(screen.getByTestId('ac-opt-Banana')).toBeTruthy();
+  });
+
+  it('honors details.cancel() in onValueChange without mutating value or logging dev warnings', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const onValueChange = vi.fn((_next: unknown, details: { cancel: () => void }) => {
+        details.cancel();
+      });
+      render(ComboboxRegressionHost, { mode: 'autocomplete-cancel', onValueChange });
+
+      const input = screen.getByTestId('ac-input') as HTMLInputElement;
+      expect(input.value).toBe('Apple');
+
+      await fireEvent.input(input, { target: { value: 'Blocked' } });
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(input.value).toBe('Apple');
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

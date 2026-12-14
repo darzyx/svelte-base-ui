@@ -8,6 +8,7 @@
     step = 1,
     allowOutOfRange = false,
     allowWheelScrub = false,
+    readOnly = false,
     onValueChange,
     onValueCommitted,
   }: {
@@ -17,6 +18,7 @@
     step?: number;
     allowOutOfRange?: boolean;
     allowWheelScrub?: boolean;
+    readOnly?: boolean;
     onValueChange?: (val: number | null, details: any) => void;
     onValueCommitted?: (val: number | null, details: any) => void;
   } = $props();
@@ -29,6 +31,7 @@
   {step}
   {allowOutOfRange}
   {allowWheelScrub}
+  {readOnly}
   {onValueChange}
   {onValueCommitted}
   name="qty"

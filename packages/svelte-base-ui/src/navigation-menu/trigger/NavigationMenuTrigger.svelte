@@ -6,6 +6,8 @@
   import { REASONS } from '../../internals/reasons.js';
   import { useDirection } from '../../direction-provider/index.js';
   import { FocusGuard, tabbable } from '../../floating/index.js';
+  import { serializeStyle } from '../../utils/style.js';
+  import { visuallyHidden } from '../../utils/visuallyHidden.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import {
     useNavigationMenuItemContext,
@@ -112,7 +114,6 @@
       type: nativeButton ? 'button' : undefined,
       'aria-expanded': item.open ? 'true' : 'false',
       'aria-controls': item.open ? item.contentId : undefined,
-      'aria-owns': item.open ? root.popupId : undefined,
       onclick,
       onpointerenter,
       onpointerleave,
@@ -137,5 +138,6 @@
   {@render children?.()}
 </Render>
 {#if item.open}
+  <span aria-owns={root.popupId} style={serializeStyle(visuallyHidden)}></span>
   <FocusGuard onfocus={handleAfterGuardFocus} />
 {/if}

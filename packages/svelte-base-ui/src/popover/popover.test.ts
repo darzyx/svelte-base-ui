@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Popover } from './index.js';
+import { describeConformance } from '../test/describeConformance.js';
 import { renderAndHydrate } from '../test/hydrate.js';
 import PopoverTestHost from './__fixtures__/PopoverTestHost.svelte';
 import NestedPopoverHost from './__fixtures__/NestedPopoverHost.svelte';
@@ -9,6 +10,12 @@ import DetachedPopoverHost from './__fixtures__/DetachedPopoverHost.svelte';
 import Gate2PopoverHost from './__fixtures__/Gate2PopoverHost.svelte';
 
 describe('<Popover />', () => {
+  describeConformance(Popover.Trigger, () => ({
+    refInstanceof: HTMLButtonElement,
+    wrapper: Popover.Root,
+    isButtonLike: true,
+  }));
+
   it('opens into a portal in document.body, links ARIA title/description, moves focus, and closes via Close button', async () => {
     const onPopupButtonClick = vi.fn();
     const { getByTestId, queryByTestId } = render(PopoverTestHost, { onPopupButtonClick });

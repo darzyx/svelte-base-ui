@@ -193,7 +193,7 @@
   const serializedValues = $derived.by(() => {
     const val = valueState.current;
     if (multiple) {
-      if (!Array.isArray(val) || val.length === 0) return [''];
+      if (!Array.isArray(val) || val.length === 0) return required ? [''] : [];
       return val.map((v) => store.getSerializedValue(v));
     }
     if (val === null || val === undefined) return [''];
@@ -234,7 +234,13 @@
       aria-hidden="true"
       onfocus={() => store.triggerElement?.focus()}
       oninput={(e) => {
-        (e.currentTarget as HTMLInputElement).value = serialized;
+        const target = e.currentTarget as HTMLInputElement;
+        const match = store.findOptionBySerializedValue(target.value);
+        if (match.found && !disabled && !readOnly) {
+          store.selectItem(match.value, e);
+        } else {
+          target.value = serialized;
+        }
       }}
       style={hiddenStyle}
     />

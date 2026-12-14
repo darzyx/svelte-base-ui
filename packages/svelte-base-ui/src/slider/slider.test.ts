@@ -101,4 +101,33 @@ describe('<Slider />', () => {
     expect(fieldRoot.hasAttribute('data-focused')).toBe(false);
     expect(fieldRoot.hasAttribute('data-touched')).toBe(true);
   });
+
+  it('ignores ancestor data-index (e.g. Tabs.Panel) on track click and uses CSS translate on thumb', async () => {
+    const onValueChange = vi.fn();
+    render(SliderRegressionHost, { mode: 'inside-tabs', onValueChange });
+
+    const panel = screen.getByTestId('tabs-panel-second');
+    expect(panel.getAttribute('data-index')).toBe('1');
+
+    const control = screen.getByTestId('slider-control');
+    const track = screen.getByTestId('slider-track');
+    const thumb = screen.getByTestId('slider-thumb');
+    expect(thumb.style.translate).toBe('-50% -50%');
+
+    vi.spyOn(control, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: 100,
+      top: 0,
+      bottom: 20,
+      width: 100,
+      height: 20,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    await fireEvent.pointerDown(track, { button: 0, pointerId: 1, clientX: 25, clientY: 10 });
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0]![0]).toBe(25);
+  });
 });

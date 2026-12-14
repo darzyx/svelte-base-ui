@@ -337,10 +337,16 @@
       };
     },
     focusTriggerNext() {
-      if (activeTriggerElement) {
-        const next = getNextTabbable(activeTriggerElement);
-        setValue(null, REASONS.focusOut);
-        next?.focus();
+      const triggerEl = activeTriggerElement;
+      if (!triggerEl) return;
+      // Skip the trigger's own FocusGuard sibling when locating the next tabbable element
+      let next = getNextTabbable(triggerEl);
+      while (next && next.hasAttribute('data-base-ui-focus-guard')) {
+        next = getNextTabbable(next);
+      }
+      setValue(null, REASONS.focusOut);
+      if (next && next.isConnected) {
+        next.focus();
       }
     },
   });

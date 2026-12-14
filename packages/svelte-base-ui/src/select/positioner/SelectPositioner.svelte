@@ -4,7 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { InternalBackdrop } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
-  import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
+  import { createAnchorPositioning, type Side } from '../../internals/createAnchorPositioning.svelte.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import {
@@ -42,9 +42,20 @@
   const store = useSelectRootContext();
   const portalCtx = usePopupPortalContext();
 
+  let controlledAlignItemWithTrigger = $state(untrack(() => alignItemWithTrigger));
+  $effect.pre(() => {
+    if (!store.mounted && controlledAlignItemWithTrigger !== alignItemWithTrigger) {
+      controlledAlignItemWithTrigger = alignItemWithTrigger;
+    }
+  });
+
+  const alignItemWithTriggerActive = $derived(
+    store.mounted && controlledAlignItemWithTrigger && store.openMethod !== 'touch',
+  );
+
   createAnchoredPopupScrollLock({
-    enabled: () => store.open && store.modal,
-    touchOpen: () => false,
+    enabled: () => (alignItemWithTriggerActive || store.modal) && store.open,
+    touchOpen: () => store.openMethod === 'touch',
     positionerElement: () => store.positionerElement,
     referenceElement: () => store.triggerElement,
   });
@@ -57,22 +68,25 @@
     positionMethod: () => positionMethod,
     side: () => side,
     align: () => align,
-    sideOffset: () =>
-      alignItemWithTrigger && sideOffset === 0
-        ? ({ anchor: anchorRect }) => -anchorRect.height
-        : sideOffset,
+    sideOffset: () => sideOffset,
     alignOffset: () => alignOffset,
     collisionBoundary: () => collisionBoundary,
     collisionPadding: () => collisionPadding,
     collisionAvoidance: () => collisionAvoidance,
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
-    disableAnchorTracking: () => disableAnchorTracking,
+    disableAnchorTracking: () => disableAnchorTracking || alignItemWithTriggerActive,
   });
+
+  const renderedSide = $derived<Side | 'none'>(
+    alignItemWithTriggerActive ? 'none' : positioning.side,
+  );
+
+  const FIXED_STYLE = { position: 'fixed' as const };
 
   setSelectPositionerContext({
     get side() {
-      return positioning.side;
+      return renderedSide;
     },
     get align() {
       return positioning.align;
@@ -82,6 +96,15 @@
     },
     get arrowUncentered() {
       return positioning.arrowUncentered;
+    },
+    get alignItemWithTriggerActive() {
+      return alignItemWithTriggerActive;
+    },
+    get isPositioned() {
+      return positioning.isPositioned;
+    },
+    setControlledAlignItemWithTrigger(val: boolean) {
+      controlledAlignItemWithTrigger = val;
     },
     setArrowElement(el) {
       positioning.setArrowElement(el);
@@ -103,7 +126,7 @@
 
   const componentState = $derived<SelectPositionerState>({
     open: store.open,
-    side: positioning.side,
+    side: renderedSide,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
   });
@@ -115,7 +138,7 @@
       role: 'presentation',
       hidden: !store.mounted,
       style: {
-        ...positioning.positionerStyles,
+        ...(alignItemWithTriggerActive ? FIXED_STYLE : positioning.positionerStyles),
         ...(!store.open ? { pointerEvents: 'none' } : undefined),
       },
     },

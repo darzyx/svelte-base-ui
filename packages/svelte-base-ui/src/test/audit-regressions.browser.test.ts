@@ -87,4 +87,62 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     await screen.getByTestId('opt-dog').click();
     await expect.poll(() => form.checkValidity()).toBe(true);
   });
+
+  it('NavigationMenu: --popup-width grows when switching to wider content even with width: var(--popup-width)', async () => {
+    const screen = await render(AuditRegressionsBrowserHost, { mode: 'nav-resize' });
+    const narrowTrigger = screen.getByTestId('nav-trigger-narrow');
+    const wideTrigger = screen.getByTestId('nav-trigger-wide');
+
+    await narrowTrigger.click();
+    const popup = screen.getByTestId('nav-popup');
+    await expect.element(popup).toBeVisible();
+
+    let narrowWidth = 0;
+    await expect
+      .poll(() => {
+        narrowWidth = parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0');
+        return narrowWidth;
+      })
+      .toBeGreaterThanOrEqual(100);
+
+    await wideTrigger.click();
+    await expect.element(screen.getByTestId('nav-link-wide')).toBeVisible();
+
+    await expect
+      .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
+      .toBeGreaterThan(narrowWidth + 150);
+  });
+
+  it('Slider: thumbAlignment="edge" insets --position by half thumb width at min=0', async () => {
+    const screen = await render(AuditRegressionsBrowserHost, { mode: 'slider-edge' });
+    const thumb = screen.getByTestId('slider-thumb');
+
+    // Control is 200px wide, thumb is 20px wide -> at value=0, half-thumb center is 10px = 5%
+    await expect
+      .poll(() => parseFloat(thumb.element().style.getPropertyValue('--position') || '0'))
+      .toBeCloseTo(5, 0);
+  });
+
+  it('Select: alignItemWithTrigger sets data-side="none" and aligns selected item vertically with trigger', async () => {
+    const screen = await render(AuditRegressionsBrowserHost, { mode: 'select-aligned' });
+    const trigger = screen.getByTestId('select-trigger');
+
+    await trigger.click();
+    const positioner = screen.getByTestId('select-positioner');
+    const dogText = screen.getByTestId('opt-dog-text');
+    const valueEl = screen.getByTestId('select-value');
+
+    await expect.element(positioner).toHaveAttribute('data-side', 'none');
+    await expect.element(dogText).toBeVisible();
+
+    await expect
+      .poll(() => {
+        const valRect = valueEl.element().getBoundingClientRect();
+        const itemRect = dogText.element().getBoundingClientRect();
+        const valCenter = valRect.top + valRect.height / 2;
+        const itemCenter = itemRect.top + itemRect.height / 2;
+        return Math.abs(valCenter - itemCenter);
+      })
+      .toBeLessThan(8);
+  });
 });

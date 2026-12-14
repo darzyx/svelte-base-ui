@@ -7,11 +7,15 @@
   import { REASONS } from '../../internals/reasons.js';
   import {
     CLICK_TRIGGER_IDENTIFIER,
+    contains,
     createClick,
     createHoverReferenceInteraction,
     FocusGuard,
+    getTarget,
     safePolygon,
+    useFloatingTree,
   } from '../../floating/index.js';
+  import { Timeout } from '../../utils/timeout.svelte.js';
   import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { useDirection } from '../../direction-provider/index.js';
@@ -48,7 +52,10 @@
 
   const contextStore = useMenuRootContext<Payload>(true);
   const menubar = useMenubarContext(true);
+  const floatingTree = useFloatingTree();
   const direction = useDirection();
+  const allowMouseUpTimeout = new Timeout();
+  let mouseUpAbortController: AbortController | null = null;
 
   const store = $derived.by<MenuStore<Payload>>(() => {
     if (handle) return handle.store;
@@ -68,8 +75,19 @@
         (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
   );
 
-  // Upstream MenuTrigger.tsx:290 always renders trigger focus guards while active & open
-  const hasFocusGuards = $derived(isActiveTrigger);
+  // Upstream MenuTrigger.tsx:272-290 renders trigger focus guards while open (except inside Menubar)
+  const hasFocusGuards = $derived(isActiveTrigger && !menubar);
+
+  $effect(() => {
+    if (!isActiveTrigger && !menubar && !store.nested) {
+      store.allowMouseUpTrigger = false;
+    }
+  });
+
+  $effect(() => () => {
+    allowMouseUpTimeout.clear();
+    mouseUpAbortController?.abort();
+  });
 
   $effect.pre(() => {
     const el = triggerElement;
@@ -97,23 +115,58 @@
 
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,
-    event: () => (menubar ? 'click' : 'mousedown'),
+    event: () => (isActiveTrigger && menubar ? 'click' : 'mousedown'),
     stickIfOpen: () => store.context.stickIfOpen,
   });
 
+  function isMouseWithinTriggerBounds(event: MouseEvent, el: HTMLElement): boolean {
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return false;
+    return (
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom
+    );
+  }
+
   function onmousedown(event: MouseEvent): void {
-    if (disabled || event.button !== 0 || menubar) return;
-    store.allowMouseUpTrigger = true;
+    if (disabled || event.button !== 0 || store.open) return;
+    // Upstream MenuTrigger.tsx:249 — mousedown -> mouseup on a menu item should not trigger within 200ms
+    allowMouseUpTimeout.start(200, () => {
+      store.allowMouseUpTrigger = true;
+    });
+
     const doc = ownerDocument(triggerElement);
+    mouseUpAbortController?.abort();
+    const controller = new AbortController();
+    mouseUpAbortController = controller;
+
     doc.addEventListener(
       'mouseup',
-      () => {
-        // Clear on microtask so item onmouseup runs first
-        queueMicrotask(() => {
-          store.allowMouseUpTrigger = false;
-        });
+      (mouseEvent) => {
+        allowMouseUpTimeout.clear();
+        store.allowMouseUpTrigger = false;
+
+        if (!triggerElement) return;
+        const target = getTarget(mouseEvent) as Element | null;
+        if (
+          target === triggerElement ||
+          contains(triggerElement, target) ||
+          contains(store.positionerElement, target) ||
+          contains(store.popupElement, target) ||
+          isMouseWithinTriggerBounds(mouseEvent, triggerElement)
+        ) {
+          return;
+        }
+
+        if (floatingTree) {
+          floatingTree.events.emit('close', { domEvent: mouseEvent, reason: REASONS.cancelOpen });
+        } else {
+          store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
+        }
       },
-      { once: true },
+      { once: true, signal: controller.signal },
     );
   }
 
@@ -141,6 +194,50 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (disabled) return;
+    const isRtl = direction.current === 'rtl';
+
+    if (menubar && !store.nested) {
+      const isVerticalBar = menubar.orientation === 'vertical';
+      const nextKey = isVerticalBar ? 'ArrowDown' : isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const prevKey = isVerticalBar ? 'ArrowUp' : isRtl ? 'ArrowRight' : 'ArrowLeft';
+      const openKey = isVerticalBar ? (isRtl ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
+
+      if (event.key === nextKey) {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, 1, store.open);
+        return;
+      }
+      if (event.key === prevKey) {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, -1, store.open);
+        return;
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, 'first', store.open);
+        return;
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        menubar.focusAdjacentMenu(store.floatingId, 'last', store.open);
+        return;
+      }
+      if (event.key === openKey || (!isVerticalBar && event.key === 'ArrowUp')) {
+        event.preventDefault();
+        if (!store.open) {
+          store.setOpen(
+            true,
+            createChangeEventDetails(REASONS.listNavigation, event, triggerElement ?? undefined),
+          );
+        }
+        queueMicrotask(() => {
+          store.moveHighlight(event.key === 'ArrowUp' ? 'last' : 'first', true);
+        });
+        return;
+      }
+      return;
+    }
+
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!store.open) {
@@ -152,26 +249,6 @@
       queueMicrotask(() => {
         store.moveHighlight(event.key === 'ArrowDown' ? 'first' : 'last', true);
       });
-      return;
-    }
-
-    if (menubar && !store.nested) {
-      const isRtl = direction.current === 'rtl';
-      const nextKey = menubar.orientation === 'horizontal' ? (isRtl ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
-      const prevKey = menubar.orientation === 'horizontal' ? (isRtl ? 'ArrowRight' : 'ArrowLeft') : 'ArrowUp';
-      if (event.key === nextKey) {
-        event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 1, store.open);
-      } else if (event.key === prevKey) {
-        event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, -1, store.open);
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 'first', store.open);
-      } else if (event.key === 'End') {
-        event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 'last', store.open);
-      }
     }
   }
 

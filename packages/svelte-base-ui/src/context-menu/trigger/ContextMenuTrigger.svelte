@@ -63,17 +63,16 @@
 
     allowMouseUp = false;
     store.openMethod = isTouchEvent ? 'touch' : 'mouse';
-    store.allowMouseUpTrigger = false;
     store.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event));
 
     allowMouseUpTimeout.start(LONG_PRESS_DELAY, () => {
       allowMouseUp = true;
-      store.allowMouseUpTrigger = !isTouchEvent;
     });
   }
 
   function oncontextmenu(event: MouseEvent): void {
     if (store.disabled) return;
+    store.allowMouseUpTrigger = true;
     stopEvent(event);
     handleLongPress(event.clientX, event.clientY, event);
 
@@ -85,8 +84,10 @@
     doc.addEventListener(
       'mouseup',
       (mouseEvent) => {
-        if (!allowMouseUp) return;
+        store.allowMouseUpTrigger = false;
         allowMouseUpTimeout.clear();
+
+        if (!allowMouseUp) return;
         allowMouseUp = false;
 
         const target = getTarget(mouseEvent) as Element | null;
@@ -109,6 +110,7 @@
       cancelLongPress();
       return;
     }
+    store.allowMouseUpTrigger = false;
     if (event.touches.length !== 1) {
       cancelLongPress();
       return;

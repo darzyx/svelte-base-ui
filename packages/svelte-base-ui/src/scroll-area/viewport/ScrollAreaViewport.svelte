@@ -3,6 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { useCSPContext } from '../../internals/csp-context/index.js';
+  import { ownerDocument } from '../../utils/owner.js';
   import { platform } from '../../utils/platform/index.js';
   import {
     scrollAreaOverflowStateMapping,
@@ -52,8 +53,25 @@
   const area = useScrollAreaRootContext();
   const csp = useCSPContext();
 
+  function ensureDisableScrollbarStyle(node: HTMLElement): void {
+    if (csp.disableStyleElements) return;
+    const doc = ownerDocument(node);
+    const head = doc.head;
+    if (!head || head.querySelector('style[data-base-ui-disable-scrollbar]')) {
+      return;
+    }
+    const styleEl = doc.createElement('style');
+    styleEl.setAttribute('data-base-ui-disable-scrollbar', '');
+    if (csp.nonce) {
+      styleEl.nonce = csp.nonce;
+    }
+    styleEl.textContent = `.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}`;
+    head.appendChild(styleEl);
+  }
+
   const viewportAttachment: Attachment<HTMLElement> = (node) => {
     removeCSSVariableInheritance();
+    ensureDisableScrollbarStyle(node);
     untrack(() => {
       area.setViewportElement(node);
     });
@@ -80,10 +98,6 @@
     restProps,
   ]);
 </script>
-
-<svelte:head>
-  {@html `<style${csp.nonce ? ` nonce="${csp.nonce.replace(/"/g, '&quot;')}"` : ''} data-base-ui-disable-scrollbar>.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}</style>`}
-</svelte:head>
 
 <Render
   defaultTagName="div"

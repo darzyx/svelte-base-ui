@@ -4,6 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { contains } from '../../floating/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
@@ -132,11 +133,23 @@
     fieldCtx.setFocused(true);
   }
 
-  function onblur(): void {
+  function onblur(event: FocusEvent): void {
     fieldCtx.setFocused(false);
     fieldCtx.setTouched(true);
     if (fieldCtx.validationMode === 'onBlur') {
       fieldCtx.validation.commit(store.value);
+    }
+    if (store.open && !store.inline) {
+      const next = event.relatedTarget as Element | null;
+      const staysInside =
+        next != null &&
+        (contains(store.popupElement, next) ||
+          contains(store.positionerElement, next) ||
+          contains(store.triggerElement, next) ||
+          contains(store.inputElement, next));
+      if (!staysInside) {
+        store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+      }
     }
   }
 

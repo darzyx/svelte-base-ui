@@ -50,12 +50,6 @@
     }
   }
 
-  function onmouseup(): void {
-    if (disabled || !store.allowMouseUpTrigger) return;
-    store.allowMouseUpTrigger = false;
-    itemElement?.click();
-  }
-
   function onkeydown(event: KeyboardEvent): void {
     if (event.key === ' ' && itemElement) {
       event.preventDefault();
@@ -113,7 +107,6 @@
       tabindex: highlighted ? 0 : -1,
       hidden: !visible ? true : undefined,
       onclick,
-      onmouseup,
       onkeydown,
       onmousemove,
       onmouseleave,

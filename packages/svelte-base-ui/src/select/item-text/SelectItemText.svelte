@@ -16,7 +16,11 @@
   const item = useSelectItemContext();
 
   const textAttachment: Attachment<HTMLElement> = (node) => {
+    item.setTextElement(node);
     item.setTextLabel(node.textContent?.trim() ?? '');
+    return () => {
+      item.setTextElement(null);
+    };
   };
 
   const componentState: Record<string, never> = {};

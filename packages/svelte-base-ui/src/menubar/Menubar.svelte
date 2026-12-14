@@ -39,7 +39,7 @@
   function registerMenu(entry: MenubarMenuEntry): () => void {
     menus.push(entry);
     untrack(() => {
-      if (rovingMenuId === null) {
+      if (rovingMenuId === null && !entry.isDisabled()) {
         rovingMenuId = entry.id;
       }
     });
@@ -51,7 +51,7 @@
           activeMenuId = null;
         }
         if (rovingMenuId === entry.id) {
-          rovingMenuId = menus[0]?.id ?? null;
+          rovingMenuId = menus.find((m) => !m.isDisabled())?.id ?? null;
         }
       });
     };
@@ -62,28 +62,31 @@
     delta: 1 | -1 | 'first' | 'last',
     openTarget: boolean,
   ): void {
-    if (menus.length === 0) return;
-    const idx = menus.findIndex((m) => m.id === currentId);
-    if (idx === -1) return;
+    const enabledMenus = menus.filter((m) => !m.isDisabled());
+    if (enabledMenus.length === 0) return;
+
+    const current = menus.find((m) => m.id === currentId);
+    const idx = enabledMenus.findIndex((m) => m.id === currentId);
 
     let nextIdx: number;
     if (delta === 'first') {
       nextIdx = 0;
     } else if (delta === 'last') {
-      nextIdx = menus.length - 1;
+      nextIdx = enabledMenus.length - 1;
+    } else if (idx === -1) {
+      nextIdx = delta > 0 ? 0 : enabledMenus.length - 1;
     } else {
       nextIdx = idx + delta;
       if (loopFocus) {
-        nextIdx = (nextIdx + menus.length) % menus.length;
+        nextIdx = (nextIdx + enabledMenus.length) % enabledMenus.length;
       } else {
-        nextIdx = Math.max(0, Math.min(menus.length - 1, nextIdx));
+        nextIdx = Math.max(0, Math.min(enabledMenus.length - 1, nextIdx));
       }
     }
 
-    if (nextIdx === idx) return;
-    const current = menus[idx]!;
-    const target = menus[nextIdx]!;
-    if (current.isOpen()) {
+    const target = enabledMenus[nextIdx];
+    if (!target || target.id === currentId) return;
+    if (current?.isOpen()) {
       current.setOpen(false);
     }
     untrack(() => {
@@ -151,7 +154,8 @@
     },
     isRovingActive(id) {
       if (rovingMenuId === null) {
-        return menus.length === 0 || menus[0]?.id === id;
+        const firstEnabled = menus.find((m) => !m.isDisabled());
+        return firstEnabled ? firstEnabled.id === id : menus.length === 0;
       }
       return rovingMenuId === id;
     },

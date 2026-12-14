@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
+import type { InteractionType } from '../../floating/types.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import { defaultItemEquality } from '../../internals/itemEquality.js';
@@ -19,6 +20,7 @@ export interface SelectOptionEntry {
   element: HTMLElement;
   getValue: () => any;
   getLabel: () => string;
+  getTextElement?: () => HTMLElement | null;
   isDisabled: () => boolean;
 }
 
@@ -54,9 +56,11 @@ export class SelectStore {
 
   #options: SelectStoreOptions;
   #triggerElement = $state.raw<HTMLElement | null>(null);
+  #valueElement = $state.raw<HTMLElement | null>(null);
   #popupElement = $state.raw<HTMLElement | null>(null);
   #positionerElement = $state.raw<HTMLElement | null>(null);
   #listElement = $state.raw<HTMLElement | null>(null);
+  #openMethod = $state<InteractionType | null>(null);
   #labelId = $state<string | undefined>(undefined);
   #hasListPart = $state(false);
   #scrollUpArrowVisible = $state(false);
@@ -142,6 +146,26 @@ export class SelectStore {
 
   setIsTyping(typing: boolean): void {
     this.#isTyping = typing;
+  }
+
+  get valueElement(): HTMLElement | null {
+    return this.#valueElement;
+  }
+
+  setValueElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#valueElement = el;
+    });
+  }
+
+  get openMethod(): InteractionType | null {
+    return this.#openMethod;
+  }
+
+  set openMethod(val: InteractionType | null) {
+    untrack(() => {
+      this.#openMethod = val;
+    });
   }
 
   get triggerElement(): HTMLElement | null {
@@ -362,13 +386,13 @@ export class SelectStore {
   registerItem(entry: SelectOptionEntry): () => void {
     this.#items.push(entry);
     this.#itemsDirty = true;
-    const val = entry.getValue();
-    const label = entry.getLabel();
-    if (label) {
-      untrack(() => {
+    untrack(() => {
+      const val = entry.getValue();
+      const label = entry.getLabel();
+      if (label) {
         this.#registeredLabels.set(val, label);
-      });
-    }
+      }
+    });
 
     return () => {
       const idx = this.#items.indexOf(entry);
@@ -377,6 +401,49 @@ export class SelectStore {
         this.#highlight.set(null);
       }
     };
+  }
+
+  getAlignmentTextElement(): HTMLElement | null {
+    const enabled = this.getEnabledItems();
+    if (enabled.length === 0) return null;
+    const selected = enabled.find((e) => this.isSelected(e.getValue()));
+    const target = selected ?? (this.isEmpty() ? enabled[0] : undefined);
+    if (!target) return null;
+    const textEl = target.getTextElement?.();
+    return textEl && textEl.isConnected ? textEl : target.element;
+  }
+
+  findOptionBySerializedValue(raw: string): { found: boolean; value: any } {
+    this.#ensureSorted();
+    for (const entry of this.#items) {
+      if (entry.isDisabled()) continue;
+      const val = entry.getValue();
+      if (this.getSerializedValue(val) === raw || entry.getLabel() === raw) {
+        return { found: true, value: val };
+      }
+    }
+    const itemsProp = this.#options.items();
+    if (Array.isArray(itemsProp)) {
+      for (const entry of itemsProp) {
+        const candidate =
+          entry && typeof entry === 'object' && 'value' in entry && 'label' in entry
+            ? entry.value
+            : entry;
+        if (
+          this.getSerializedValue(candidate) === raw ||
+          this.getLabelForValue(candidate) === raw
+        ) {
+          return { found: true, value: candidate };
+        }
+      }
+    } else if (itemsProp && typeof itemsProp === 'object') {
+      for (const [k, label] of Object.entries(itemsProp)) {
+        if (k === raw || label === raw) {
+          return { found: true, value: k };
+        }
+      }
+    }
+    return { found: false, value: null };
   }
 
   updateItemLabel(val: any, label: string): void {

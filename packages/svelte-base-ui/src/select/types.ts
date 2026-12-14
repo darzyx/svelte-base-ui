@@ -119,7 +119,7 @@ export interface SelectBackdropProps extends BaseUIComponentProps<'div', SelectB
 
 export interface SelectPositionerState {
   open: boolean;
-  side: Side;
+  side: Side | 'none';
   align: Align;
   anchorHidden: boolean;
 }
@@ -143,7 +143,7 @@ export interface SelectPositionerProps extends BaseUIComponentProps<'div', Selec
 
 export interface SelectPopupState {
   open: boolean;
-  side: Side;
+  side: Side | 'none';
   align: Align;
   transitionStatus: TransitionStatus;
 }
@@ -190,7 +190,7 @@ export interface SelectItemIndicatorProps extends BaseUIComponentProps<
 
 export interface SelectArrowState {
   open: boolean;
-  side: Side;
+  side: Side | 'none';
   align: Align;
   uncentered: boolean;
 }
@@ -202,7 +202,7 @@ export interface SelectArrowProps extends BaseUIComponentProps<'div', SelectArro
 export interface SelectScrollArrowState {
   direction: 'up' | 'down';
   visible: boolean;
-  side: Side;
+  side: Side | 'none';
 }
 
 export interface SelectScrollArrowProps extends BaseUIComponentProps<

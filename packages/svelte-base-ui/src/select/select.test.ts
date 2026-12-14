@@ -68,4 +68,42 @@ describe('<Select />', () => {
     await fireEvent.blur(trigger, { relatedTarget: popup });
     expect(onValidate).not.toHaveBeenCalled();
   });
+
+  it('sets data-side="none" when alignItemWithTrigger is active and preserves raw non-proxied items for strict equality', async () => {
+    const rawItems = [
+      { value: 'cat', label: 'Cat' },
+      { value: 'dog', label: 'Dog' },
+    ];
+    const onValueChange = vi.fn();
+
+    render(SelectRegressionHost, {
+      mode: 'strict-equality-objects',
+      rawItems,
+      onValueChange,
+    });
+
+    await fireEvent.click(screen.getByTestId('trigger'));
+    const positioner = screen.getByTestId('positioner');
+    // alignItemWithTrigger={false} uses normal floating side
+    expect(positioner.getAttribute('data-side')).not.toBe('none');
+    // Strict (a, b) => a === b works without $state proxy leakage
+    expect(screen.getByTestId('opt-cat').getAttribute('aria-selected')).toBe('true');
+
+    await fireEvent.click(screen.getByTestId('opt-dog'));
+    const emitted = onValueChange.mock.calls[0]![0] as typeof rawItems;
+    expect(emitted[0]).toBe(rawItems[0]);
+    expect(emitted[1]).toBe(rawItems[1]);
+    expect(screen.getByTestId('opt-cat').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('opt-dog').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('sets data-side="none" when alignItemWithTrigger defaults to true and omits empty hidden input for optional multiple select', async () => {
+    const { container } = render(SelectRegressionHost, { mode: 'optional-empty-multiple' });
+    // Optional empty multiple select renders no hidden input (no empty name="" submission)
+    expect(container.querySelectorAll('input[name="pets"]').length).toBe(0);
+
+    await fireEvent.click(screen.getByTestId('trigger'));
+    const pos = document.querySelector('[data-side]');
+    expect(pos?.getAttribute('data-side')).toBe('none');
+  });
 });

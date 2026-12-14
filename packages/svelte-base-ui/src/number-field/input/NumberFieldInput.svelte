@@ -200,17 +200,6 @@
           nf.setValue(nf.max, { reason: REASONS.keyboard, event, commit: true });
         }
         break;
-      case 'Enter': {
-        nf.allowInputSync = true;
-        const parsed = parseNumber(nf.inputValue, nf.locale, nf.format);
-        if (parsed !== null) {
-          nf.setValue(parsed, { reason: REASONS.keyboard, event, commit: true });
-        } else if (nf.inputValue.trim() === '') {
-          nf.setValue(null, { reason: REASONS.inputClear, event, commit: true });
-        }
-        nf.syncInputFromValue();
-        break;
-      }
       default:
         break;
     }
@@ -222,6 +211,9 @@
 
   function onblur(event: FocusEvent): void {
     setFocused(false);
+    if (nf.readOnly) {
+      return;
+    }
     nf.markTouched();
 
     const hadManualInput = !nf.allowInputSync;

@@ -66,17 +66,58 @@
     root.setValue(null, REASONS.focusOut, event);
   }
 
+  let isMeasuring = false;
+
   function syncDimensions(node: HTMLElement): void {
-    const dims = getCssDimensions(node);
-    if (dims.width > 0) {
-      node.style.setProperty('--popup-width', `${dims.width}px`);
-      root.positionerElement?.style.setProperty('--positioner-width', `${dims.width}px`);
-    }
-    if (dims.height > 0) {
-      node.style.setProperty('--popup-height', `${dims.height}px`);
-      root.positionerElement?.style.setProperty('--positioner-height', `${dims.height}px`);
+    if (isMeasuring) return;
+    isMeasuring = true;
+    try {
+      // Temporarily resolve custom properties to `auto` so `width: var(--popup-width)`
+      // (with or without fallback) releases its previous fixed size before measuring.
+      node.style.setProperty('--popup-width', 'auto');
+      node.style.setProperty('--popup-height', 'auto');
+      root.positionerElement?.style.setProperty('--positioner-width', 'auto');
+      root.positionerElement?.style.setProperty('--positioner-height', 'auto');
+
+      const dims = getCssDimensions(node);
+      if (dims.width > 0) {
+        node.style.setProperty('--popup-width', `${dims.width}px`);
+        root.positionerElement?.style.setProperty('--positioner-width', `${dims.width}px`);
+      } else {
+        node.style.removeProperty('--popup-width');
+        root.positionerElement?.style.removeProperty('--positioner-width');
+      }
+      if (dims.height > 0) {
+        node.style.setProperty('--popup-height', `${dims.height}px`);
+        root.positionerElement?.style.setProperty('--positioner-height', `${dims.height}px`);
+      } else {
+        node.style.removeProperty('--popup-height');
+        root.positionerElement?.style.removeProperty('--positioner-height');
+      }
+    } finally {
+      isMeasuring = false;
     }
   }
+
+  $effect(() => {
+    void root.value;
+    const node = popupElement;
+    const viewport = root.viewportElement;
+    if (!node || !root.open) return undefined;
+
+    syncDimensions(node);
+
+    // Re-measure after NavigationMenu.Content moves its DOM node into the Viewport
+    const observeTarget = viewport ?? node;
+    let mo: MutationObserver | undefined;
+    if (typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(() => syncDimensions(node));
+      mo.observe(observeTarget, { childList: true });
+    }
+    return () => {
+      mo?.disconnect();
+    };
+  });
 
   const popupAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
@@ -84,13 +125,7 @@
       root.setPopupElement(node);
     });
     syncDimensions(node);
-    let ro: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => syncDimensions(node));
-      ro.observe(node);
-    }
     return () => {
-      ro?.disconnect();
       untrack(() => {
         if (popupElement === node) {
           popupElement = null;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Slider } from '../index.js';
   import { Field } from '../../field/index.js';
+  import { Tabs } from '../../tabs/index.js';
 
   let {
     mode = 'single-array',
@@ -8,7 +9,7 @@
     onThumbFocus,
     onThumbBlur,
   }: {
-    mode?: 'single-array' | 'edge-alignment' | 'range-field';
+    mode?: 'single-array' | 'edge-alignment' | 'range-field' | 'inside-tabs';
     onValueChange?: (val: any) => void;
     onThumbFocus?: (e: FocusEvent) => void;
     onThumbBlur?: (e: FocusEvent) => void;
@@ -62,4 +63,22 @@
       </Slider.Control>
     </Slider.Root>
   </Field.Root>
+{:else if mode === 'inside-tabs'}
+  <Tabs.Root defaultValue="second">
+    <Tabs.List>
+      <Tabs.Tab value="first">First</Tabs.Tab>
+      <Tabs.Tab value="second">Second</Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="first" keepMounted>Tab 1</Tabs.Panel>
+    <Tabs.Panel value="second" data-testid="tabs-panel-second">
+      <Slider.Root defaultValue={50} min={0} max={100} {onValueChange} data-testid="slider-root">
+        <Slider.Control data-testid="slider-control">
+          <Slider.Track data-testid="slider-track">
+            <Slider.Indicator />
+            <Slider.Thumb data-testid="slider-thumb" />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    </Tabs.Panel>
+  </Tabs.Root>
 {/if}

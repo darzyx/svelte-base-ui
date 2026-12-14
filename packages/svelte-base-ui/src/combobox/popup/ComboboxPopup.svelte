@@ -3,6 +3,9 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
+  import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import { REASONS } from '../../internals/reasons.js';
+  import { contains } from '../../floating/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
   import {
@@ -41,6 +44,20 @@
     event.preventDefault();
   }
 
+  function onfocusout(event: FocusEvent): void {
+    if (!store.open || store.inline) return;
+    const next = event.relatedTarget as Element | null;
+    const staysInside =
+      next != null &&
+      (contains(store.popupElement, next) ||
+        contains(store.positionerElement, next) ||
+        contains(store.inputElement, next) ||
+        contains(store.triggerElement, next));
+    if (!staysInside) {
+      store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+    }
+  }
+
   const popupAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       popupElement = node;
@@ -68,6 +85,7 @@
     store.floatingInteractionProps,
     {
       onmousedown,
+      onfocusout,
     },
     getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,

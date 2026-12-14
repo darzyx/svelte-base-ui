@@ -82,12 +82,6 @@
     native: () => nativeButton,
   });
 
-  function onmouseup(): void {
-    if (disabled || !store.allowMouseUpTrigger) return;
-    store.allowMouseUpTrigger = false;
-    itemElement?.click();
-  }
-
   function onclick(event: MouseEvent): void {
     if (disabled) return;
     const nextChecked = !checkedState.current;
@@ -160,7 +154,6 @@
       tabindex: highlighted ? 0 : -1,
       hidden: !visible ? true : undefined,
       onclick,
-      onmouseup,
       onmousemove,
       onmouseleave,
       onfocus,

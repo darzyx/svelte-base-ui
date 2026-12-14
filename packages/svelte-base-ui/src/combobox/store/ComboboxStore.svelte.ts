@@ -61,12 +61,12 @@ export interface ComboboxStoreOptions {
     value: any,
     eventDetails: ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>>,
   ) => void;
-  commitValue: (value: any) => void;
+  commitValue: (value: any) => boolean;
   onInputValueChange: (
     inputValue: string,
     eventDetails: ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>>,
   ) => void;
-  commitInputValue: (inputValue: string) => void;
+  commitInputValue: (inputValue: string) => boolean;
   onOpenChange: (open: boolean, eventDetails: ComboboxRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
@@ -449,22 +449,39 @@ export class ComboboxStore {
     if (details.isCanceled) {
       return false;
     }
-    if (reason === REASONS.inputChange) {
-      untrack(() => {
-        this.#hasEditedInput = true;
-      });
-    }
-    this.#options.commitInputValue(next);
+
     if (this.freeSolo) {
       const valDetails = createChangeEventDetails<ComboboxRootChangeEventReason>(
         reason,
         event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
       );
       this.#options.onValueChange(next, valDetails);
-      if (!valDetails.isCanceled) {
-        this.#options.commitValue(next);
+      if (valDetails.isCanceled) {
+        return false;
       }
-    } else if (
+      if (reason === REASONS.inputChange) {
+        untrack(() => {
+          this.#hasEditedInput = true;
+        });
+      }
+      const valueAccepted = this.#options.commitValue(next);
+      if (!valueAccepted) {
+        return false;
+      }
+      this.#options.commitInputValue(next);
+      return true;
+    }
+
+    if (reason === REASONS.inputChange) {
+      untrack(() => {
+        this.#hasEditedInput = true;
+      });
+    }
+    const inputAccepted = this.#options.commitInputValue(next);
+    if (!inputAccepted) {
+      return false;
+    }
+    if (
       !this.multiple &&
       next === '' &&
       (reason === REASONS.inputChange || reason === REASONS.inputClear) &&
@@ -534,14 +551,18 @@ export class ComboboxStore {
     );
     this.#options.onValueChange(nextValue, details);
     if (!details.isCanceled) {
-      this.#options.commitValue(nextValue);
+      const accepted = this.#options.commitValue(nextValue);
       untrack(() => {
         this.#hasEditedInput = false;
       });
-      if (this.multiple) {
-        this.setInputValue('', REASONS.itemPress, event);
+      if (accepted) {
+        if (this.multiple) {
+          this.setInputValue('', REASONS.itemPress, event);
+        } else {
+          this.setInputValue(this.getItemLabel(itemValue), REASONS.itemPress, event);
+        }
       } else {
-        this.setInputValue(this.getItemLabel(itemValue), REASONS.itemPress, event);
+        this.syncInputToSelectedValue(REASONS.none, event);
       }
     }
 
