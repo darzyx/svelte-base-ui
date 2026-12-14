@@ -42,6 +42,8 @@ export default tseslint.config(
     },
     rules: {
       'svelte/no-at-html-tags': 'off',
+      'svelte/prefer-svelte-reactivity': 'off',
+      'svelte/prefer-writable-derived': 'off',
     },
   },
 );

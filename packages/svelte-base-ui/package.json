@@ -34,6 +34,132 @@
       "svelte": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./csp-provider": {
+      "types": "./dist/csp-provider/index.d.ts",
+      "svelte": "./dist/csp-provider/index.js",
+      "default": "./dist/csp-provider/index.js"
+    },
+    "./direction-provider": {
+      "types": "./dist/direction-provider/index.d.ts",
+      "svelte": "./dist/direction-provider/index.js",
+      "default": "./dist/direction-provider/index.js"
+    },
+    "./merge-props": {
+      "types": "./dist/merge-props/index.d.ts",
+      "svelte": "./dist/merge-props/index.js",
+      "default": "./dist/merge-props/index.js"
+    },
+    "./popover": {
+      "types": "./dist/popover/index.d.ts",
+      "svelte": "./dist/popover/index.js",
+      "default": "./dist/popover/index.js"
+    },
+    "./switch": {
+      "types": "./dist/switch/index.d.ts",
+      "svelte": "./dist/switch/index.js",
+      "default": "./dist/switch/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/types/index.js"
+    },
+    "./unstable-use-media-query": {
+      "types": "./dist/unstable-use-media-query/index.d.ts",
+      "svelte": "./dist/unstable-use-media-query/index.js",
+      "default": "./dist/unstable-use-media-query/index.js"
+    },
+    "./use-render": {
+      "types": "./dist/use-render/index.d.ts",
+      "svelte": "./dist/use-render/index.js",
+      "default": "./dist/use-render/index.js"
+    },
+    "./internals/composite": {
+      "types": "./dist/internals/composite/index.d.ts",
+      "svelte": "./dist/internals/composite/index.js",
+      "default": "./dist/internals/composite/index.js"
+    },
+    "./internals/constants": {
+      "types": "./dist/internals/constants.d.ts",
+      "default": "./dist/internals/constants.js"
+    },
+    "./internals/createBaseUIEventDetails": {
+      "types": "./dist/internals/createBaseUIEventDetails.d.ts",
+      "default": "./dist/internals/createBaseUIEventDetails.js"
+    },
+    "./internals/csp-context": {
+      "types": "./dist/internals/csp-context/index.d.ts",
+      "svelte": "./dist/internals/csp-context/index.js",
+      "default": "./dist/internals/csp-context/index.js"
+    },
+    "./internals/direction-context": {
+      "types": "./dist/internals/direction-context/index.d.ts",
+      "svelte": "./dist/internals/direction-context/index.js",
+      "default": "./dist/internals/direction-context/index.js"
+    },
+    "./internals/field-constants": {
+      "types": "./dist/internals/field-constants/index.d.ts",
+      "default": "./dist/internals/field-constants/index.js"
+    },
+    "./internals/field-root-context": {
+      "types": "./dist/internals/field-root-context/index.d.ts",
+      "svelte": "./dist/internals/field-root-context/index.js",
+      "default": "./dist/internals/field-root-context/index.js"
+    },
+    "./internals/filter": {
+      "types": "./dist/internals/filter.d.ts",
+      "default": "./dist/internals/filter.js"
+    },
+    "./internals/form-context": {
+      "types": "./dist/internals/form-context/index.d.ts",
+      "svelte": "./dist/internals/form-context/index.js",
+      "default": "./dist/internals/form-context/index.js"
+    },
+    "./internals/getDisabledMountTransitionStyles": {
+      "types": "./dist/internals/getDisabledMountTransitionStyles.d.ts",
+      "default": "./dist/internals/getDisabledMountTransitionStyles.js"
+    },
+    "./internals/getStateAttributesProps": {
+      "types": "./dist/internals/getStateAttributesProps.d.ts",
+      "default": "./dist/internals/getStateAttributesProps.js"
+    },
+    "./internals/itemEquality": {
+      "types": "./dist/internals/itemEquality.d.ts",
+      "default": "./dist/internals/itemEquality.js"
+    },
+    "./internals/labelable-provider": {
+      "types": "./dist/internals/labelable-provider/index.d.ts",
+      "svelte": "./dist/internals/labelable-provider/index.js",
+      "default": "./dist/internals/labelable-provider/index.js"
+    },
+    "./internals/noop": {
+      "types": "./dist/internals/noop.d.ts",
+      "default": "./dist/internals/noop.js"
+    },
+    "./internals/reasons": {
+      "types": "./dist/internals/reasons.d.ts",
+      "default": "./dist/internals/reasons.js"
+    },
+    "./internals/RequestQueue": {
+      "types": "./dist/internals/RequestQueue.d.ts",
+      "default": "./dist/internals/RequestQueue.js"
+    },
+    "./internals/serializeValue": {
+      "types": "./dist/internals/serializeValue.d.ts",
+      "default": "./dist/internals/serializeValue.js"
+    },
+    "./internals/stateAttributesMapping": {
+      "types": "./dist/internals/stateAttributesMapping.d.ts",
+      "default": "./dist/internals/stateAttributesMapping.js"
+    },
+    "./internals/TimeoutManager": {
+      "types": "./dist/internals/TimeoutManager.d.ts",
+      "default": "./dist/internals/TimeoutManager.js"
+    },
+    "./internals/use-button": {
+      "types": "./dist/internals/use-button/index.d.ts",
+      "svelte": "./dist/internals/use-button/index.js",
+      "default": "./dist/internals/use-button/index.js"
+    },
     "./docs/*": "./docs/*",
     "./package.json": "./package.json"
   },
@@ -51,7 +177,7 @@
     "test:ssr": "vitest run --project ssr",
     "test:browser": "vitest run --project browser-chromium",
     "test:browser:all": "vitest run --project browser-chromium --project browser-webkit --project browser-firefox",
-    "test:package": "publint --pack pnpm && attw --pack . --profile esm-only"
+    "test:package": "publint --pack pnpm && node ../../scripts/verify-package.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

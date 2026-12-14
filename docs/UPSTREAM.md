@@ -5,8 +5,8 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 0 / 44
-- **Internal Exports Ported:** 0 / 29 (5 intentionally omitted)
+- **Public Exports Ported:** 8 / 44
+- **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
 
@@ -30,10 +30,10 @@
 | `./checkbox-group` | Pending | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./collapsible` | Pending | 4 (51 cases, 2 browser) | 0 (0 cases, 0 browser) | No |
 | `./combobox` | Pending | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | No |
-| `./csp-provider` | Pending | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./context-menu` | Pending | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | No |
 | `./dialog` | Pending | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
-| `./direction-provider` | Pending | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./drawer` | Pending | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
 | `./field` | Pending | 9 (163 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
 | `./fieldset` | Pending | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
@@ -41,12 +41,12 @@
 | `./input` | Pending | 2 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./menu` | Pending | 41 (488 cases, 18 browser) | 0 (0 cases, 0 browser) | No |
 | `./menubar` | Pending | 1 (41 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
-| `./merge-props` | Pending | 1 (29 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (11 cases, 0 browser) | No |
 | `./meter` | Pending | 5 (22 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
 | `./number-field` | Pending | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
 | `./otp-field` | Pending | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
-| `./popover` | Pending | 15 (145 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
+| `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (7 cases, 1 browser) | Yes |
 | `./preview-card` | Pending | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
 | `./progress` | Pending | 5 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./radio` | Pending | 3 (15 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
@@ -55,47 +55,47 @@
 | `./select` | Pending | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | No |
 | `./separator` | Pending | 1 (1 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./slider` | Pending | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
-| `./switch` | Pending | 2 (65 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
+| `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | Yes |
 | `./tabs` | Pending | 5 (139 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
 | `./toast` | Pending | 18 (191 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
 | `./toggle` | Pending | 1 (7 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./toggle-group` | Pending | 2 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./toolbar` | Pending | 7 (53 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
 | `./tooltip` | Pending | 11 (108 cases, 5 browser) | 0 (0 cases, 0 browser) | No |
-| `./types` | Pending | 0 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
-| `./unstable-use-media-query` | Pending | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
-| `./use-render` | Pending | 2 (14 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./types` | Ported | 0 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./unstable-use-media-query` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./use-render` | Ported | 2 (14 cases, 0 browser) | 1 (1 cases, 0 browser) | No |
 
 ## Internal Subpath Exports (34)
 
 | Entrypoint | Status |
 | --- | --- |
-| `./internals/composite` | Pending |
-| `./internals/constants` | Pending |
-| `./internals/createBaseUIEventDetails` | Pending |
-| `./internals/csp-context` | Pending |
-| `./internals/direction-context` | Pending |
-| `./internals/field-constants` | Pending |
+| `./internals/composite` | Ported |
+| `./internals/constants` | Ported |
+| `./internals/createBaseUIEventDetails` | Ported |
+| `./internals/csp-context` | Ported |
+| `./internals/direction-context` | Ported |
+| `./internals/field-constants` | Ported |
 | `./internals/field-register-control` | Pending |
-| `./internals/field-root-context` | Pending |
-| `./internals/filter` | Pending |
-| `./internals/itemEquality` | Pending |
-| `./internals/form-context` | Pending |
-| `./internals/getDisabledMountTransitionStyles` | Pending |
-| `./internals/getStateAttributesProps` | Pending |
-| `./internals/labelable-provider` | Pending |
-| `./internals/noop` | Pending |
-| `./internals/reasons` | Pending |
+| `./internals/field-root-context` | Ported |
+| `./internals/filter` | Ported |
+| `./internals/itemEquality` | Ported |
+| `./internals/form-context` | Ported |
+| `./internals/getDisabledMountTransitionStyles` | Ported |
+| `./internals/getStateAttributesProps` | Ported |
+| `./internals/labelable-provider` | Ported |
+| `./internals/noop` | Ported |
+| `./internals/reasons` | Ported |
 | `./internals/resolveValueLabel` | Omitted (see DIFFERENCES.md) |
-| `./internals/RequestQueue` | Pending |
-| `./internals/serializeValue` | Pending |
-| `./internals/stateAttributesMapping` | Pending |
+| `./internals/RequestQueue` | Ported |
+| `./internals/serializeValue` | Ported |
+| `./internals/stateAttributesMapping` | Ported |
 | `./internals/temporal` | Omitted (see DIFFERENCES.md) |
 | `./internals/temporal-adapter-date-fns` | Omitted (see DIFFERENCES.md) |
 | `./internals/temporal-adapter-luxon` | Omitted (see DIFFERENCES.md) |
-| `./internals/TimeoutManager` | Pending |
+| `./internals/TimeoutManager` | Ported |
 | `./internals/types` | Pending |
-| `./internals/use-button` | Pending |
+| `./internals/use-button` | Ported |
 | `./internals/useBaseUiId` | Pending |
 | `./internals/useAnchorPositioning` | Pending |
 | `./internals/useAnimationsFinished` | Pending |
