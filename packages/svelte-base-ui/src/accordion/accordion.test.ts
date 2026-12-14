@@ -83,4 +83,44 @@ describe('<Accordion />', () => {
     expect(t1).toHaveAttribute('aria-expanded', 'false');
     expect(queryByTestId('panel-1')).toBeNull();
   });
+
+  describe('deep behavioral parity', () => {
+    it('assigns sequential data-index attributes and preserves standard Tab focus order per APG v1.9.0', async () => {
+      const { getByTestId } = render(AccordionTestHost, { orientation: 'horizontal' });
+      const item1 = getByTestId('item-1');
+      const item2 = getByTestId('item-2');
+      const item3 = getByTestId('item-3');
+      const t1 = getByTestId('trigger-1');
+      const t2 = getByTestId('trigger-2');
+      const t3 = getByTestId('trigger-3');
+
+      expect(item1).toHaveAttribute('data-index', '0');
+      expect(item2).toHaveAttribute('data-index', '1');
+      expect(item3).toHaveAttribute('data-index', '2');
+      expect(t1).toHaveAttribute('data-orientation', 'horizontal');
+      expect(t1).toHaveAttribute('tabindex', '0');
+      expect(t2).toHaveAttribute('tabindex', '0');
+      expect(t3).toHaveAttribute('tabindex', '0');
+    });
+
+    it('blocks toggling when Root or Item is disabled and supports keepMounted + hiddenUntilFound', async () => {
+      const { getByTestId, unmount } = render(AccordionTestHost, { disableTwo: true });
+      const t2 = getByTestId('trigger-2');
+      expect(t2).toBeDisabled();
+      await fireEvent.click(t2);
+      expect(t2).toHaveAttribute('aria-expanded', 'false');
+      unmount();
+
+      const rDis = render(AccordionTestHost, { disabled: true });
+      expect(rDis.getByTestId('trigger-1')).toBeDisabled();
+      expect(rDis.getByTestId('trigger-3')).toBeDisabled();
+      rDis.unmount();
+
+      const rKeep = render(AccordionTestHost, { keepMounted: true, hiddenUntilFound: true });
+      const p1 = rKeep.getByTestId('panel-1');
+      expect(p1).toHaveAttribute('hidden', 'until-found');
+      await fireEvent(p1, new Event('beforematch'));
+      expect(rKeep.getByTestId('trigger-1')).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
 });

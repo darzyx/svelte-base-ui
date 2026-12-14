@@ -6,16 +6,18 @@
   let {
     direction = 'ltr',
     nonce,
+    viewportStyle,
   }: {
     direction?: 'ltr' | 'rtl';
     nonce?: string;
+    viewportStyle?: string;
   } = $props();
 </script>
 
 <CSPProvider {nonce}>
   <DirectionProvider {direction}>
     <ScrollArea.Root data-testid="sa-root">
-      <ScrollArea.Viewport data-testid="sa-viewport">
+      <ScrollArea.Viewport data-testid="sa-viewport" style={viewportStyle}>
         <ScrollArea.Content data-testid="sa-content">
           <div style="width: 500px; height: 500px;">Long content</div>
         </ScrollArea.Content>

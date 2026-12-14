@@ -94,4 +94,61 @@ describe('<Tabs />', () => {
       result.cleanup();
     }
   });
+
+  describe('deep behavioral parity', () => {
+    it('supports vertical orientation, RTL horizontal arrows, and loopFocus=false', async () => {
+      const user = userEvent.setup();
+      const v = render(TabsTestHost, { orientation: 'vertical', loopFocus: false });
+      expect(v.getByTestId('tabs-list')).toHaveAttribute('aria-orientation', 'vertical');
+
+      const vTab1 = v.getByTestId('tab-1');
+      const vTab2 = v.getByTestId('tab-2');
+      const vTab3 = v.getByTestId('tab-3');
+      vTab1.focus();
+      await user.keyboard('[ArrowDown]');
+      expect(vTab2).toHaveFocus();
+      await user.keyboard('[ArrowDown]');
+      expect(vTab3).toHaveFocus();
+      // loopFocus=false stops at last tab
+      await user.keyboard('[ArrowDown]');
+      expect(vTab3).toHaveFocus();
+      v.unmount();
+
+      // RTL horizontal uses ArrowLeft to move to next tab
+      const rtl = render(TabsTestHost, { direction: 'rtl' });
+      const rTab1 = rtl.getByTestId('tab-1');
+      const rTab2 = rtl.getByTestId('tab-2');
+      rTab1.focus();
+      await user.keyboard('[ArrowLeft]');
+      expect(rTab2).toHaveFocus();
+    });
+
+    it('keeps inactive panels in DOM with hidden attribute when keepMounted=true and supports defaultValue=null', async () => {
+      const { getByTestId, unmount } = render(TabsTestHost, { keepMounted: true });
+      expect(getByTestId('panel-1')).not.toHaveAttribute('hidden');
+      expect(getByTestId('panel-2')).toHaveAttribute('hidden');
+      unmount();
+
+      const rNull = render(TabsTestHost, { defaultValue: null });
+      expect(rNull.getByTestId('tab-1')).toHaveAttribute('aria-selected', 'false');
+      expect(rNull.getByTestId('tab-2')).toHaveAttribute('aria-selected', 'false');
+      expect(rNull.queryByTestId('panel-1')).toBeNull();
+    });
+
+    it('moves focus without activating when activateOnFocus=false until Enter/Space', async () => {
+      const user = userEvent.setup();
+      const { getByTestId } = render(TabsTestHost, { activateOnFocus: false });
+      const tab1 = getByTestId('tab-1');
+      const tab2 = getByTestId('tab-2');
+
+      tab1.focus();
+      await user.keyboard('[ArrowRight]');
+      expect(tab2).toHaveFocus();
+      expect(tab1).toHaveAttribute('aria-selected', 'true');
+      expect(tab2).toHaveAttribute('aria-selected', 'false');
+
+      await user.keyboard('[Enter]');
+      expect(tab2).toHaveAttribute('aria-selected', 'true');
+    });
+  });
 });

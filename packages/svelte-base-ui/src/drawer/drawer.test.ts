@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { Drawer } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
+import DrawerDeepHost from './__fixtures__/DrawerDeepHost.svelte';
 
 describe('<Drawer />', () => {
   describeConformance(Drawer.Trigger, () => ({
@@ -65,5 +66,65 @@ describe('<Drawer />', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('deep behavioral parity', () => {
+    it('supports horizontal swipeDirection="right" and tracks --drawer-swipe-movement-x', async () => {
+      const onOpenChange = vi.fn();
+      const { getByTestId, queryByTestId } = render(DrawerDeepHost, {
+        swipeDirection: 'right',
+        onOpenChange,
+      });
+      await tick();
+
+      const popup = getByTestId('drawer-popup');
+      expect(popup).toHaveAttribute('data-swipe-direction', 'right');
+
+      await fireEvent.pointerDown(popup, { button: 0, pointerId: 1, clientX: 50, clientY: 100 });
+      await fireEvent.pointerMove(popup, { pointerId: 1, clientX: 200, clientY: 100 });
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBeTruthy();
+      await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 200, clientY: 100 });
+      await tick();
+
+      expect(queryByTestId('drawer-popup')).toBeNull();
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'swipe' }),
+      );
+    });
+
+    it('blocks outside-press dismissal when disablePointerDismissal=true and supports nested drawers', async () => {
+      const { getByTestId, queryByTestId, unmount } = render(DrawerDeepHost, {
+        disablePointerDismissal: true,
+      });
+      await tick();
+      await fireEvent.pointerDown(getByTestId('drawer-outside'));
+      await fireEvent.click(getByTestId('drawer-outside'));
+      await tick();
+      expect(getByTestId('drawer-popup')).toBeInTheDocument();
+
+      // Escape still closes
+      await fireEvent.keyDown(document, { key: 'Escape' });
+      await tick();
+      expect(queryByTestId('drawer-popup')).toBeNull();
+      unmount();
+
+      // Nested drawers track --nested-drawers and data-nested-drawer-open
+      const rNested = render(DrawerDeepHost, { nested: true });
+      await tick();
+      const outer = rNested.getByTestId('drawer-popup');
+      const inner = rNested.getByTestId('nested-popup');
+      expect(outer).toHaveAttribute('data-nested-drawer-open', '');
+      expect(inner).toHaveAttribute('data-nested', '');
+      expect(outer.style.getPropertyValue('--nested-drawers')).toBe('1');
+    });
+
+    it('supports non-modal drawer (modal=false) without aria-modal', async () => {
+      const { getByTestId } = render(DrawerDeepHost, { modal: false });
+      await tick();
+      const popup = getByTestId('drawer-popup');
+      expect(popup).toHaveAttribute('role', 'dialog');
+      expect(popup).not.toHaveAttribute('aria-modal', 'true');
+    });
   });
 });

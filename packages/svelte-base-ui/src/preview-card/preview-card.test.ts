@@ -64,4 +64,32 @@ describe('<PreviewCard />', () => {
   });
 
   describeViewportConformance({ kind: 'preview-card', openOn: 'focus' });
+
+  it('waits for configured hover delay before opening and cancels if mouse leaves early', async () => {
+    vi.useFakeTimers();
+    try {
+      const { getByTestId, queryByTestId } = render(Tier3Host, {
+        mode: 'preview-card',
+        delay: 400,
+      });
+      const trigger = getByTestId('pc-trigger');
+
+      await fireEvent.mouseEnter(trigger);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(queryByTestId('pc-popup')).toBeNull();
+
+      // Leaving before delay cancels open
+      await fireEvent.mouseLeave(trigger);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(queryByTestId('pc-popup')).toBeNull();
+
+      // Hovering full delay opens popup
+      await fireEvent.mouseEnter(trigger);
+      await vi.advanceTimersByTimeAsync(450);
+      await tick();
+      expect(getByTestId('pc-popup')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

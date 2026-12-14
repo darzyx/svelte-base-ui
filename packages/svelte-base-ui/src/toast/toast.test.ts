@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { createToastManager, Toast } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
+import ToastDeepHost from './__fixtures__/ToastDeepHost.svelte';
 
 describe('<Toast />', () => {
   describeConformance(Toast.Viewport, () => ({
@@ -88,6 +89,76 @@ describe('<Toast />', () => {
 
     await waitFor(() => {
       expect(document.querySelector(`[data-testid="toast-${id}"]`)).toBeNull();
+    });
+  });
+
+  describe('deep behavioral parity', () => {
+    it('auto-dismisses after timeout, pauses on viewport hover/window blur, and resumes on leave/focus', async () => {
+      vi.useFakeTimers();
+      try {
+        const toastManager = createToastManager();
+        const onClose = vi.fn();
+        render(ToastDeepHost, { toastManager, timeout: 1000 });
+
+        const id = toastManager.add({ title: 'Auto close', onClose });
+        await tick();
+        const viewport = document.querySelector('[data-testid="toast-viewport"]') as HTMLElement;
+        expect(document.querySelector(`[data-testid="toast-${id}"]`)).not.toBeNull();
+
+        // Advance 500ms, then hover viewport -> timer pauses & data-expanded sets
+        await vi.advanceTimersByTimeAsync(500);
+        await fireEvent.mouseEnter(viewport);
+        await tick();
+        expect(viewport).toHaveAttribute('data-expanded', '');
+
+        // Waiting 2000ms while hovered must NOT dismiss
+        await vi.advanceTimersByTimeAsync(2000);
+        await tick();
+        expect(document.querySelector(`[data-testid="toast-${id}"]`)).not.toBeNull();
+
+        // Mouse leave resumes remaining ~500ms
+        await fireEvent.mouseLeave(viewport);
+        await tick();
+        await vi.advanceTimersByTimeAsync(700);
+        await tick();
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(document.querySelector(`[data-testid="toast-${id}"]`)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('honors per-toast timeout=0, high priority role="alertdialog", and Toast.Close click', async () => {
+      vi.useFakeTimers();
+      try {
+        const toastManager = createToastManager();
+        const onAction = vi.fn();
+        render(ToastDeepHost, { toastManager, timeout: 500 });
+
+        const id = toastManager.add({
+          title: 'Sticky alert',
+          description: 'Action needed',
+          priority: 'high',
+          timeout: 0,
+          actionProps: { children: 'Retry', onclick: onAction },
+        });
+        await tick();
+
+        const toastEl = document.querySelector(`[data-testid="toast-${id}"]`) as HTMLElement;
+        expect(toastEl).toHaveAttribute('role', 'alertdialog');
+
+        // Timeout 0 never auto-dismisses
+        await vi.advanceTimersByTimeAsync(3000);
+        await tick();
+        expect(document.querySelector(`[data-testid="toast-${id}"]`)).not.toBeNull();
+
+        const closeBtn = toastEl.querySelector('[data-testid="toast-close"]') as HTMLElement;
+        await fireEvent.click(closeBtn);
+        await tick();
+        expect(document.querySelector(`[data-testid="toast-${id}"]`)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

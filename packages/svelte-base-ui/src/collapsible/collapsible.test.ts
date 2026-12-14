@@ -60,5 +60,15 @@ describe('<Collapsible />', () => {
     });
     await fireEvent.click(r2.getByTestId('trigger'));
     expect(r2.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+    r2.unmount();
+
+    const rDisabled = render(CollapsibleTestHost, { disabled: true });
+    expect(rDisabled.getByTestId('root')).toHaveAttribute('data-disabled', '');
+    await fireEvent.click(rDisabled.getByTestId('trigger'));
+    expect(rDisabled.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
+    rDisabled.unmount();
+
+    const rKeep = render(CollapsibleTestHost, { keepMounted: true });
+    expect(rKeep.getByTestId('panel')).toHaveAttribute('hidden');
   });
 });
