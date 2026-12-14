@@ -4,8 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
-  import { FloatingFocusManager, InternalBackdrop } from '../../floating/index.js';
-  import { inertValue } from '../../utils/inertValue.js';
+  import { FloatingFocusManager } from '../../floating/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
     createDefaultInitialFocus,
@@ -76,8 +75,6 @@
     transitionStatus: store.transitionStatus,
   });
 
-  const showInternalBackdrop = $derived(store.mounted && store.modal === true && !store.nested);
-
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
@@ -97,9 +94,6 @@
   ]);
 </script>
 
-{#if showInternalBackdrop}
-  <InternalBackdrop inert={inertValue(!store.open)} />
-{/if}
 <FloatingFocusManager
   context={store.floatingRootContext}
   openInteractionType={store.openMethod}
