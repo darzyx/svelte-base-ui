@@ -6,7 +6,7 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
-  import { FloatingFocusManager, InternalBackdrop } from '../../floating/index.js';
+  import { FloatingFocusManager } from '../../floating/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
     createDefaultInitialFocus,
@@ -65,13 +65,13 @@
   let activePointerId: number | null = null;
 
   createOpenChangeComplete({
+    enabled: () => dialog.open,
     open: () => dialog.open,
     getElement: () => popupElement,
     onComplete() {
-      if (!dialog.open) {
-        dialog.forceUnmount();
+      if (dialog.open) {
+        dialog.context.onOpenChangeComplete?.(true);
       }
-      dialog.context.onOpenChangeComplete?.(dialog.open);
     },
   });
 
@@ -226,8 +226,6 @@
     transitionStatus: dialog.transitionStatus,
   });
 
-  const showInternalBackdrop = $derived(dialog.mounted && dialog.modal === true && !dialog.nested);
-
   const renderProps = $derived([
     dialog.floatingInteractionProps,
     {
@@ -257,9 +255,6 @@
   ]);
 </script>
 
-{#if showInternalBackdrop}
-  <InternalBackdrop />
-{/if}
 <FloatingFocusManager
   context={dialog.floatingRootContext}
   openInteractionType={dialog.openMethod}
