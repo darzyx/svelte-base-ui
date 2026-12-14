@@ -1,7 +1,7 @@
 <script lang="ts" generics="Payload = unknown">
   import { untrack } from 'svelte';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
-  import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
+  import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
@@ -24,7 +24,6 @@
     onOpenChange: onOpenChangeProp,
     onOpenChangeComplete,
     modal = false,
-    disabled = false,
     handle,
     triggerId = $bindable<string | null | undefined>(),
     defaultTriggerId = null,
@@ -56,33 +55,72 @@
     state: 'triggerId',
   });
 
-  const transition = createTransitionStatus(() => openState.current);
+  let unmountLifecycle: ReturnType<typeof createUnmountAfterClose>;
 
   const store = new PopoverStore<Payload>({
     open: () => openState.current,
-    mounted: () => transition.mounted,
-    transitionStatus: () => transition.transitionStatus,
+    mounted: () => unmountLifecycle.mounted,
+    transitionStatus: () => unmountLifecycle.transitionStatus,
     modal: () => modal,
-    disabled: () => disabled,
     nested: () => nested,
     floatingId: () => generatedPopupId,
     initialTriggerId: untrack(() => triggerIdState.current),
     onOpenChange(nextOpen: boolean, eventDetails: PopoverRootChangeEventDetails) {
       onOpenChangeProp?.(nextOpen, eventDetails);
-      if (eventDetails.isCanceled) {
-        return;
-      }
+    },
+    commitOpen(nextOpen: boolean) {
       openState.set(nextOpen);
     },
     onOpenChangeComplete(next) {
       onOpenChangeComplete?.(next);
     },
     onForceUnmount() {
-      transition.setMounted(false);
+      unmountLifecycle.forceUnmount();
     },
     onActiveTriggerChange(nextId) {
       triggerIdState.set(nextId);
     },
+  });
+
+  unmountLifecycle = createUnmountAfterClose({
+    open: () => openState.current,
+    getElement: () => store.popupElement,
+    preventUnmountOnClose: () => store.preventUnmountingOnClose,
+    setPreventUnmountOnClose: (val) => store.setPreventUnmountingOnClose(val),
+    onUnmount() {
+      store.clearAfterUnmount();
+      onOpenChangeComplete?.(false);
+    },
+  });
+
+  // Dispose patient-click timeout and clear openMethod when closed
+  $effect(() => {
+    return () => {
+      store.context.stickIfOpenTimeout.clear();
+      store.openMethod = null;
+    };
+  });
+
+  $effect.pre(() => {
+    if (!openState.current) {
+      store.context.stickIfOpenTimeout.clear();
+      if (store.openMethod !== null) {
+        store.openMethod = null;
+      }
+    }
+  });
+
+  // Keep floatingRootContext elements synced whenever mounted (crucial for keepMounted)
+  $effect.pre(() => {
+    if (!unmountLifecycle.mounted) {
+      return;
+    }
+    if (store.positionerElement) {
+      store.floatingRootContext.setFloatingElement(store.positionerElement);
+    }
+    if (store.activeTriggerElement) {
+      store.floatingRootContext.setDomReferenceElement(store.activeTriggerElement);
+    }
   });
 
   // Sync controlled triggerId -> store
@@ -102,12 +140,11 @@
     return h.attachStore(store);
   });
 
-  // Shared dismiss interaction owned by root (works across trigger, popup, and FloatingTree)
+  // Shared dismiss interaction owned by root (matches upstream outsidePressEvent settings)
   const dismiss = createDismiss(store.floatingRootContext, {
-    enabled: () => !disabled,
     outsidePressEvent: () => ({
-      mouse: 'sloppy',
-      touch: 'intentional',
+      mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
+      touch: 'sloppy',
     }),
     bubbles: () => ({
       escapeKey: false,
@@ -117,7 +154,9 @@
   });
 
   $effect.pre(() => {
-    store.setFloatingInteractionProps(dismiss().floating ?? {});
+    const d = dismiss();
+    store.setFloatingInteractionProps(d.floating ?? {});
+    store.setTriggerInteractionProps(d.reference ?? {});
   });
 
   const nodeId = createFloatingNodeId(
@@ -132,7 +171,7 @@
   }
 
   export function unmount(): void {
-    transition.setMounted(false);
+    unmountLifecycle.forceUnmount();
   }
 </script>
 

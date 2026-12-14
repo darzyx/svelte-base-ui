@@ -3,7 +3,7 @@ import { Timeout } from '../utils/timeout.svelte.js';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../internals/reasons.js';
-import type { Delay, FloatingRootContext } from './types.js';
+import type { Delay, FloatingRootContextInput } from './types.js';
 import { getDelay } from './interactions/hoverShared.js';
 
 export interface DelayGroupContextValue {
@@ -53,9 +53,10 @@ export interface CreateDelayGroupReturn {
 }
 
 export function createDelayGroup(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateDelayGroupOptions,
 ): CreateDelayGroupReturn {
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const groupContext = getDelayGroupContext();
   const {
     currentIdRef,
@@ -72,6 +73,7 @@ export function createDelayGroup(
   };
 
   $effect.pre(() => {
+    const store = getStore();
     const open = options.open();
     const floatingId = store.floatingId;
     const timeoutMs = groupContext.timeoutMs;
@@ -95,7 +97,7 @@ export function createDelayGroup(
         const closingId = floatingId;
         timeout.start(timeoutMs, () => {
           if (
-            store.open ||
+            getStore().open ||
             (currentIdRef.current && currentIdRef.current !== closingId)
           ) {
             return;
@@ -116,6 +118,7 @@ export function createDelayGroup(
   });
 
   $effect.pre(() => {
+    const store = getStore();
     const open = options.open();
     const floatingId = store.floatingId;
     if (!open) {
@@ -144,7 +147,7 @@ export function createDelayGroup(
   });
 
   $effect.pre(() => {
-    const floatingId = store.floatingId;
+    const floatingId = getStore().floatingId;
     return () => {
       if (currentIdRef.current === floatingId) {
         currentContextRef.current = null;

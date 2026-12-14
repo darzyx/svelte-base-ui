@@ -37,15 +37,22 @@
   const insideToolbar = useToolbarRootContext(true) != null;
 
   let popupElement = $state.raw<HTMLElement | null>(null);
+  let beforeContentGuardEl = $state.raw<HTMLSpanElement | null>(null);
 
+  $effect.pre(() => {
+    store.context.beforeContentFocusGuardEl = beforeContentGuardEl;
+  });
+
+  // Close completion is handled in PopoverRoot via createUnmountAfterClose (avoiding spurious
+  // onOpenChangeComplete(false) on initial mount with keepMounted).
   createOpenChangeComplete({
+    enabled: () => store.open,
     open: () => store.open,
     getElement: () => popupElement,
     onComplete() {
-      if (!store.open) {
-        store.forceUnmount();
+      if (store.open) {
+        store.context.onOpenChangeComplete?.(true);
       }
-      store.context.onOpenChangeComplete?.(store.open);
     },
   });
 
@@ -60,9 +67,12 @@
       : initialFocus,
   );
 
-  // Match upstream: modal focus trap applies when modal !== false
-  // (when a Close part is present or modal === true / 'trap-focus')
-  const focusManagerModal = $derived(store.modal !== false);
+  // Match upstream: focus trap is only active when modal !== false AND a Close part is present.
+  const focusManagerModal = $derived(store.modal !== false && store.hasClosePart);
+
+  $effect.pre(() => {
+    store.setFocusManagerModal(focusManagerModal);
+  });
 
   const popupAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
@@ -114,9 +124,12 @@
   initialFocus={resolvedInitialFocus}
   returnFocus={finalFocus}
   restoreFocus="popup"
+  getInsideElements={() => [store.context.beforeTriggerFocusGuardEl]}
   previousFocusableElement={isHTMLElement(store.activeTriggerElement)
     ? store.activeTriggerElement
     : undefined}
+  nextFocusableElement={() => store.context.triggerFocusTargetEl}
+  bind:beforeContentFocusGuardRef={beforeContentGuardEl}
 >
   <Render
     defaultTagName="div"

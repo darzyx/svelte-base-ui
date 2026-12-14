@@ -16,7 +16,7 @@ import { REASONS } from '../../internals/reasons.js';
 import { useFloatingTree, type FloatingTreeStore } from '../FloatingTreeContext.svelte.js';
 import type {
   ElementProps,
-  FloatingRootContext,
+  FloatingRootContextInput,
   FloatingUIOpenChangeDetails,
 } from '../types.js';
 import { createAttribute } from '../utils/createAttribute.js';
@@ -66,10 +66,10 @@ const handledEscapeEvents = new WeakSet<KeyboardEvent>();
  * the user presses Escape or presses outside of the floating element.
  */
 export function createDismiss(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateDismissOptions = {},
 ): () => ElementProps {
-  const { dataRef, events } = store.context;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const tree = useFloatingTree(options.externalTree);
 
   let pressStartedInside = false;
@@ -93,11 +93,11 @@ export function createDismiss(
 
   function clearInsideReactTree(): void {
     clearInsideReactTreeTimeout.clear();
-    dataRef.current.insideReactTree = false;
+    getStore().context.dataRef.current.insideReactTree = false;
   }
 
   function hasBlockingChild(bubbleKey: '__escapeKeyBubbles' | '__outsidePressBubbles'): boolean {
-    const nodeId = dataRef.current.floatingContext?.nodeId;
+    const nodeId = getStore().context.dataRef.current.floatingContext?.nodeId;
     const children = tree ? getNodeChildren(tree.nodes, nodeId) : [];
 
     return children.some(
@@ -106,6 +106,7 @@ export function createDismiss(
   }
 
   function isEventWithinOwnElements(event: Event): boolean {
+    const store = getStore();
     return (
       isEventTargetWithin(event, store.floatingElement) ||
       isEventTargetWithin(event, store.domReferenceElement)
@@ -117,10 +118,11 @@ export function createDismiss(
       return;
     }
 
-    store.setOpen(false, createChangeEventDetails(REASONS.triggerPress, event));
+    getStore().setOpen(false, createChangeEventDetails(REASONS.triggerPress, event));
   }
 
   function closeOnEscapeKeyDown(event: KeyboardEvent): void {
+    const store = getStore();
     const enabled = options.enabled?.() ?? true;
     const escapeKey = options.escapeKey?.() ?? true;
     if (!store.open || !enabled || !escapeKey || event.key !== 'Escape') {
@@ -152,11 +154,12 @@ export function createDismiss(
   }
 
   function markInsideReactTree(): void {
-    dataRef.current.insideReactTree = true;
+    getStore().context.dataRef.current.insideReactTree = true;
     clearInsideReactTreeTimeout.start(0, clearInsideReactTree);
   }
 
   function markPressStartedInsideReactTree(event: PointerEvent | MouseEvent): void {
+    const store = getStore();
     const enabled = options.enabled?.() ?? true;
     if (!store.open || !enabled || event.button !== 0) {
       return;
@@ -174,6 +177,7 @@ export function createDismiss(
   }
 
   function markInsidePressStartPrevented(event: PointerEvent | MouseEvent): void {
+    const store = getStore();
     const enabled = options.enabled?.() ?? true;
     if (!store.open || !enabled || !event.defaultPrevented) {
       return;
@@ -185,6 +189,7 @@ export function createDismiss(
   }
 
   $effect(() => {
+    const { events } = getStore().context;
     function handleOpenChange(details: FloatingUIOpenChangeDetails): void {
       if (!details.open) {
         sawPressWhileOpen = false;
@@ -206,6 +211,8 @@ export function createDismiss(
   });
 
   $effect(() => {
+    const store = getStore();
+    const { dataRef } = store.context;
     const open = store.open;
     const enabled = options.enabled?.() ?? true;
     const floatingElement = store.floatingElement;

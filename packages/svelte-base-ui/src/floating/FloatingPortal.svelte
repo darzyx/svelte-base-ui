@@ -136,7 +136,7 @@
 
     function onFocus(event: FocusEvent): void {
       if (node && event.relatedTarget && isOutsideEvent(event)) {
-        if (event.type === 'focusin') {
+        if (event.type === 'focus' || event.type === 'focusin') {
           if (focusInsideDisabled) {
             enableFocusInside(node);
             focusInsideDisabled = false;
@@ -148,7 +148,11 @@
       }
     }
 
+    // Listen to native `focus` in the capture phase so tabbability is restored
+    // before descendant FocusGuard `onfocus` handlers run (native `focus` fires
+    // before `focusin`).
     return mergeCleanups(
+      addEventListener(node, 'focus', onFocus, true),
       addEventListener(node, 'focusin', onFocus, true),
       addEventListener(node, 'focusout', onFocus, true),
     );

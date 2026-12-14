@@ -1,10 +1,17 @@
-import { untrack } from 'svelte';
+import { flushSync, untrack } from 'svelte';
+import type { Middleware } from '@floating-ui/dom';
+import { Timeout } from '../../utils/timeout.svelte.js';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
 import type { InteractionType } from '../../floating/types.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+import { REASONS } from '../../internals/reasons.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
+import {
+  attachPreventUnmountOnClose,
+  PATIENT_CLICK_THRESHOLD,
+} from '../../utils/popups/popupOpenState.js';
 import type {
   PopoverInstantType,
   PopoverRootChangeEventDetails,
@@ -16,10 +23,10 @@ export interface PopoverStoreOptions<Payload = unknown> {
   mounted: () => boolean;
   transitionStatus: () => TransitionStatus;
   modal: () => boolean | 'trap-focus';
-  disabled: () => boolean;
   nested: () => boolean;
   floatingId: () => string;
   onOpenChange: (open: boolean, eventDetails: PopoverRootChangeEventDetails) => void;
+  commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
   onForceUnmount: () => void;
   onActiveTriggerChange?: (triggerId: string | null) => void;
@@ -33,6 +40,8 @@ export class PopoverStore<Payload = unknown> {
     readonly payloads: Map<string, Payload | undefined>;
     readonly onOpenChangeComplete?: ((open: boolean) => void) | undefined;
     readonly floatingTreeRoot: FloatingTreeStore;
+    readonly stickIfOpenTimeout: Timeout;
+    stickIfOpen: boolean;
     beforeTriggerFocusGuardEl: HTMLSpanElement | null;
     beforeContentFocusGuardEl: HTMLSpanElement | null;
     triggerFocusTargetEl: HTMLElement | null;
@@ -50,10 +59,16 @@ export class PopoverStore<Payload = unknown> {
   #titleElementId = $state<string | undefined>(undefined);
   #descriptionElementId = $state<string | undefined>(undefined);
   #popupElement = $state.raw<HTMLElement | null>(null);
+  #positionerElement = $state.raw<HTMLElement | null>(null);
+  #adaptiveOrigin = $state.raw<Middleware | undefined>(undefined);
+  #disabled = $state(false);
   #openOnHover = $state(false);
   #closeDelay = $state(0);
   #closePartCount = $state(0);
+  #focusManagerModal = $state(false);
+  #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
+  #triggerInteractionProps = $state.raw<Record<string, any>>({});
 
   constructor(options: PopoverStoreOptions<Payload>) {
     this.#options = options;
@@ -65,6 +80,8 @@ export class PopoverStore<Payload = unknown> {
       payloads: new Map(),
       onOpenChangeComplete: options.onOpenChangeComplete,
       floatingTreeRoot: new FloatingTreeStore(),
+      stickIfOpenTimeout: new Timeout(),
+      stickIfOpen: true,
       beforeTriggerFocusGuardEl: null,
       beforeContentFocusGuardEl: null,
       triggerFocusTargetEl: null,
@@ -78,7 +95,7 @@ export class PopoverStore<Payload = unknown> {
       nested: options.nested(),
       syncOnly: true,
       onOpenChange: (nextOpen, details) => {
-        this.setOpen(nextOpen, details as PopoverRootChangeEventDetails);
+        this.setOpen(nextOpen, details as BaseUIChangeEventDetails<PopoverRootChangeEventReason>);
       },
     });
   }
@@ -100,7 +117,13 @@ export class PopoverStore<Payload = unknown> {
   }
 
   get disabled(): boolean {
-    return this.#options.disabled();
+    return this.#disabled;
+  }
+
+  setDisabled(val: boolean): void {
+    untrack(() => {
+      this.#disabled = val;
+    });
   }
 
   get nested(): boolean {
@@ -127,20 +150,34 @@ export class PopoverStore<Payload = unknown> {
     return this.#openChangeReason;
   }
 
+  setOpenChangeReason(val: PopoverRootChangeEventReason | null): void {
+    untrack(() => {
+      this.#openChangeReason = val;
+    });
+  }
+
   get openMethod(): InteractionType | null {
     return this.#openMethod;
   }
 
   set openMethod(val: InteractionType | null) {
-    this.#openMethod = val;
+    untrack(() => {
+      this.#openMethod = val;
+    });
   }
 
-  get instantType(): PopoverInstantType {
+  get rawInstantType(): PopoverInstantType {
     return this.#instantType;
   }
 
-  set instantType(val: PopoverInstantType) {
-    this.#instantType = val;
+  get instantType(): PopoverInstantType {
+    return this.#instantType === 'trigger-change' && !this.open ? undefined : this.#instantType;
+  }
+
+  setInstantType(val: PopoverInstantType): void {
+    untrack(() => {
+      this.#instantType = val;
+    });
   }
 
   get titleElementId(): string | undefined {
@@ -166,6 +203,26 @@ export class PopoverStore<Payload = unknown> {
   setPopupElement(el: HTMLElement | null): void {
     untrack(() => {
       this.#popupElement = el;
+    });
+  }
+
+  get positionerElement(): HTMLElement | null {
+    return this.#positionerElement;
+  }
+
+  setPositionerElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#positionerElement = el;
+    });
+  }
+
+  get adaptiveOrigin(): Middleware | undefined {
+    return this.#adaptiveOrigin;
+  }
+
+  setAdaptiveOrigin(val: Middleware | undefined): void {
+    untrack(() => {
+      this.#adaptiveOrigin = val;
     });
   }
 
@@ -204,6 +261,26 @@ export class PopoverStore<Payload = unknown> {
     };
   }
 
+  get focusManagerModal(): boolean {
+    return this.#focusManagerModal;
+  }
+
+  setFocusManagerModal(val: boolean): void {
+    untrack(() => {
+      this.#focusManagerModal = val;
+    });
+  }
+
+  get preventUnmountingOnClose(): boolean {
+    return this.#preventUnmountingOnClose;
+  }
+
+  setPreventUnmountingOnClose(val: boolean): void {
+    untrack(() => {
+      this.#preventUnmountingOnClose = val;
+    });
+  }
+
   get floatingInteractionProps(): Record<string, any> {
     return this.#floatingInteractionProps;
   }
@@ -214,12 +291,25 @@ export class PopoverStore<Payload = unknown> {
     });
   }
 
+  get triggerInteractionProps(): Record<string, any> {
+    return this.#triggerInteractionProps;
+  }
+
+  setTriggerInteractionProps(props: Record<string, any>): void {
+    untrack(() => {
+      this.#triggerInteractionProps = props;
+    });
+  }
+
   registerTrigger(id: string, element: Element, payload: Payload | undefined): () => void {
     this.context.triggerElements.add(id, element);
     this.context.payloads.set(id, payload);
 
     untrack(() => {
-      if (this.#activeTriggerId === id || (!this.#activeTriggerElement && this.context.triggerElements.size === 1)) {
+      if (
+        this.#activeTriggerId === id ||
+        (!this.#activeTriggerElement && this.context.triggerElements.size === 1)
+      ) {
         this.#activeTriggerElement = element;
         this.floatingRootContext.setDomReferenceElement(element);
         if (this.#activeTriggerId === id) {
@@ -265,16 +355,63 @@ export class PopoverStore<Payload = unknown> {
     });
   }
 
+  clearAfterUnmount(): void {
+    untrack(() => {
+      this.context.stickIfOpen = true;
+      this.#openChangeReason = null;
+      this.#preventUnmountingOnClose = false;
+      this.#activeTriggerId = null;
+      if (this.context.triggerElements.size === 1) {
+        const only = this.context.triggerElements.entries().next();
+        if (!only.done) {
+          this.#activeTriggerElement = only.value[1];
+        }
+      } else {
+        this.#activeTriggerElement = null;
+      }
+    });
+  }
+
   setOpen = (
     nextOpen: boolean,
-    eventDetails: BaseUIChangeEventDetails<PopoverRootChangeEventReason>,
+    eventDetails: Omit<PopoverRootChangeEventDetails, 'preventUnmountOnClose'> & {
+      preventUnmountOnClose?: () => void;
+    },
   ): void => {
-    if (nextOpen && this.disabled) {
+    const isHover = eventDetails.reason === REASONS.triggerHover;
+    const isKeyboardClick =
+      eventDetails.reason === REASONS.triggerPress &&
+      (eventDetails.event as MouseEvent | undefined)?.detail === 0;
+    const isDismissClose =
+      !nextOpen && (eventDetails.reason === REASONS.escapeKey || eventDetails.reason == null);
+
+    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
+
+    if (
+      !nextOpen &&
+      eventDetails.reason === REASONS.closePress &&
+      eventDetails.trigger == null &&
+      this.#activeTriggerId != null
+    ) {
+      eventDetails.trigger =
+        this.context.triggerElements.getById(this.#activeTriggerId) ??
+        this.#activeTriggerElement ??
+        undefined;
+    }
+
+    const details = eventDetails as PopoverRootChangeEventDetails;
+    this.#options.onOpenChange(nextOpen, details);
+
+    if (details.isCanceled) {
       return;
     }
 
-    const triggerEl = eventDetails.trigger;
-    let resolvedTriggerId: string | null = this.#activeTriggerId;
+    // Dispatch BEFORE mutating `open` so `syncOpenEvent` sees the previous open state
+    // and records `dataRef.current.openEvent` for hover opens.
+    this.floatingRootContext.dispatchOpenChange(nextOpen, details);
+
+    const triggerEl = details.trigger;
+    let resolvedTriggerId: string | null = triggerEl?.id ?? null;
     if (triggerEl) {
       for (const [id, el] of this.context.triggerElements.entries()) {
         if (el === triggerEl) {
@@ -284,25 +421,52 @@ export class PopoverStore<Payload = unknown> {
       }
     }
 
-    this.#options.onOpenChange(nextOpen, eventDetails);
-    if (eventDetails.isCanceled) {
-      return;
-    }
-
-    this.#openChangeReason = nextOpen ? eventDetails.reason : null;
-    if (nextOpen && triggerEl) {
-      this.#activeTriggerElement = triggerEl;
-      this.floatingRootContext.setDomReferenceElement(triggerEl);
-      if (resolvedTriggerId !== null) {
-        this.#activeTriggerId = resolvedTriggerId;
-        this.#payload = this.context.payloads.get(resolvedTriggerId);
-        this.#options.onActiveTriggerChange?.(resolvedTriggerId);
+    const changeState = () => {
+      if (nextOpen) {
+        this.#preventUnmountingOnClose = false;
+      } else if (shouldPreventUnmountOnClose()) {
+        this.#preventUnmountingOnClose = true;
       }
-    } else if (!nextOpen) {
-      this.#instantType = undefined;
+
+      this.#openChangeReason = details.reason;
+
+      if (triggerEl || nextOpen) {
+        if (triggerEl) {
+          this.#activeTriggerElement = triggerEl;
+          this.floatingRootContext.setDomReferenceElement(triggerEl);
+        }
+        if (resolvedTriggerId !== null) {
+          this.#activeTriggerId = resolvedTriggerId;
+          this.#payload = this.context.payloads.get(resolvedTriggerId);
+          this.#options.onActiveTriggerChange?.(resolvedTriggerId);
+        } else if (nextOpen && !triggerEl) {
+          this.#activeTriggerId = null;
+          this.#payload = undefined;
+        }
+      }
+
+      this.#options.commitOpen(nextOpen);
+    };
+
+    if (isHover) {
+      this.context.stickIfOpen = true;
+      this.context.stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
+        this.context.stickIfOpen = false;
+      });
+      flushSync(changeState);
+    } else {
+      changeState();
     }
 
-    this.floatingRootContext.dispatchOpenChange(nextOpen, eventDetails);
+    let nextInstantType: PopoverInstantType;
+    if (isKeyboardClick) {
+      nextInstantType = 'click';
+    } else if (isDismissClose) {
+      nextInstantType = 'dismiss';
+    } else if (details.reason === REASONS.focusOut) {
+      nextInstantType = 'focus';
+    }
+    this.#instantType = nextInstantType;
   };
 
   forceUnmount(): void {
@@ -316,10 +480,10 @@ export function createNullPopoverStore<Payload = unknown>(): PopoverStore<Payloa
     mounted: () => false,
     transitionStatus: () => undefined,
     modal: () => false,
-    disabled: () => false,
     nested: () => false,
     floatingId: () => '',
     onOpenChange: () => {},
+    commitOpen: () => {},
     onForceUnmount: () => {},
   });
 }

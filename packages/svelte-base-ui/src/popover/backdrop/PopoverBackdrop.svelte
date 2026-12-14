@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { inertValue } from '../../utils/inertValue.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
   import type { PopoverBackdropProps, PopoverBackdropState } from '../types.js';
@@ -25,6 +26,7 @@
     {
       role: 'presentation',
       hidden: !store.mounted,
+      inert: inertValue(!store.open),
       style: {
         pointerEvents: store.openChangeReason === REASONS.triggerHover ? 'none' : undefined,
         userSelect: 'none',

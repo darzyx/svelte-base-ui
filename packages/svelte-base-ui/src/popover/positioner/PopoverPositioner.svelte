@@ -3,11 +3,17 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
+  import { createTriggerSwitchTransition } from '../../internals/createTriggerSwitchTransition.svelte.js';
+  import { REASONS } from '../../internals/reasons.js';
   import {
     InternalBackdrop,
     useFloatingParentNodeId,
   } from '../../floating/index.js';
+  import { inertValue } from '../../utils/inertValue.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
+  import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
+  import { POPUP_COLLISION_AVOIDANCE } from '../../utils/popups/popupOpenState.js';
+  import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
   import { setPopoverPositionerContext } from './PopoverPositionerContext.svelte.js';
@@ -22,7 +28,7 @@
     alignOffset = 0,
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
-    collisionAvoidance,
+    collisionAvoidance = POPUP_COLLISION_AVOIDANCE,
     sticky = false,
     arrowPadding = 5,
     disableAnchorTracking = false,
@@ -35,18 +41,25 @@
   }: PopoverPositionerProps = $props();
 
   const store = usePopoverRootContext();
+  const portalContext = usePopupPortalContext();
   const nodeId = useFloatingParentNodeId();
 
+  const keepMounted = $derived(portalContext?.keepMounted ?? false);
+  const trueModalNonHover = $derived(
+    store.modal === true && store.openChangeReason !== REASONS.triggerHover,
+  );
+
   createAnchoredPopupScrollLock({
-    open: () => store.open,
-    modal: () => store.modal,
-    openMethod: () => store.openMethod,
+    enabled: () => store.open && trueModalNonHover,
+    touchOpen: () => store.openMethod === 'touch',
+    positionerElement: () => store.positionerElement,
     referenceElement: () => store.activeTriggerElement,
   });
 
   const positioning = createAnchorPositioning({
     floatingRootContext: store.floatingRootContext,
     mounted: () => store.mounted,
+    keepMounted: () => keepMounted,
     anchor: () => anchor,
     positionMethod: () => positionMethod,
     side: () => side,
@@ -55,11 +68,19 @@
     alignOffset: () => alignOffset,
     collisionBoundary: () => collisionBoundary,
     collisionPadding: () => collisionPadding,
-    collisionAvoidance: () => collisionAvoidance ?? { side: 'flip', align: 'flip', fallbackAxisSide: 'end' },
+    collisionAvoidance: () => collisionAvoidance,
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking,
+    adaptiveOrigin: () => store.adaptiveOrigin,
     nodeId: () => nodeId ?? undefined,
+  });
+
+  createTriggerSwitchTransition({
+    store,
+    domReference: () => store.floatingRootContext.domReferenceElement,
+    positionerElement: () => store.positionerElement,
+    open: () => store.open,
   });
 
   setPopoverPositionerContext({
@@ -80,10 +101,16 @@
 
   const positionerAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
-      store.floatingRootContext.setFloatingElement(node);
+      store.setPositionerElement(node);
+      if (store.mounted) {
+        store.floatingRootContext.setFloatingElement(node);
+      }
     });
     return () => {
       untrack(() => {
+        if (store.positionerElement === node) {
+          store.setPositionerElement(null);
+        }
         if (store.floatingRootContext.floatingElement === node) {
           store.floatingRootContext.setFloatingElement(null);
         }
@@ -97,27 +124,28 @@
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
     nested: store.nested,
+    instant: store.instantType,
   });
 
-  const showInternalBackdrop = $derived(
-    store.mounted && store.modal === true && store.openChangeReason !== 'trigger-hover',
-  );
+  const showInternalBackdrop = $derived(store.mounted && trueModalNonHover);
 
   const renderProps = $derived([
     {
       role: 'presentation',
       hidden: !store.mounted,
+      inert: inertValue(!store.open),
       style: {
         ...positioning.positionerStyles,
         pointerEvents: !store.open ? 'none' : undefined,
       },
     },
+    getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,
   ]);
 </script>
 
 {#if showInternalBackdrop}
-  <InternalBackdrop cutout={store.activeTriggerElement} />
+  <InternalBackdrop inert={inertValue(!store.open)} cutout={store.activeTriggerElement} />
 {/if}
 <Render
   defaultTagName="div"

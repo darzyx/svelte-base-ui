@@ -30,7 +30,11 @@ export type PopoverRootChangeEventReason =
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
-export type PopoverRootChangeEventDetails = BaseUIChangeEventDetails<PopoverRootChangeEventReason>;
+export type PopoverRootChangeEventDetails =
+  BaseUIChangeEventDetails<PopoverRootChangeEventReason> & {
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
+  };
 
 export type PopoverInstantType = 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined;
 
@@ -45,7 +49,6 @@ export interface PopoverRootProps<Payload = unknown> {
   onOpenChange?: ((open: boolean, eventDetails: PopoverRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   modal?: boolean | 'trap-focus' | undefined;
-  disabled?: boolean | undefined;
   handle?: PopoverHandle<Payload> | undefined;
   triggerId?: string | null | undefined;
   defaultTriggerId?: string | null | undefined;
@@ -72,11 +75,9 @@ export interface PopoverTriggerProps<Payload = unknown> extends BaseUIComponentP
   children?: Snippet | undefined;
 }
 
-export interface PopoverPortalProps {
+export interface PopoverPortalProps extends BaseUIComponentProps<'div', Record<string, never>> {
   container?: PortalContainer | undefined;
   keepMounted?: boolean | undefined;
-  class?: BaseUIComponentProps<'div', Record<string, never>>['class'];
-  style?: BaseUIComponentProps<'div', Record<string, never>>['style'];
   children?: Snippet | undefined;
 }
 
@@ -95,6 +96,7 @@ export interface PopoverPositionerState {
   align: Align;
   anchorHidden: boolean;
   nested: boolean;
+  instant: PopoverInstantType;
 }
 
 export interface PopoverPositionerProps extends BaseUIComponentProps<

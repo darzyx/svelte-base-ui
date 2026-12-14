@@ -15,6 +15,7 @@ import type {
   ContextData,
   Delay,
   FloatingRootContext,
+  FloatingRootContextInput,
   FloatingUIOpenChangeDetails,
   HandleClose,
   HandleCloseContextBase,
@@ -117,12 +118,16 @@ type HoverContextData = ContextData & {
   hoverInteractionState?: HoverInteraction | undefined;
 };
 
-export function createHoverInteractionSharedState(store: FloatingRootContext): HoverInteraction {
+function getHoverInteractionForStore(store: FloatingRootContext): HoverInteraction {
   const data = store.context.dataRef.current as HoverContextData;
   if (!data.hoverInteractionState) {
     data.hoverInteractionState = new HoverInteraction();
   }
-  const instance = data.hoverInteractionState;
+  return data.hoverInteractionState;
+}
+
+export function createHoverInteractionSharedState(store: FloatingRootContext): HoverInteraction {
+  const instance = getHoverInteractionForStore(store);
 
   $effect(() => {
     return instance.dispose;
@@ -148,17 +153,27 @@ export interface CreateHoverReferenceOptions {
 }
 
 export function createHoverReferenceInteraction(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateHoverReferenceOptions = {},
 ): () => Record<string, any> | undefined {
-  const { dataRef, events } = store.context;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const tree = useFloatingTree(options.externalTree);
-  const instance = createHoverInteractionSharedState(store);
+
+  const getInstance = (): HoverInteraction => getHoverInteractionForStore(getStore());
+
+  $effect(() => {
+    const instance = getInstance();
+    return instance.dispose;
+  });
 
   let isHoverCloseActive = false;
 
   function isClickLikeOpenEvent(): boolean {
-    return isClickLikeOpenEventShared(dataRef.current.openEvent?.type, instance.interactedInside);
+    const store = getStore();
+    return isClickLikeOpenEventShared(
+      store.context.dataRef.current.openEvent?.type,
+      getInstance().interactedInside,
+    );
   }
 
   function checkShouldOpen(): boolean {
@@ -170,7 +185,7 @@ export function createHoverReferenceInteraction(
     currentTarget: Element,
     target: EventTarget | null,
   ): boolean {
-    const allTriggers = store.context.triggerElements;
+    const allTriggers = getStore().context.triggerElements;
 
     if (allTriggers.hasElement(currentTarget)) {
       return !currentDomReference || !contains(currentDomReference, currentTarget);
@@ -188,20 +203,22 @@ export function createHoverReferenceInteraction(
   }
 
   function cleanupMouseMoveHandler(): void {
+    const instance = getInstance();
     if (!instance.handler) {
       return;
     }
 
-    const doc = ownerDocument(store.domReferenceElement);
+    const doc = ownerDocument(getStore().domReferenceElement);
     doc.removeEventListener('mousemove', instance.handler);
     instance.handler = undefined;
   }
 
   function clearPointerEvents(): void {
-    clearSafePolygonPointerEventsMutation(instance);
+    clearSafePolygonPointerEventsMutation(getInstance());
   }
 
   $effect.pre(() => {
+    const instance = getInstance();
     const isActive = options.isActiveTrigger?.() ?? true;
     if (isActive) {
       const hc = options.handleClose?.();
@@ -212,12 +229,15 @@ export function createHoverReferenceInteraction(
   $effect(() => cleanupMouseMoveHandler);
 
   $effect(() => {
+    const store = getStore();
+    const { events } = store.context;
     const enabled = options.enabled?.() ?? true;
     if (!enabled) {
       return undefined;
     }
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails): void {
+      const instance = getInstance();
       if (!details.open) {
         isHoverCloseActive = details.reason === REASONS.triggerHover;
         cleanupMouseMoveHandler();
@@ -237,6 +257,9 @@ export function createHoverReferenceInteraction(
   });
 
   $effect(() => {
+    const store = getStore();
+    const { dataRef } = store.context;
+    const instance = getHoverInteractionForStore(store);
     const enabled = options.enabled?.() ?? true;
     if (!enabled) {
       return undefined;
@@ -441,13 +464,15 @@ export function createHoverReferenceInteraction(
   });
 
   function setPointerRef(event: PointerEvent): void {
-    instance.pointerType = event.pointerType;
+    getInstance().pointerType = event.pointerType;
   }
 
   const triggerProps: Record<string, any> = {
     onpointerdown: setPointerRef,
     onpointerenter: setPointerRef,
     onmousemove(event: MouseEvent) {
+      const store = getStore();
+      const instance = getHoverInteractionForStore(store);
       const trigger = event.currentTarget as HTMLElement;
       const currentDomReference = store.domReferenceElement;
       const currentOpen = store.open;
@@ -492,9 +517,13 @@ export function createHoverReferenceInteraction(
           return;
         }
 
-        const latestOpen = store.open;
+        const latestStore = getStore();
+        const latestOpen = latestStore.open;
         if (!instance.blockMouseMove && (!latestOpen || isOverInactive) && checkShouldOpen()) {
-          store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, trigger));
+          latestStore.setOpen(
+            true,
+            createChangeEventDetails(REASONS.triggerHover, event, trigger),
+          );
         }
       }
 
@@ -521,33 +550,45 @@ export interface CreateHoverFloatingOptions {
 }
 
 export function createHoverFloatingInteraction(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateHoverFloatingOptions = {},
 ): void {
-  const { dataRef } = store.context;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const tree = useFloatingTree();
   const parentId = useFloatingParentNodeId();
-  const instance = createHoverInteractionSharedState(store);
   const childClosedTimeout = Timeout.create();
 
+  const getInstance = (): HoverInteraction => getHoverInteractionForStore(getStore());
+
+  $effect(() => {
+    const instance = getInstance();
+    return instance.dispose;
+  });
+
   function isClickLikeOpenEvent(): boolean {
-    return isClickLikeOpenEventShared(dataRef.current.openEvent?.type, instance.interactedInside);
+    const store = getStore();
+    return isClickLikeOpenEventShared(
+      store.context.dataRef.current.openEvent?.type,
+      getHoverInteractionForStore(store).interactedInside,
+    );
   }
 
   function isHoverOpen(): boolean {
-    return isHoverOpenEvent(dataRef.current.openEvent?.type);
+    return isHoverOpenEvent(getStore().context.dataRef.current.openEvent?.type);
   }
 
   function clearPointerEvents(): void {
-    clearSafePolygonPointerEventsMutation(instance);
+    clearSafePolygonPointerEventsMutation(getInstance());
   }
 
   $effect.pre(() => {
+    const store = getStore();
+    const instance = getHoverInteractionForStore(store);
     if (!store.open) {
       instance.pointerType = undefined;
       instance.restTimeoutPending = false;
       instance.interactedInside = false;
-      clearPointerEvents();
+      clearSafePolygonPointerEventsMutation(instance);
     }
   });
 
@@ -559,6 +600,8 @@ export function createHoverFloatingInteraction(
   });
 
   $effect.pre(() => {
+    const store = getStore();
+    const instance = getHoverInteractionForStore(store);
     const enabled = options.enabled?.() ?? true;
     const open = store.open;
     const domReferenceElement = store.domReferenceElement;
@@ -605,7 +648,7 @@ export function createHoverFloatingInteraction(
       });
 
       return () => {
-        clearPointerEvents();
+        clearSafePolygonPointerEventsMutation(instance);
       };
     }
 
@@ -613,6 +656,9 @@ export function createHoverFloatingInteraction(
   });
 
   $effect(() => {
+    const store = getStore();
+    const { dataRef } = store.context;
+    const instance = getHoverInteractionForStore(store);
     const enabled = options.enabled?.() ?? true;
     const floatingElement = store.floatingElement;
     if (!enabled || !floatingElement) {

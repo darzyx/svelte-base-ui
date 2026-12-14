@@ -164,9 +164,10 @@ export function resolveStyleProp<State>(
 }
 
 /**
- * Parses a CSS inline style string into a normalized map (last declaration wins).
+ * Parses a CSS inline style string or `StyleProperties` object into a normalized
+ * property map (kebab-case / `--*` keys, last declaration wins).
  */
-function parseStyleToMap(style: StyleValue, target: Map<string, string>): void {
+export function parseStyleToMap(style: StyleValue, target: Map<string, string>): void {
   if (style == null) {
     return;
   }

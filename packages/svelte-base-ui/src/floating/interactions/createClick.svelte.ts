@@ -2,7 +2,7 @@ import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
 import { Timeout } from '../../utils/timeout.svelte.js';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
-import type { ElementProps, FloatingRootContext } from '../types.js';
+import type { ElementProps, FloatingRootContextInput } from '../types.js';
 import { getTarget, isTypeableElement } from '../utils/element.js';
 import { isMouseLikePointerType, isVirtualPointerEvent } from '../utils/event.js';
 
@@ -20,10 +20,10 @@ export interface CreateClickOptions {
  * Opens or closes the floating element when clicking the reference element.
  */
 export function createClick(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateClickOptions = {},
 ): () => ElementProps {
-  const dataRef = store.context.dataRef;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const reason = options.reason ?? REASONS.triggerPress;
 
   let pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | string | undefined;
@@ -48,10 +48,10 @@ export function createClick(
 
     if (nextOpen && currentPointerType === 'touch' && delay > 0) {
       touchOpenTimeout.start(delay, () => {
-        store.setOpen(true, details);
+        getStore().setOpen(true, details);
       });
     } else {
-      store.setOpen(nextOpen, details);
+      getStore().setOpen(nextOpen, details);
     }
   }
 
@@ -60,7 +60,8 @@ export function createClick(
     currentTarget: EventTarget | null,
     isClickLikeOpenEvent: (eventType: string | undefined) => boolean,
   ): boolean {
-    const openEvent = dataRef.current.openEvent;
+    const store = getStore();
+    const openEvent = store.context.dataRef.current.openEvent;
     const hasClickedOnInactiveTrigger = store.domReferenceElement !== currentTarget;
 
     if (open && hasClickedOnInactiveTrigger) {
@@ -103,6 +104,7 @@ export function createClick(
         return;
       }
 
+      const store = getStore();
       const nextOpen = getNextOpen(
         store.open,
         event.currentTarget,
@@ -147,6 +149,7 @@ export function createClick(
         return;
       }
 
+      const store = getStore();
       const nextOpen = getNextOpen(
         store.open,
         event.currentTarget,

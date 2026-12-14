@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
   import { popupViewportStateMapping } from '../../utils/popupStateMapping.js';
+  import { createPopupViewport } from '../../utils/popups/createPopupViewport.svelte.js';
+  import PopupViewportContent from '../../utils/popups/PopupViewportContent.svelte';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
+  import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext.svelte.js';
   import type { PopoverViewportProps, PopoverViewportState } from '../types.js';
 
   let {
@@ -15,38 +17,16 @@
   }: PopoverViewportProps = $props();
 
   const store = usePopoverRootContext();
+  const positioner = usePopoverPositionerContext();
 
-  let previousTriggerEl: Element | null = null;
-  let activationDirection = $state<string | undefined>(undefined);
-  let transitioning = $state(false);
-
-  $effect.pre(() => {
-    const activeEl = store.activeTriggerElement;
-    if (!store.open) {
-      previousTriggerEl = null;
-      activationDirection = undefined;
-      transitioning = false;
-      return;
-    }
-
-    if (previousTriggerEl && activeEl && previousTriggerEl !== activeEl) {
-      const prevRect = previousTriggerEl.getBoundingClientRect();
-      const nextRect = activeEl.getBoundingClientRect();
-      const dx = nextRect.left - prevRect.left;
-      const dy = nextRect.top - prevRect.top;
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        activationDirection = dx > 0 ? 'right' : dx < 0 ? 'left' : undefined;
-      } else {
-        activationDirection = dy > 0 ? 'down' : dy < 0 ? 'up' : undefined;
-      }
-      transitioning = true;
-    }
-    previousTriggerEl = untrack(() => activeEl);
+  const viewport = createPopupViewport({
+    store,
+    side: () => positioner.side,
   });
 
   const componentState = $derived<PopoverViewportState>({
-    activationDirection,
-    transitioning,
+    activationDirection: viewport.activationDirection,
+    transitioning: viewport.transitioning,
     instant: store.instantType,
   });
 
@@ -63,7 +43,5 @@
   bind:ref
   props={renderProps}
 >
-  <div data-current="">
-    {@render children?.()}
-  </div>
+  <PopupViewportContent {viewport} {children} />
 </Render>

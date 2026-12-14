@@ -104,10 +104,13 @@ export interface FloatingRootContext {
   setReferenceElement(node: ReferenceType | null): void;
   setDomReferenceElement(node: Element | null): void;
   setFloatingElement(node: HTMLElement | null): void;
+  resetElements(): void;
   setOpen(open: boolean, eventDetails: BaseUIChangeEventDetails<any>): void;
   dispatchOpenChange(open: boolean, eventDetails: BaseUIChangeEventDetails<any>): void;
   syncOpenEvent(open: boolean, event: Event | undefined): void;
 }
+
+export type FloatingRootContextInput = FloatingRootContext | (() => FloatingRootContext);
 
 export interface FloatingNodeType<RT extends ReferenceType = ReferenceType> {
   id: string | undefined;

@@ -8,7 +8,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons.js';
 import type {
   ElementProps,
-  FloatingRootContext,
+  FloatingRootContextInput,
   FloatingUIOpenChangeDetails,
 } from '../types.js';
 import { createAttribute } from '../utils/createAttribute.js';
@@ -32,10 +32,10 @@ export interface CreateFocusOptions {
  * Opens the floating element while the reference element has focus (`:focus-visible`).
  */
 export function createFocus(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateFocusOptions = {},
 ): () => ElementProps {
-  const { events, dataRef } = store.context;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
 
   let blockFocus = false;
   let blockedReference: Element | null = null;
@@ -44,6 +44,7 @@ export function createFocus(
   const timeout = Timeout.create();
 
   $effect(() => {
+    const store = getStore();
     const enabled = options.enabled?.() ?? true;
     const domReference = store.domReferenceElement;
     if (!enabled) {
@@ -53,9 +54,10 @@ export function createFocus(
     const win = getWindow(domReference);
 
     function onBlur(): void {
-      const currentDomReference = store.domReferenceElement;
+      const currentStore = getStore();
+      const currentDomReference = currentStore.domReferenceElement;
       if (
-        !store.open &&
+        !currentStore.open &&
         isHTMLElement(currentDomReference) &&
         currentDomReference === activeElement(ownerDocument(currentDomReference))
       ) {
@@ -80,6 +82,8 @@ export function createFocus(
   });
 
   $effect(() => {
+    const store = getStore();
+    const { events } = store.context;
     const enabled = options.enabled?.() ?? true;
     if (!enabled) {
       return undefined;
@@ -87,7 +91,7 @@ export function createFocus(
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails): void {
       if (details.reason === REASONS.triggerPress || details.reason === REASONS.escapeKey) {
-        const referenceElement = store.domReferenceElement;
+        const referenceElement = getStore().domReferenceElement;
         if (isElement(referenceElement)) {
           blockedReference = referenceElement;
           blockFocus = true;
@@ -113,6 +117,7 @@ export function createFocus(
       resetBlockedFocus();
     },
     onfocus(event: FocusEvent) {
+      const store = getStore();
       const focusTarget = event.currentTarget as Element;
 
       if (blockFocus) {
@@ -154,7 +159,7 @@ export function createFocus(
         if (blockFocus) {
           return;
         }
-        store.setOpen(
+        getStore().setOpen(
           true,
           createChangeEventDetails(REASONS.triggerFocus, event, currentTarget),
         );
@@ -171,6 +176,7 @@ export function createFocus(
         relatedTarget.getAttribute('data-type') === 'outside';
 
       timeout.start(0, () => {
+        const store = getStore();
         const domReference = store.domReferenceElement;
         const activeEl = activeElement(ownerDocument(domReference));
 
@@ -179,7 +185,7 @@ export function createFocus(
         }
 
         if (
-          contains(dataRef.current.floatingContext?.elements.floating, activeEl) ||
+          contains(store.context.dataRef.current.floatingContext?.elements.floating, activeEl) ||
           contains(domReference, activeEl) ||
           movedToFocusGuard
         ) {

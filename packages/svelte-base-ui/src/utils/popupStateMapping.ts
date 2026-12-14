@@ -32,6 +32,18 @@ export const popupTransitionStateMapping: StateAttributesMapping<Record<string, 
   ...transitionStatusMapping,
 };
 
+export const triggerOpenStateMapping: StateAttributesMapping<{ open: boolean }> = {
+  open(value) {
+    return value ? { 'data-popup-open': '' } : null;
+  },
+};
+
+export const pressableTriggerOpenStateMapping: StateAttributesMapping<{ open: boolean }> = {
+  open(value) {
+    return value ? { 'data-popup-open': '', 'data-pressed': '' } : null;
+  },
+};
+
 export const popupViewportStateMapping: StateAttributesMapping<{
   activationDirection?: string | undefined;
   transitioning?: boolean;

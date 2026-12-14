@@ -1,5 +1,5 @@
 import { Timeout } from '../../utils/timeout.svelte.js';
-import type { ElementProps, FloatingRootContext } from '../types.js';
+import type { ElementProps, FloatingRootContextInput } from '../types.js';
 import { stopEvent } from '../utils/event.js';
 
 export interface CreateTypeaheadOptions {
@@ -21,9 +21,10 @@ export interface CreateTypeaheadOptions {
  * Provides typeahead matching for list-based floating elements (Menu, Select, Combobox).
  */
 export function createTypeahead(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateTypeaheadOptions,
 ): () => ElementProps {
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const timeout = Timeout.create();
   let typedString = '';
   let matchIndex: number | null = null;
@@ -38,7 +39,7 @@ export function createTypeahead(
   }
 
   $effect.pre(() => {
-    if (!store.open) {
+    if (!getStore().open) {
       timeout.clear();
       typedString = '';
       matchIndex = null;
@@ -88,7 +89,7 @@ export function createTypeahead(
       return;
     }
 
-    if (store.open && event.key !== ' ') {
+    if (getStore().open && event.key !== ' ') {
       stopEvent(event);
       setTyping(true);
     }

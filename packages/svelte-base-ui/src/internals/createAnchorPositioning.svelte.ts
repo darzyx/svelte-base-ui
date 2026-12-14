@@ -130,9 +130,10 @@ const DEFAULT_COLLISION_AVOIDANCE: CollisionAvoidance = {
 
 /**
  * Provides standardized anchor positioning behavior for floating elements.
- * Reactive CSS variables (`--anchor-width`, `--anchor-height`, `--available-width`,
- * `--available-height`, `--positioner-width`, `--positioner-height`, `--transform-origin`)
- * are included directly in `positionerStyles` so Svelte reactive style updates never clobber them.
+ * CSS custom properties (`--anchor-width`, `--anchor-height`, `--available-width`,
+ * `--available-height`, `--transform-origin`) are applied imperatively to the
+ * floating element's style declaration, preserved across reactive renders by
+ * `Render`'s per-property style attachment.
  */
 export function createAnchorPositioning(
   options: CreateAnchorPositioningOptions,
@@ -142,15 +143,6 @@ export function createAnchorPositioning(
 
   let arrowElement = $state.raw<Element | null>(null);
   let mountPlacement = $state<Placement | null>(null);
-
-  // Reactive CSS custom properties computed during middleware execution
-  let measuredAvailableWidth = $state<string>('100vw');
-  let measuredAvailableHeight = $state<string>('100vh');
-  let measuredAnchorWidth = $state<string | undefined>(undefined);
-  let measuredAnchorHeight = $state<string | undefined>(undefined);
-  let measuredPositionerWidth = $state<string | undefined>(undefined);
-  let measuredPositionerHeight = $state<string | undefined>(undefined);
-  let measuredTransformOrigin = $state<string | undefined>(undefined);
 
   $effect.pre(() => {
     if (!options.mounted() && mountPlacement !== null) {
@@ -321,29 +313,11 @@ export function createAnchorPositioning(
           const anchorWidth = (Math.round((x + width) * dpr) - Math.round(x * dpr)) / dpr;
           const anchorHeight = (Math.round((y + height) * dpr) - Math.round(y * dpr)) / dpr;
 
-          const availW = `${availableWidth}px`;
-          const availH = `${availableHeight}px`;
-          const ancW = `${anchorWidth}px`;
-          const ancH = `${anchorHeight}px`;
-          const posW = `${rects.floating.width}px`;
-          const posH = `${rects.floating.height}px`;
-
-          // Apply immediately so subsequent middleware in this pass see updated CSS vars
           const floatingStyle = floating.style;
-          floatingStyle.setProperty(CommonPositionerCssVars.availableWidth, availW);
-          floatingStyle.setProperty(CommonPositionerCssVars.availableHeight, availH);
-          floatingStyle.setProperty(CommonPositionerCssVars.anchorWidth, ancW);
-          floatingStyle.setProperty(CommonPositionerCssVars.anchorHeight, ancH);
-          floatingStyle.setProperty(CommonPositionerCssVars.positionerWidth, posW);
-          floatingStyle.setProperty(CommonPositionerCssVars.positionerHeight, posH);
-
-          // Mirror into reactive state so Svelte's reactive style serialization preserves them
-          measuredAvailableWidth = availW;
-          measuredAvailableHeight = availH;
-          measuredAnchorWidth = ancW;
-          measuredAnchorHeight = ancH;
-          measuredPositionerWidth = posW;
-          measuredPositionerHeight = posH;
+          floatingStyle.setProperty(CommonPositionerCssVars.availableWidth, `${availableWidth}px`);
+          floatingStyle.setProperty(CommonPositionerCssVars.availableHeight, `${availableHeight}px`);
+          floatingStyle.setProperty(CommonPositionerCssVars.anchorWidth, `${anchorWidth}px`);
+          floatingStyle.setProperty(CommonPositionerCssVars.anchorHeight, `${anchorHeight}px`);
         },
       }),
       {
@@ -415,7 +389,6 @@ export function createAnchorPositioning(
             : `${sideOrigin} ${crossOrigin}`;
 
           floating.style.setProperty(CommonPositionerCssVars.transformOrigin, originValue);
-          measuredTransformOrigin = originValue;
 
           return {};
         },
@@ -427,11 +400,10 @@ export function createAnchorPositioning(
     return list;
   });
 
-  // Reset elements when unmounted
+  // Ensure positioning doesn't run initially for `keepMounted` elements that aren't open
   $effect.pre(() => {
     if (!options.mounted()) {
-      measuredAvailableWidth = '100vw';
-      measuredAvailableHeight = '100vh';
+      store.resetElements();
     }
   });
 
@@ -446,7 +418,7 @@ export function createAnchorPositioning(
 
   const floating = createFloating({
     rootContext: store,
-    open: () => ((options.keepMounted?.() ?? false) ? options.mounted() : store.open),
+    open: () => ((options.keepMounted?.() ?? false) ? options.mounted() : undefined),
     placement: () => placement,
     middleware: () => middleware,
     strategy: () => positionMethod,
@@ -524,24 +496,6 @@ export function createAnchorPositioning(
       base = { ...floating.floatingStyles, position: resolvedPosition };
     }
 
-    base[CommonPositionerCssVars.availableWidth] = measuredAvailableWidth;
-    base[CommonPositionerCssVars.availableHeight] = measuredAvailableHeight;
-    if (measuredAnchorWidth !== undefined) {
-      base[CommonPositionerCssVars.anchorWidth] = measuredAnchorWidth;
-    }
-    if (measuredAnchorHeight !== undefined) {
-      base[CommonPositionerCssVars.anchorHeight] = measuredAnchorHeight;
-    }
-    if (measuredPositionerWidth !== undefined) {
-      base[CommonPositionerCssVars.positionerWidth] = measuredPositionerWidth;
-    }
-    if (measuredPositionerHeight !== undefined) {
-      base[CommonPositionerCssVars.positionerHeight] = measuredPositionerHeight;
-    }
-    if (measuredTransformOrigin !== undefined) {
-      base[CommonPositionerCssVars.transformOrigin] = measuredTransformOrigin;
-    }
-
     if (!floating.isPositioned) {
       base.opacity = 0;
     }
@@ -555,10 +509,7 @@ export function createAnchorPositioning(
     left: floating.middlewareData.arrow?.x != null ? `${floating.middlewareData.arrow.x}px` : undefined,
   });
 
-  const arrowUncentered = $derived(
-    floating.middlewareData.arrow?.centerOffset !== undefined &&
-      floating.middlewareData.arrow.centerOffset !== 0,
-  );
+  const arrowUncentered = $derived(floating.middlewareData.arrow?.centerOffset !== 0);
 
   return {
     get positionerStyles() {

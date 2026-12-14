@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 27 / 44 (0 spike)
+- **Public Exports Ported:** 33 / 44 (0 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -22,7 +22,7 @@
 | Entrypoint | Status | Upstream Tests | Local Tests | Case Ratio | Docs |
 | --- | --- | --- | --- | --- | --- |
 | `./accordion` | Ported | 6 (44 cases, 3 browser) | 1 (2 cases, 0 browser) | 5% | Yes |
-| `./alert-dialog` | Pending | 2 (10 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./alert-dialog` | Ported | 2 (10 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./autocomplete` | Pending | 4 (98 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./avatar` | Ported | 4 (44 cases, 2 browser) | 1 (3 cases, 0 browser) | 7% | Yes |
 | `./button` | Ported | 2 (9 cases, 1 browser) | 1 (3 cases, 0 browser) | 33% | Yes |
@@ -32,9 +32,9 @@
 | `./combobox` | Pending | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./context-menu` | Pending | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./dialog` | Pending | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./dialog` | Ported | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./drawer` | Pending | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./drawer` | Ported | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./field` | Ported | 9 (163 cases, 4 browser) | 1 (6 cases, 0 browser) | 4% | Yes |
 | `./fieldset` | Ported | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./form` | Ported | 2 (35 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -46,8 +46,8 @@
 | `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./number-field` | Pending | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./otp-field` | Pending | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (10 cases, 1 browser) | 7% | Yes |
-| `./preview-card` | Pending | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (18 cases, 1 browser) | 12% | Yes |
+| `./preview-card` | Ported | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./progress` | Ported | 5 (20 cases, 1 browser) | 1 (2 cases, 0 browser) | 10% | Yes |
 | `./radio` | Ported | 3 (15 cases, 1 browser) | 1 (3 cases, 0 browser) | 20% | Yes |
 | `./radio-group` | Ported | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -57,11 +57,11 @@
 | `./slider` | Pending | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | 28% | Yes |
 | `./tabs` | Ported | 5 (139 cases, 4 browser) | 2 (4 cases, 1 browser) | 3% | Yes |
-| `./toast` | Pending | 18 (191 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./toast` | Ported | 18 (191 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./toggle` | Ported | 1 (7 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./toggle-group` | Ported | 2 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./toolbar` | Ported | 7 (53 cases, 3 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
-| `./tooltip` | Pending | 11 (108 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./tooltip` | Ported | 11 (108 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./types` | Ported | 0 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | — | No |
 | `./unstable-use-media-query` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./use-render` | Ported | 2 (14 cases, 0 browser) | 1 (1 cases, 0 browser) | 7% | No |

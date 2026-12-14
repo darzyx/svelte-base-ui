@@ -1,6 +1,6 @@
 import { getWindow } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../utils/addEventListener.js';
-import type { ContextData, ElementProps, FloatingRootContext, VirtualElement } from '../types.js';
+import type { ContextData, ElementProps, FloatingRootContextInput, VirtualElement } from '../types.js';
 import { contains, getTarget } from '../utils/element.js';
 import { isMouseLikePointerType } from '../utils/event.js';
 
@@ -83,10 +83,10 @@ export interface CreateClientPointOptions {
  * Positions the floating element relative to a client point (such as the mouse cursor).
  */
 export function createClientPoint(
-  store: FloatingRootContext,
+  storeInput: FloatingRootContextInput,
   options: CreateClientPointOptions = {},
 ): () => ElementProps {
-  const dataRef = store.context.dataRef;
+  const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
 
   let initial = false;
   let cleanupListener: (() => void) | null = null;
@@ -98,6 +98,8 @@ export function createClientPoint(
     newY: number | null,
     referenceElement?: Element | null,
   ): void {
+    const store = getStore();
+    const { dataRef } = store.context;
     if (initial) {
       return;
     }
@@ -118,6 +120,7 @@ export function createClientPoint(
   }
 
   function handleReferenceEnterOrMove(event: MouseEvent): void {
+    const store = getStore();
     if (!store.open) {
       setReference(event.clientX, event.clientY, event.currentTarget as Element);
     } else if (!cleanupListener) {
@@ -128,6 +131,8 @@ export function createClientPoint(
 
   $effect(() => {
     void listenerTick;
+    const store = getStore();
+    const { dataRef } = store.context;
     const enabled = options.enabled?.() ?? true;
     const floating = store.floatingElement;
     const domReference = store.domReferenceElement;
@@ -169,12 +174,14 @@ export function createClientPoint(
   });
 
   $effect(() => {
+    const store = getStore();
     return () => {
       store.setPositionReference(null);
     };
   });
 
   $effect(() => {
+    const store = getStore();
     const enabled = options.enabled?.() ?? true;
     if (enabled && !store.floatingElement) {
       initial = false;

@@ -56,6 +56,10 @@ export function createFloating(options: CreateFloatingOptions): CreateFloatingRe
 
   let updateVersion = 0;
 
+  function getOpen(): boolean | undefined {
+    return options.open ? options.open() : store.open;
+  }
+
   function update(): void {
     const reference = untrack(() => store.referenceElement);
     const floating = untrack(() => store.floatingElement);
@@ -76,18 +80,21 @@ export function createFloating(options: CreateFloatingOptions): CreateFloatingRe
       if (version !== updateVersion) {
         return;
       }
+      const openVal = untrack(getOpen);
       x = result.x;
       y = result.y;
       placement = result.placement;
       strategy = result.strategy;
       middlewareData = result.middlewareData;
-      isPositioned = true;
+      if (openVal !== false) {
+        isPositioned = true;
+      }
     });
   }
 
   $effect.pre(() => {
-    const open = options.open ? options.open() : store.open;
-    if (!open && isPositioned) {
+    const open = getOpen();
+    if (open === false && isPositioned) {
       isPositioned = false;
     }
   });
@@ -96,7 +103,7 @@ export function createFloating(options: CreateFloatingOptions): CreateFloatingRe
   $effect(() => {
     const reference = store.referenceElement;
     const floating = store.floatingElement;
-    const open = options.open ? options.open() : store.open;
+    const open = getOpen();
     // Track reactive placement/strategy/middleware so changes re-run computePosition
     void options.placement?.();
     void options.strategy?.();
