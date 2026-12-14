@@ -3,6 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Menu } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describePopupFocusProps } from '../test/popupFocusPropsTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
+import { describeViewportConformance } from '../test/viewportConformanceTests.js';
+import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import MenuRegressionHost from './__fixtures__/MenuRegressionHost.svelte';
 
 afterEach(() => {
@@ -129,5 +134,20 @@ describe('<Menu />', () => {
     await fireEvent.keyDown(popup, { key: 'ArrowDown' });
     expect(screen.getByTestId('item-1')).not.toHaveAttribute('data-highlighted');
     expect(screen.getByTestId('item-2')).toHaveAttribute('data-highlighted');
+  });
+
+  describePopupConformance({
+    kind: 'menu',
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'menu',
+  });
+
+  describePopupFocusProps({ kind: 'menu', initialFocus: false });
+  describeDetachedTriggersConformance({ kind: 'menu', openInteraction: 'click' });
+  describeViewportConformance({ kind: 'menu', openOn: 'click' });
+  describePopupListConformance({
+    kind: 'menu',
+    itemRole: 'menuitem',
+    listEnd: 'wrap',
   });
 });

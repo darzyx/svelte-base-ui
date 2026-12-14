@@ -71,13 +71,14 @@
     store.updateTriggerPayload(id, payload);
   });
 
-  const interactionTracker = createOpenInteractionType(() => store.open);
-
-  $effect.pre(() => {
-    if (interactionTracker.openMethod != null) {
-      store.openMethod = interactionTracker.openMethod;
-    }
-  });
+  const interactionTracker = createOpenInteractionType(
+    () => store.open,
+    (type) => {
+      if (type != null) {
+        store.openMethod = type;
+      }
+    },
+  );
 
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,

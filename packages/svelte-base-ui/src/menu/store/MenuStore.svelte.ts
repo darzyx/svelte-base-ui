@@ -109,7 +109,7 @@ export class MenuStore<Payload = unknown> {
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
       transitionStatus: options.transitionStatus,
-      floatingId: options.floatingId,
+      floatingId: () => this.floatingId,
       triggerElements,
       nested: options.nested(),
       syncOnly: true,
@@ -163,8 +163,16 @@ export class MenuStore<Payload = unknown> {
     return this.#options.isContextMenu?.() ?? false;
   }
 
+  #customPopupId = $state<string | undefined>(undefined);
+
   get floatingId(): string {
-    return this.#options.floatingId();
+    return this.#customPopupId ?? this.#options.floatingId();
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#customPopupId = id;
+    });
   }
 
   get rootId(): string {
@@ -363,6 +371,18 @@ export class MenuStore<Payload = unknown> {
     if (entry && !entry.isDisabled()) {
       this.setHighlightedElement(entry.element, focus);
     }
+  }
+
+  #openHighlightTarget: 'first' | 'last' | null = null;
+
+  setOpenHighlightTarget(target: 'first' | 'last' | null): void {
+    this.#openHighlightTarget = target;
+  }
+
+  consumeOpenHighlightTarget(): 'first' | 'last' | null {
+    const target = this.#openHighlightTarget;
+    this.#openHighlightTarget = null;
+    return target;
   }
 
   moveHighlight(delta: 1 | -1 | 'first' | 'last', focus = true): void {

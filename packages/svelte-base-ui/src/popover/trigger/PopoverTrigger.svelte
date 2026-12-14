@@ -97,13 +97,14 @@
     }
   });
 
-  const interactionTracker = createOpenInteractionType(() => store.open);
-
-  $effect.pre(() => {
-    if (interactionTracker.openMethod != null) {
-      store.openMethod = interactionTracker.openMethod;
-    }
-  });
+  const interactionTracker = createOpenInteractionType(
+    () => store.open,
+    (type) => {
+      if (type != null) {
+        store.openMethod = type;
+      }
+    },
+  );
 
   // Getter-backed floating interactions work identically for inline and detached triggers
   const click = createClick(() => store.floatingRootContext, {

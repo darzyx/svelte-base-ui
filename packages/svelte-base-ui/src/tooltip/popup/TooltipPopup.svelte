@@ -57,6 +57,14 @@
     };
   };
 
+  $effect.pre(() => {
+    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    store.setPopupId(customId);
+    return () => {
+      store.setPopupId(undefined);
+    };
+  });
+
   const componentState = $derived<TooltipPopupState>({
     open: store.open,
     side: positioner.side,

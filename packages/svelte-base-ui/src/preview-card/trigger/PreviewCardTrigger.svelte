@@ -80,6 +80,7 @@
   });
 
   const hoverRef = createHoverReferenceInteraction(() => store.floatingRootContext, {
+    move: () => false,
     delay: () => ({ open: delay, close: closeDelay }),
     handleClose: () => safePolygon(),
     getTriggerElement: () => triggerElement,

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { useFloatingParentNodeId } from '../../floating/index.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import {
@@ -37,6 +38,7 @@
 
   const store = useComboboxRootContext();
   const portalCtx = usePopupPortalContext();
+  const nodeId = useFloatingParentNodeId();
 
   const positioning = createAnchorPositioning({
     floatingRootContext: store.floatingRootContext,
@@ -54,6 +56,7 @@
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking,
+    nodeId: () => nodeId ?? undefined,
   });
 
   setComboboxPositionerContext({

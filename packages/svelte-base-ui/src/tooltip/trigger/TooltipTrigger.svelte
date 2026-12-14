@@ -95,6 +95,7 @@
 
   const hoverRef = createHoverReferenceInteraction(() => store.floatingRootContext, {
     enabled: () => !disabled,
+    move: () => false,
     delay: () => resolveDelay,
     handleClose: () => (store.disableHoverablePopup ? null : safePolygon()),
     getTriggerElement: () => triggerElement,

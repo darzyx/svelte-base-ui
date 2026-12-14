@@ -496,10 +496,6 @@ export function createAnchorPositioning(
       base = { ...floating.floatingStyles, position: resolvedPosition };
     }
 
-    if (!floating.isPositioned) {
-      base.opacity = 0;
-    }
-
     return base;
   });
 

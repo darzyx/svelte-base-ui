@@ -3,6 +3,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { PreviewCard } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
+import { describeViewportConformance } from '../test/viewportConformanceTests.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
 
 describe('<PreviewCard />', () => {
@@ -48,4 +51,17 @@ describe('<PreviewCard />', () => {
     expect(trigger).toHaveAttribute('data-popup-open', '');
     expect(getByTestId('pc-popup')).toBeInTheDocument();
   });
+
+  describePopupConformance({
+    kind: 'preview-card',
+    triggerMouseAction: 'hover',
+  });
+
+  describeDetachedTriggersConformance({
+    kind: 'preview-card',
+    openInteraction: 'hover',
+    ariaExpanded: false,
+  });
+
+  describeViewportConformance({ kind: 'preview-card', openOn: 'focus' });
 });

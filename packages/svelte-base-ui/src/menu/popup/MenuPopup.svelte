@@ -46,6 +46,16 @@
     store.context.beforeContentFocusGuardEl = beforeContentGuardEl;
   });
 
+  // Apply keyboard-requested initial item highlight once MenuPopup and items have mounted
+  $effect(() => {
+    if (store.open && popupElement) {
+      const target = store.consumeOpenHighlightTarget();
+      if (target) {
+        store.moveHighlight(target, true);
+      }
+    }
+  });
+
   createOpenChangeComplete({
     enabled: () => store.open,
     open: () => store.open,
@@ -62,10 +72,15 @@
     closeDelay: () => store.closeDelay,
   });
 
+  let isTyping = false;
+
   const typeahead = createTypeahead(store.floatingRootContext, {
     enabled: () => store.open && !store.disabled,
     listRef: () => store.getItemLabels(),
     activeIndex: () => store.getActiveIndex(),
+    onTypingChange(typing) {
+      isTyping = typing;
+    },
     onMatch(index) {
       store.highlightIndex(index, true);
     },
@@ -101,6 +116,16 @@
       event.preventDefault();
       event.stopPropagation();
       store.moveHighlight('last', true);
+      return;
+    }
+    if (
+      (event.key === 'Enter' || (event.key === ' ' && !isTyping)) &&
+      event.target === popupElement &&
+      store.highlightedElement
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      store.highlightedElement.click();
       return;
     }
     if (store.nested && event.key === closeSubmenuKey) {
@@ -140,6 +165,14 @@
     };
   };
 
+  $effect.pre(() => {
+    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    store.setPopupId(customId);
+    return () => {
+      store.setPopupId(undefined);
+    };
+  });
+
   const componentState = $derived<MenuPopupState>({
     open: store.open,
     side: positioner.side,
@@ -170,7 +203,7 @@
   openInteractionType={store.openMethod}
   modal={store.isContextMenu}
   disabled={!store.mounted || (store.nested && store.openChangeReason === REASONS.triggerHover)}
-  initialFocus={() => popupElement}
+  initialFocus={() => store.highlightedElement ?? popupElement}
   returnFocus={finalFocus}
   restoreFocus="popup"
   getInsideElements={() => [store.context.beforeTriggerFocusGuardEl]}

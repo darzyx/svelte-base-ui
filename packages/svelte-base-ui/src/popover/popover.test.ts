@@ -3,6 +3,10 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Popover } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describePopupFocusProps } from '../test/popupFocusPropsTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
+import { describeViewportConformance } from '../test/viewportConformanceTests.js';
 import { renderAndHydrate } from '../test/hydrate.js';
 import PopoverTestHost from './__fixtures__/PopoverTestHost.svelte';
 import NestedPopoverHost from './__fixtures__/NestedPopoverHost.svelte';
@@ -346,4 +350,14 @@ describe('<Popover />', () => {
       result.cleanup();
     }
   });
+
+  describePopupConformance({
+    kind: 'popover',
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'dialog',
+  });
+
+  describePopupFocusProps({ kind: 'popover' });
+  describeDetachedTriggersConformance({ kind: 'popover', openInteraction: 'click' });
+  describeViewportConformance({ kind: 'popover', openOn: 'click' });
 });

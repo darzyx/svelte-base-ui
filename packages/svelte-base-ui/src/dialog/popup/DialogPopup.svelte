@@ -68,6 +68,14 @@
     };
   };
 
+  $effect.pre(() => {
+    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    store.setPopupId(customId);
+    return () => {
+      store.setPopupId(undefined);
+    };
+  });
+
   const componentState = $derived<DialogPopupState>({
     open: store.open,
     nested: store.nested,

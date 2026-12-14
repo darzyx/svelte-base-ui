@@ -11,7 +11,7 @@ import type {
   OffsetFunction,
   Side,
 } from '../internals/createAnchorPositioning.svelte.js';
-import type { PortalContainer } from '../floating/types.js';
+import type { PortalContainer, ReturnFocusProp } from '../floating/types.js';
 import type { BaseUIComponentProps } from '../types/index.js';
 import type { FieldRootState } from '../internals/field-root-context/index.js';
 
@@ -149,6 +149,7 @@ export interface SelectPopupState {
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
+  finalFocus?: ReturnFocusProp;
   children?: Snippet | undefined;
 }
 

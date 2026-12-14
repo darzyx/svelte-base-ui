@@ -3,6 +3,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { AlertDialog } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describeDialogRootShared } from '../test/dialogRootSharedTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
 
 describe('<AlertDialog />', () => {
@@ -58,4 +61,18 @@ describe('<AlertDialog />', () => {
     await tick();
     expect(queryByTestId('ad-popup')).toBeNull();
   });
+
+  describePopupConformance({
+    kind: 'alert-dialog',
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'alertdialog',
+    expectedAriaHasPopupValue: 'dialog',
+  });
+
+  describeDialogRootShared({
+    variant: 'alert-dialog',
+    popupRole: 'alertdialog',
+  });
+
+  describeDetachedTriggersConformance({ kind: 'alert-dialog', openInteraction: 'click' });
 });

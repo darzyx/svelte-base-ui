@@ -107,12 +107,14 @@
     }
   });
 
-  const interactionTracker = createOpenInteractionType(() => store.open);
-  $effect.pre(() => {
-    if (interactionTracker.openMethod != null) {
-      store.openMethod = interactionTracker.openMethod;
-    }
-  });
+  const interactionTracker = createOpenInteractionType(
+    () => store.open,
+    (type) => {
+      if (type != null) {
+        store.openMethod = type;
+      }
+    },
+  );
 
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,
@@ -227,14 +229,14 @@
       if (event.key === openKey || (!isVerticalBar && event.key === 'ArrowUp')) {
         event.preventDefault();
         if (!store.open) {
+          store.setOpenHighlightTarget(event.key === 'ArrowUp' ? 'last' : 'first');
           store.setOpen(
             true,
             createChangeEventDetails(REASONS.listNavigation, event, triggerElement ?? undefined),
           );
+        } else {
+          store.moveHighlight(event.key === 'ArrowUp' ? -1 : 1, true);
         }
-        queueMicrotask(() => {
-          store.moveHighlight(event.key === 'ArrowUp' ? 'last' : 'first', true);
-        });
         return;
       }
       return;
@@ -243,14 +245,14 @@
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!store.open) {
+        store.setOpenHighlightTarget(event.key === 'ArrowDown' ? 'first' : 'last');
         store.setOpen(
           true,
           createChangeEventDetails(REASONS.listNavigation, event, triggerElement ?? undefined),
         );
+      } else {
+        store.moveHighlight(event.key === 'ArrowDown' ? 1 : -1, true);
       }
-      queueMicrotask(() => {
-        store.moveHighlight(event.key === 'ArrowDown' ? 'first' : 'last', true);
-      });
     }
   }
 

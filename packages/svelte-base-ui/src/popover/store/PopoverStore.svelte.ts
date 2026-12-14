@@ -90,7 +90,7 @@ export class PopoverStore<Payload = unknown> {
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
       transitionStatus: options.transitionStatus,
-      floatingId: options.floatingId,
+      floatingId: () => this.floatingId,
       triggerElements,
       nested: options.nested(),
       syncOnly: true,
@@ -130,8 +130,16 @@ export class PopoverStore<Payload = unknown> {
     return this.#options.nested();
   }
 
+  #customPopupId = $state<string | undefined>(undefined);
+
   get floatingId(): string {
-    return this.#options.floatingId();
+    return this.#customPopupId ?? this.#options.floatingId();
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#customPopupId = id;
+    });
   }
 
   get activeTriggerId(): string | null {

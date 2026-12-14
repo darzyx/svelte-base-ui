@@ -23,6 +23,7 @@
   import type { SelectPopupProps, SelectPopupState } from '../types.js';
 
   let {
+    finalFocus = true,
     class: classProp,
     style: styleProp,
     render,
@@ -274,6 +275,13 @@
     } else if (event.key === 'End') {
       event.preventDefault();
       store.moveHighlight('last', true);
+    } else if (
+      (event.key === 'Enter' || (event.key === ' ' && !store.isTyping)) &&
+      event.target === popupElement &&
+      store.highlightedElement
+    ) {
+      event.preventDefault();
+      store.highlightedElement.click();
     }
   }
 
@@ -291,6 +299,14 @@
       });
     };
   };
+
+  $effect.pre(() => {
+    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    store.setPopupId(customId);
+    return () => {
+      store.setPopupId(undefined);
+    };
+  });
 
   const componentState = $derived<SelectPopupState>({
     open: store.open,
@@ -318,8 +334,8 @@
   context={store.floatingRootContext}
   modal={store.modal}
   disabled={!store.mounted}
-  initialFocus={() => popupElement}
-  returnFocus={true}
+  initialFocus={() => store.highlightedElement ?? popupElement}
+  returnFocus={finalFocus}
   restoreFocus="popup"
 >
   <Render

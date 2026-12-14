@@ -3,6 +3,9 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Tooltip } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
+import { describeViewportConformance } from '../test/viewportConformanceTests.js';
 import Tier3Host from './__fixtures__/Tier3Host.svelte';
 
 describe('<Tooltip />', () => {
@@ -53,4 +56,17 @@ describe('<Tooltip />', () => {
     await tick();
     expect(queryByTestId('tooltip-popup')).toBeNull();
   });
+
+  describePopupConformance({
+    kind: 'tooltip',
+    triggerMouseAction: 'hover',
+  });
+
+  describeDetachedTriggersConformance({
+    kind: 'tooltip',
+    openInteraction: 'hover',
+    ariaExpanded: false,
+  });
+
+  describeViewportConformance({ kind: 'tooltip', openOn: 'focus' });
 });

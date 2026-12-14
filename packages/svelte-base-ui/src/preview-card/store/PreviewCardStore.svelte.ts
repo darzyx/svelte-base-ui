@@ -57,7 +57,7 @@ export class PreviewCardStore<Payload = unknown> {
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
       transitionStatus: options.transitionStatus,
-      floatingId: options.floatingId,
+      floatingId: () => this.floatingId,
       triggerElements,
       nested: false,
       syncOnly: true,
@@ -79,8 +79,16 @@ export class PreviewCardStore<Payload = unknown> {
     return this.#options.transitionStatus();
   }
 
+  #customPopupId = $state<string | undefined>(undefined);
+
   get floatingId(): string {
-    return this.#options.floatingId();
+    return this.#customPopupId ?? this.#options.floatingId();
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#customPopupId = id;
+    });
   }
 
   get activeTriggerId(): string | null {

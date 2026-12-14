@@ -47,6 +47,7 @@ export class DialogStore<Payload = unknown> {
   #nestedOpenDialogCount = $state(0);
   #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
+  #customPopupId = $state<string | undefined>(undefined);
 
   constructor(options: DialogStoreOptions<Payload>) {
     this.#options = options;
@@ -63,7 +64,7 @@ export class DialogStore<Payload = unknown> {
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
       transitionStatus: options.transitionStatus,
-      floatingId: options.floatingId,
+      floatingId: () => this.floatingId,
       triggerElements,
       nested: options.nested(),
       syncOnly: true,
@@ -102,7 +103,21 @@ export class DialogStore<Payload = unknown> {
   }
 
   get floatingId(): string {
-    return this.#options.floatingId();
+    return this.#customPopupId ?? this.#options.floatingId();
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#customPopupId = id;
+    });
+  }
+
+  setPayload(payload: Payload | undefined): void {
+    untrack(() => {
+      this.#activeTriggerId = null;
+      this.#activeTriggerElement = null;
+      this.#payload = payload;
+    });
   }
 
   get activeTriggerId(): string | null {

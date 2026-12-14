@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { InternalBackdrop } from '../../floating/index.js';
+  import { InternalBackdrop, useFloatingParentNodeId } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
   import { createAnchorPositioning, type Side } from '../../internals/createAnchorPositioning.svelte.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
@@ -41,6 +41,7 @@
 
   const store = useSelectRootContext();
   const portalCtx = usePopupPortalContext();
+  const nodeId = useFloatingParentNodeId();
 
   let controlledAlignItemWithTrigger = $state(untrack(() => alignItemWithTrigger));
   $effect.pre(() => {
@@ -76,6 +77,7 @@
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking || alignItemWithTriggerActive,
+    nodeId: () => nodeId ?? undefined,
   });
 
   const renderedSide = $derived<Side | 'none'>(

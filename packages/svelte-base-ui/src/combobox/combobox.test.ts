@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { Combobox } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import ComboboxRegressionHost from './__fixtures__/ComboboxRegressionHost.svelte';
 
 afterEach(() => {
@@ -124,5 +126,25 @@ describe('<Combobox />', () => {
     await fireEvent.click(input);
     await fireEvent.click(screen.getByTestId('opt-Banana'));
     expect(input.value).toBe('Apple');
+  });
+
+  describePopupConformance({
+    kind: 'combobox',
+    triggerMouseAction: 'click',
+    combobox: true,
+    openReason: 'input-press',
+    expectedAriaHasPopupValue: 'listbox',
+  });
+
+  describePopupListConformance({
+    kind: 'combobox',
+    itemRole: 'option',
+    focusModel: 'virtual',
+    homeEnd: false,
+    selectable: true,
+    spaceActivates: false,
+    enterSpaceOpen: false,
+    triggerClickCloses: false,
+    listEnd: 'escape',
   });
 });

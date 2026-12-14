@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { Select } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describePopupFocusProps } from '../test/popupFocusPropsTests.js';
+import { describePopupListConformance } from '../test/popupListConformanceTests.js';
 import SelectRegressionHost from './__fixtures__/SelectRegressionHost.svelte';
 
 afterEach(() => {
@@ -105,5 +108,24 @@ describe('<Select />', () => {
     await fireEvent.click(screen.getByTestId('trigger'));
     const pos = document.querySelector('[data-side]');
     expect(pos?.getAttribute('data-side')).toBe('none');
+  });
+
+  describePopupConformance({
+    kind: 'select',
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'listbox',
+  });
+
+  describePopupFocusProps({
+    kind: 'select',
+    initialFocus: false,
+    triggerRole: 'combobox',
+  });
+
+  describePopupListConformance({
+    kind: 'select',
+    itemRole: 'option',
+    selectable: true,
+    listEnd: 'stop',
   });
 });

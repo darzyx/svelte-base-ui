@@ -37,12 +37,14 @@
     native: () => nativeButton,
   });
 
-  const interactionTracker = createOpenInteractionType(() => store.open);
-  $effect.pre(() => {
-    if (interactionTracker.openMethod != null) {
-      store.openMethod = interactionTracker.openMethod;
-    }
-  });
+  const interactionTracker = createOpenInteractionType(
+    () => store.open,
+    (type) => {
+      if (type != null) {
+        store.openMethod = type;
+      }
+    },
+  );
 
   function onclick(event: MouseEvent): void {
     if (disabled) return;
@@ -57,6 +59,7 @@
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!store.open) {
+        store.setOpenHighlightFallback(event.key === 'ArrowUp' ? 'last' : 'first');
         store.setOpen(
           true,
           createChangeEventDetails(REASONS.listNavigation, event, event.currentTarget as HTMLElement),

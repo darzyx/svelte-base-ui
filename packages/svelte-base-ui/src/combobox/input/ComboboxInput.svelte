@@ -63,7 +63,7 @@
           true,
           createChangeEventDetails(REASONS.listNavigation, event, event.currentTarget as HTMLElement),
         );
-        queueMicrotask(() => store.moveHighlight('first'));
+        queueMicrotask(() => store.highlightSelectedOr('first'));
       } else {
         store.moveHighlight(1);
       }
@@ -77,7 +77,7 @@
           true,
           createChangeEventDetails(REASONS.listNavigation, event, event.currentTarget as HTMLElement),
         );
-        queueMicrotask(() => store.moveHighlight('last'));
+        queueMicrotask(() => store.highlightSelectedOr('last'));
       } else {
         store.moveHighlight(-1);
       }
@@ -108,12 +108,13 @@
     }
 
     if (event.key === 'Escape') {
-      if (store.open && !store.inline) {
-        event.preventDefault();
-        store.setOpen(false, createChangeEventDetails(REASONS.escapeKey, event));
-      } else if (store.inputValue.length > 0 && !store.freeSolo) {
-        event.preventDefault();
-        store.setInputValue('', REASONS.inputClear, event);
+      // When open in popup mode, let ComboboxRoot's createDismiss handle Escape so
+      // nested FloatingTree popups (e.g. Dialog) don't also dismiss on the same keydown.
+      if (!store.open || store.inline) {
+        if (store.inputValue.length > 0 && !store.freeSolo) {
+          event.preventDefault();
+          store.setInputValue('', REASONS.inputClear, event);
+        }
       }
       return;
     }
@@ -200,6 +201,7 @@
       autocapitalize: 'none',
       spellcheck: false,
       'aria-autocomplete': 'list' as const,
+      'aria-haspopup': 'listbox' as const,
       'aria-expanded': store.open || store.inline ? 'true' : 'false',
       'aria-controls': store.mounted || store.inline ? store.floatingId : undefined,
       'aria-activedescendant': store.open || store.inline ? store.highlightedId : undefined,

@@ -664,6 +664,20 @@ export class ComboboxStore {
     }
   }
 
+  highlightSelectedOr(fallback: 'first' | 'last'): void {
+    const enabled = this.getEnabledItems();
+    if (enabled.length === 0) {
+      this.setHighlightedEntry(null);
+      return;
+    }
+    const selected = enabled.find((e) => this.isSelected(e.getValue()));
+    if (selected) {
+      this.setHighlightedEntry(selected);
+      return;
+    }
+    this.setHighlightedEntry(fallback === 'first' ? enabled[0]! : enabled[enabled.length - 1]!);
+  }
+
   moveHighlight(delta: 1 | -1 | 'first' | 'last'): void {
     const enabled = this.getEnabledItems();
     if (enabled.length === 0) {

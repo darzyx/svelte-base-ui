@@ -3,6 +3,10 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Dialog } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { describePopupConformance } from '../test/popupConformanceTests.js';
+import { describeDialogRootShared } from '../test/dialogRootSharedTests.js';
+import { describePopupFocusProps } from '../test/popupFocusPropsTests.js';
+import { describeDetachedTriggersConformance } from '../test/detachedTriggersConformanceTests.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
 
 describe('<Dialog />', () => {
@@ -69,4 +73,19 @@ describe('<Dialog />', () => {
     expect(queryByTestId('inner-popup')).toBeNull();
     expect(outer.style.getPropertyValue('--nested-dialogs')).toBe('0');
   });
+
+  describePopupConformance({
+    kind: 'dialog',
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'dialog',
+  });
+
+  describeDialogRootShared({
+    variant: 'dialog',
+    popupRole: 'dialog',
+  });
+
+  describePopupFocusProps({ kind: 'dialog-modal' });
+  describePopupFocusProps({ kind: 'dialog-non-modal' });
+  describeDetachedTriggersConformance({ kind: 'dialog', openInteraction: 'click' });
 });

@@ -83,7 +83,7 @@ export class SelectStore {
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
       transitionStatus: options.transitionStatus,
-      floatingId: options.floatingId,
+      floatingId: () => this.floatingId,
       nested: false,
       syncOnly: true,
       onOpenChange: (nextOpen, details) => {
@@ -132,8 +132,16 @@ export class SelectStore {
     return this.#options.highlightItemOnHover();
   }
 
+  #customPopupId = $state<string | undefined>(undefined);
+
   get floatingId(): string {
-    return this.#options.floatingId();
+    return this.#customPopupId ?? this.#options.floatingId();
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#customPopupId = id;
+    });
   }
 
   get triggerId(): string {
@@ -479,11 +487,22 @@ export class SelectStore {
     }
   }
 
+  #openHighlightFallback: 'first' | 'last' = 'first';
+
+  setOpenHighlightFallback(target: 'first' | 'last'): void {
+    this.#openHighlightFallback = target;
+  }
+
   highlightSelectedOrFirst(focus = true): void {
     const enabled = this.getEnabledItems();
     if (enabled.length === 0) return;
+    const fallback = this.#openHighlightFallback;
+    this.#openHighlightFallback = 'first';
     const selected = enabled.find((e) => this.isSelected(e.getValue()));
-    this.setHighlightedElement((selected ?? enabled[0]!).element, focus);
+    this.setHighlightedElement(
+      (selected ?? (fallback === 'last' ? enabled[enabled.length - 1]! : enabled[0]!)).element,
+      focus,
+    );
   }
 
   moveHighlight(delta: 1 | -1 | 'first' | 'last', focus = true): void {

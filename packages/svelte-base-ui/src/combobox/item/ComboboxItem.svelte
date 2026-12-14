@@ -104,6 +104,8 @@
       onmousemove,
     },
     restProps,
+    (props: Record<string, any>) =>
+      disabled ? { ...props, onclick: undefined, onkeydown: undefined } : props,
   ]);
 </script>
 

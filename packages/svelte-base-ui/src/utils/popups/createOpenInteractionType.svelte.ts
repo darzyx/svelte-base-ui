@@ -12,13 +12,21 @@ export interface OpenInteractionTypeTracker {
 /**
  * Tracks the interaction type (`'mouse' | 'touch' | 'pen' | 'keyboard' | ''`) that opened a popup.
  */
-export function createOpenInteractionType(open: () => boolean): OpenInteractionTypeTracker {
+export function createOpenInteractionType(
+  open: () => boolean,
+  onChange?: (type: InteractionType | null) => void,
+): OpenInteractionTypeTracker {
   let openMethod = $state<InteractionType | null>(null);
   let lastPointerType: InteractionType = '';
 
+  function setMethod(next: InteractionType | null): void {
+    openMethod = next;
+    onChange?.(next);
+  }
+
   function reset(): void {
-    openMethod = null;
     lastPointerType = '';
+    setMethod(null);
   }
 
   return {
@@ -32,18 +40,18 @@ export function createOpenInteractionType(open: () => boolean): OpenInteractionT
           return;
         }
         lastPointerType = (event.pointerType as InteractionType) || '';
-        openMethod = lastPointerType;
+        if (lastPointerType) {
+          setMethod(lastPointerType);
+        }
       },
       onclick(event: MouseEvent) {
         if (open()) {
           return;
         }
-        if (event.detail === 0 && !lastPointerType) {
-          openMethod = 'keyboard';
-        } else if (!openMethod) {
-          openMethod = lastPointerType || 'mouse';
-        }
+        const next: InteractionType =
+          event.detail === 0 && !lastPointerType ? 'keyboard' : lastPointerType || 'mouse';
         lastPointerType = '';
+        setMethod(next);
       },
     },
   };
