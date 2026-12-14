@@ -208,12 +208,6 @@
     "./docs/*": "./docs/*",
     "./package.json": "./package.json"
   },
-  "imports": {
-    "#prehydration/*": {
-      "browser": "./dist/internals/prehydrationScript.stub.js",
-      "default": "./dist/internals/*"
-    }
-  },
   "scripts": {
     "build": "svelte-package -i src -o dist && node ../../scripts/copy-docs.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",

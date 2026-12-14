@@ -1,7 +1,8 @@
 import type { Component } from 'svelte';
-import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/svelte';
 import ConformanceHost from './__fixtures__/ConformanceHost.svelte';
+import { renderAndHydrate } from './hydrate.js';
 
 export interface ConformanceOptions {
   /**
@@ -18,15 +19,25 @@ export interface ConformanceOptions {
    */
   componentProps?: Record<string, any>;
   /**
-   * Tag used when testing the `render` snippet (defaults to `'span'`, or `'button'` if button).
+   * Tag used when testing the `render` snippet (defaults to `'section'`).
    */
   renderTag?: string;
+  /**
+   * Set true on button-like parts (`disabled` + `onclick` + Space/Enter keyboard activation)
+   * to verify disabled click suppression and `preventBaseUIHandler()` on `onkeydown`.
+   */
+  isButtonLike?: boolean;
+  /**
+   * Skip hydration test only when a component intentionally renders nothing on SSR (e.g. Portal).
+   */
+  skipHydration?: boolean;
 }
 
 /**
  * Shared Base UI conformance suite for Svelte 5 components.
- * Verifies prop forwarding, `class` (string, ClassValue, state callback),
- * `style` (string, object, state callback), `bind:ref`, and `render` snippet.
+ * Verifies prop forwarding, `class` (string, ClassValue, state callback, order),
+ * `style` (string, object, state callback), `bind:ref`, `render` snippet, user `{@attach}`
+ * forwarding and stability, event merging, and real SSR -> client `hydrate()`.
  */
 export function describeConformance(
   component: Component<any, any, any>,
@@ -75,6 +86,19 @@ export function describeConformance(
     it('supports class as string, ClassValue array/object, and state callback', () => {
       const opts = getOptions();
 
+      const r0 = render(ConformanceHost, {
+        component,
+        wrapper: opts.wrapper,
+        wrapperProps: opts.wrapperProps,
+        componentProps: {
+          ...opts.componentProps,
+          'data-testid': 'conformance-target',
+          class: 'plain-class',
+        },
+      });
+      expect(r0.getByTestId('conformance-target')).toHaveClass('plain-class');
+      r0.unmount();
+
       const { getByTestId, unmount } = render(ConformanceHost, {
         component,
         wrapper: opts.wrapper,
@@ -110,6 +134,21 @@ export function describeConformance(
     it('supports style as string, object, and state callback', () => {
       const opts = getOptions();
 
+      const r0 = render(ConformanceHost, {
+        component,
+        wrapper: opts.wrapper,
+        wrapperProps: opts.wrapperProps,
+        componentProps: {
+          ...opts.componentProps,
+          'data-testid': 'conformance-target',
+          style: 'background-color: rgb(0, 128, 0); font-weight: 700',
+        },
+      });
+      const el0 = r0.getByTestId('conformance-target');
+      expect(el0.style.backgroundColor).toBe('rgb(0, 128, 0)');
+      expect(el0.style.fontWeight).toBe('700');
+      r0.unmount();
+
       const { getByTestId, unmount } = render(ConformanceHost, {
         component,
         wrapper: opts.wrapper,
@@ -138,7 +177,7 @@ export function describeConformance(
       expect(r2.getByTestId('conformance-target').style.opacity).toBe('0.5');
     });
 
-    it('supports custom rendering via the render snippet with ref & props wired automatically', () => {
+    it('supports custom rendering via the render snippet with ref, props, and class order', () => {
       const opts = getOptions();
       let capturedRef: HTMLElement | null = null;
       let capturedState: unknown;
@@ -150,10 +189,11 @@ export function describeConformance(
         componentProps: {
           ...opts.componentProps,
           'data-testid': 'conformance-target',
-          class: 'custom-cls',
+          class: 'user-cls',
         },
         useRenderSnippet: true,
         renderTag: opts.renderTag ?? 'span',
+        snippetClass: 'snippet-cls',
         onRef: (el: HTMLElement | null) => {
           capturedRef = el;
         },
@@ -164,9 +204,149 @@ export function describeConformance(
 
       const el = getByTestId('conformance-target');
       expect(el).toHaveAttribute('data-custom-render', '');
-      expect(el).toHaveClass('custom-cls');
+      expect(el.className).toBe('user-cls snippet-cls');
       expect(capturedRef).toBe(el);
       expect(capturedState).toBeTypeOf('object');
+    });
+
+    it('forwards user attachments and keeps them stable across prop updates', async () => {
+      const opts = getOptions();
+      const onAttach = vi.fn();
+      const onDetach = vi.fn();
+      const userAttachment = (node: HTMLElement) => {
+        onAttach(node);
+        return () => {
+          onDetach(node);
+        };
+      };
+
+      const { getByTestId, rerender, unmount } = render(ConformanceHost, {
+        component,
+        wrapper: opts.wrapper,
+        wrapperProps: opts.wrapperProps,
+        componentProps: {
+          ...opts.componentProps,
+          'data-testid': 'conformance-target',
+          'data-tick': '1',
+        },
+        userAttachment,
+      });
+
+      const el = getByTestId('conformance-target');
+      expect(onAttach).toHaveBeenCalledTimes(1);
+      expect(onAttach).toHaveBeenCalledWith(el);
+      expect(onDetach).toHaveBeenCalledTimes(0);
+
+      await rerender({
+        component,
+        wrapper: opts.wrapper,
+        wrapperProps: opts.wrapperProps,
+        componentProps: {
+          ...opts.componentProps,
+          'data-testid': 'conformance-target',
+          'data-tick': '2',
+        },
+        userAttachment,
+      });
+
+      expect(el).toHaveAttribute('data-tick', '2');
+      expect(onAttach).toHaveBeenCalledTimes(1);
+      expect(onDetach).toHaveBeenCalledTimes(0);
+
+      unmount();
+      expect(onDetach).toHaveBeenCalledTimes(1);
+    });
+
+    it('merges user DOM event handlers and exposes preventBaseUIHandler()', () => {
+      const opts = getOptions();
+      let hasPreventFn = false;
+      const onClick = vi.fn((event: any) => {
+        hasPreventFn = typeof event.preventBaseUIHandler === 'function';
+      });
+
+      const { getByTestId } = render(ConformanceHost, {
+        component,
+        wrapper: opts.wrapper,
+        wrapperProps: opts.wrapperProps,
+        componentProps: {
+          ...opts.componentProps,
+          'data-testid': 'conformance-target',
+          onclick: onClick,
+        },
+      });
+
+      fireEvent.click(getByTestId('conformance-target'));
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(hasPreventFn).toBe(true);
+    });
+
+    if (getOptions().isButtonLike) {
+      it('suppresses user onclick when disabled and honors preventBaseUIHandler() on keydown', () => {
+        const opts = getOptions();
+        const onClick = vi.fn();
+
+        const r1 = render(ConformanceHost, {
+          component,
+          wrapper: opts.wrapper,
+          wrapperProps: opts.wrapperProps,
+          componentProps: {
+            ...opts.componentProps,
+            'data-testid': 'conformance-target',
+            disabled: true,
+            onclick: onClick,
+          },
+        });
+        fireEvent.click(r1.getByTestId('conformance-target'));
+        expect(onClick).not.toHaveBeenCalled();
+        r1.unmount();
+
+        const onActivatedClick = vi.fn();
+        const r2 = render(ConformanceHost, {
+          component,
+          wrapper: opts.wrapper,
+          wrapperProps: opts.wrapperProps,
+          componentProps: {
+            ...opts.componentProps,
+            'data-testid': 'conformance-target',
+            nativeButton: false,
+            onclick: onActivatedClick,
+            onkeydown: (e: any) => {
+              e.preventBaseUIHandler();
+            },
+          },
+          useRenderSnippet: true,
+          renderTag: 'span',
+        });
+        fireEvent.keyDown(r2.getByTestId('conformance-target'), { key: 'Enter' });
+        expect(onActivatedClick).not.toHaveBeenCalled();
+        r2.unmount();
+      });
+    }
+
+    it('hydrates from real SSR markup without warnings, errors, or duplicate IDs', async () => {
+      const opts = getOptions();
+      if (opts.skipHydration) {
+        return;
+      }
+
+      const result = await renderAndHydrate({
+        component: ConformanceHost,
+        props: {
+          component,
+          wrapper: opts.wrapper,
+          wrapperProps: opts.wrapperProps,
+          componentProps: {
+            ...opts.componentProps,
+            'data-testid': 'conformance-target',
+          },
+        },
+      });
+
+      try {
+        expect(result.container.querySelector('[data-testid="conformance-target"]')).not.toBeNull();
+      } finally {
+        result.cleanup();
+      }
     });
   });
 }

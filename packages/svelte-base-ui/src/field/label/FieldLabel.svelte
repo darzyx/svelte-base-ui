@@ -30,11 +30,12 @@
     };
   });
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       id,
       for: nativeLabel ? (labelable.controlId ?? undefined) : undefined,
     },
+    restProps,
   ]);
 </script>
 
@@ -46,8 +47,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

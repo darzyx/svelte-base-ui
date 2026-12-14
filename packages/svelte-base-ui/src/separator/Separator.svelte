@@ -13,11 +13,12 @@
   }: SeparatorProps = $props();
 
   const componentState = $derived<SeparatorState>({ orientation });
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       role: 'separator',
       'aria-orientation': orientation,
     },
+    restProps,
   ]);
 </script>
 
@@ -28,8 +29,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

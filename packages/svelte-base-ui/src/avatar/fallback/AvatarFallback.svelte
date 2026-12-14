@@ -47,7 +47,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  externalProps={restProps}
+  props={[restProps]}
 >
   {@render children?.()}
 </Render>

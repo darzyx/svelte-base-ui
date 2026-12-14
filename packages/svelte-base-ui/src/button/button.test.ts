@@ -9,6 +9,7 @@ describe('<Button />', () => {
   describeConformance(Button, () => ({
     refInstanceof: window.HTMLButtonElement,
     renderTag: 'button',
+    isButtonLike: true,
   }));
 
   it('renders native button with type="button" and handles click', async () => {

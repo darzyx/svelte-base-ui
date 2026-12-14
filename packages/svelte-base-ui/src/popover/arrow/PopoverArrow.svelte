@@ -1,20 +1,10 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import type { Alignment, Side } from '@floating-ui/dom';
-  import type { BaseUIComponentProps, StyleProperties } from '../../types/index.js';
+  import type { StyleProperties } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverArrowState {
-    open: boolean;
-    side: Side;
-    align: Alignment | 'center';
-    uncentered: boolean;
-  }
-
-  export interface PopoverArrowProps
-    extends BaseUIComponentProps<'div', PopoverArrowState, HTMLDivElement> {}
+  import type { PopoverArrowProps, PopoverArrowState } from '../types.js';
 
   const arrowStateMapping: StateAttributesMapping<PopoverArrowState> = {
     open(value) {
@@ -63,11 +53,12 @@
     return styles;
   });
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       'aria-hidden': true,
       style: arrowStyle,
     },
+    restProps,
   ]);
 </script>
 
@@ -80,8 +71,7 @@
   style={styleProp}
   bind:ref
   attachment={arrowAttachment}
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

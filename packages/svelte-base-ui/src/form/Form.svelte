@@ -24,6 +24,7 @@
   }: FormProps<FormValues> = $props();
 
   const fields = new Map<string, FormFieldRegistration>();
+  const elementRef: { current: HTMLFormElement | null } = { current: null };
   let submitCount = $state(0);
   let submittedPendingFocus = false;
   let errors = $state<Record<string, string | string[]> | undefined>(
@@ -134,6 +135,7 @@
     get validationMode() {
       return validationMode;
     },
+    elementRef,
     clearErrors,
     registerField,
     getFormValues,
@@ -162,11 +164,12 @@
   }
 
   const componentState: FormState = {};
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       novalidate: true,
       onsubmit: handleSubmit,
     },
+    restProps,
   ]);
 </script>
 
@@ -177,8 +180,10 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  onRef={(node) => {
+    elementRef.current = node;
+  }}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

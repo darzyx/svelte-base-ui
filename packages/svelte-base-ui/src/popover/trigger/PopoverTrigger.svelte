@@ -1,23 +1,13 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import type { BaseUIComponentProps, BaseUIEvent } from '../../types/index.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverTriggerState {
-    open: boolean;
-    disabled: boolean;
-  }
-
-  export interface PopoverTriggerProps
-    extends BaseUIComponentProps<'button', PopoverTriggerState, HTMLElement> {
-    disabled?: boolean | undefined;
-    nativeButton?: boolean | undefined;
-  }
+  import type { PopoverTriggerProps, PopoverTriggerState } from '../types.js';
 
   const triggerStateMapping: StateAttributesMapping<PopoverTriggerState> = {
     open(value) {
@@ -70,13 +60,15 @@
     root.setOpen(!root.open, details);
   }
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       'aria-haspopup': 'dialog',
       'aria-expanded': root.open,
       'aria-controls': root.open ? root.popupId : undefined,
       onclick: handleClick,
     },
+    restProps,
+    getButtonProps,
   ]);
 </script>
 
@@ -89,9 +81,7 @@
   style={styleProp}
   bind:ref
   attachment={triggerAttachment}
-  {internalProps}
-  wrapProps={getButtonProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

@@ -11,7 +11,9 @@ import {
 import { getFilter } from './filter.js';
 import { TimeoutManager } from './TimeoutManager.js';
 import { RequestQueue } from './RequestQueue.js';
-import { CompositeHighlightStore } from './composite/index.js';
+import { CompositeHighlightStore, gridNavigation } from './composite/index.js';
+import PrehydrationScript from './PrehydrationScript.svelte';
+import { renderAndHydrate } from '../test/hydrate.js';
 
 describe('core internals', () => {
   it('creates full BaseUIChangeEventDetails with cancel and allowPropagation', () => {
@@ -102,16 +104,79 @@ describe('core internals', () => {
     expect(maxActive).toBe(2);
   });
 
-  it('CompositeHighlightStore updates only previous and next index slots in O(1)', () => {
+  it('CompositeHighlightStore keys slots by element identity in O(1) across insertions/removals', () => {
     const store = new CompositeHighlightStore(0);
-    const slots = Array.from({ length: 1000 }, (_, i) => store.getSlot(i));
+    const elements = Array.from({ length: 1000 }, () => document.createElement('button'));
+    const slots = elements.map((el) => store.getSlot(el));
+    store.setHighlighted(0, elements[0]!);
     expect(slots[0]!.highlighted).toBe(true);
     expect(slots[1]!.highlighted).toBe(false);
     expect(slots[999]!.highlighted).toBe(false);
 
-    store.setHighlightedIndex(500);
+    store.setHighlighted(500, elements[500]!);
     expect(slots[0]!.highlighted).toBe(false);
     expect(slots[500]!.highlighted).toBe(true);
     expect(slots[999]!.highlighted).toBe(false);
+
+    // Releasing an unrelated element never disturbs the active element's slot
+    store.releaseSlot(elements[0]!);
+    expect(slots[500]!.highlighted).toBe(true);
+  });
+
+  it('gridNavigation supports spanning items, dense packing, and RTL', () => {
+    const elements = Array.from({ length: 4 }, () => {
+      const el = document.createElement('button');
+      document.body.appendChild(el);
+      return el;
+    });
+    try {
+      const nav = gridNavigation({
+        cols: 2,
+        dense: true,
+        itemSizes: [
+          { width: 2, height: 1 },
+          { width: 1, height: 1 },
+          { width: 1, height: 1 },
+          { width: 1, height: 1 },
+        ],
+      });
+      const downIdx = nav({
+        event: new KeyboardEvent('keydown', { key: 'ArrowDown' }),
+        elements,
+        highlightedIndex: 0,
+        minIndex: 0,
+        maxIndex: 3,
+        orientation: 'both',
+        loopFocus: true,
+        rtl: false,
+      });
+      expect(downIdx).toBe(1);
+
+      const rtlForward = nav({
+        event: new KeyboardEvent('keydown', { key: 'ArrowLeft' }),
+        elements,
+        highlightedIndex: 1,
+        minIndex: 0,
+        maxIndex: 3,
+        orientation: 'both',
+        loopFocus: true,
+        rtl: true,
+      });
+      expect(rtlForward).toBe(2);
+    } finally {
+      elements.forEach((el) => el.remove());
+    }
+  });
+
+  it('PrehydrationScript hydrates cleanly without dev hash warnings', async () => {
+    const result = await renderAndHydrate({
+      component: PrehydrationScript,
+      props: { script: '/* prehydrate */' },
+    });
+    try {
+      expect(result.ssrHtml).toContain('<script>/* prehydrate */</script>');
+    } finally {
+      result.cleanup();
+    }
   });
 });

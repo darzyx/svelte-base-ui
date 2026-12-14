@@ -33,11 +33,12 @@
   });
 
   const componentState = $derived<FieldsetRootState>({ disabled });
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       'aria-labelledby': legendId,
       disabled,
     },
+    restProps,
   ]);
 </script>
 
@@ -48,8 +49,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

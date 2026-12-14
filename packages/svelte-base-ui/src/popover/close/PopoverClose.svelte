@@ -1,18 +1,11 @@
 <script lang="ts">
-  import type { BaseUIComponentProps, BaseUIEvent } from '../../types/index.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverCloseState {}
-
-  export interface PopoverCloseProps
-    extends BaseUIComponentProps<'button', PopoverCloseState, HTMLElement> {
-    disabled?: boolean | undefined;
-    nativeButton?: boolean | undefined;
-  }
+  import type { PopoverCloseProps, PopoverCloseState } from '../types.js';
 
   let {
     disabled = false,
@@ -43,7 +36,7 @@
 
   const componentState: PopoverCloseState = {};
 
-  const internalProps = $derived([{ onclick: handleClick }]);
+  const renderProps = $derived([{ onclick: handleClick }, restProps, getButtonProps]);
 </script>
 
 <Render
@@ -54,9 +47,7 @@
   style={styleProp}
   bind:ref
   attachment={buttonAttachment}
-  {internalProps}
-  wrapProps={getButtonProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

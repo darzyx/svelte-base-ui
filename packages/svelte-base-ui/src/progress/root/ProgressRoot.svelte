@@ -69,7 +69,7 @@
 
   const hiddenStyle = serializeStyle(visuallyHidden);
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       role: 'progressbar',
       'aria-labelledby': labelId,
@@ -80,6 +80,7 @@
         ? getAriaValueText(computed.formattedValue, value)
         : computed.defaultAriaValueText,
     },
+    restProps,
   ]);
 </script>
 
@@ -91,8 +92,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
   <span role="presentation" style={hiddenStyle}>x</span>

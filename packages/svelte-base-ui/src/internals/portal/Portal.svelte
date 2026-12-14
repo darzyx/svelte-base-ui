@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { ownerDocument } from '../../utils/owner.js';
 
@@ -37,7 +37,9 @@
   // Single stable attachment created once per instance.
   // Reactive container changes are tracked inside a nested $effect so the node moves cleanly.
   const portalAttachment: Attachment<HTMLDivElement> = (node) => {
-    ref = node;
+    untrack(() => {
+      ref = node;
+    });
 
     $effect(() => {
       const target: Node = container ?? ownerDocument(node).body;
@@ -47,12 +49,20 @@
     });
 
     return () => {
-      ref = null;
+      untrack(() => {
+        ref = null;
+      });
       node.remove();
     };
   };
 </script>
 
+<!--
+  IMPORTANT: This {#if} branch must remain a SINGLE wrapper element (`<div>`).
+  Svelte removes unmounted blocks by walking siblings from the anchor node; because the
+  attachment teleports this single `<div>` into `container`, `node.remove()` in the
+  attachment cleanup guarantees clean removal even after moving across DOM parents.
+-->
 {#if mounted}
   <div data-base-ui-portal="" {...restProps} {@attach portalAttachment}>
     {@render children?.()}

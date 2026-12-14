@@ -22,6 +22,7 @@
   });
 
   const componentState = $derived<ButtonState>({ disabled });
+  const renderProps = $derived([restProps, getButtonProps]);
 </script>
 
 <Render
@@ -32,8 +33,7 @@
   style={styleProp}
   bind:ref
   attachment={buttonAttachment}
-  wrapProps={getButtonProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

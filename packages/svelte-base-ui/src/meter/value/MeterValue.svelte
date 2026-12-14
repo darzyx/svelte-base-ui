@@ -14,7 +14,7 @@
 
   const root = useMeterRootContext();
   const componentState: MeterValueState = {};
-  const internalProps = [{ 'aria-hidden': true }];
+  const renderProps = $derived([{ 'aria-hidden': true }, restProps]);
 </script>
 
 <Render
@@ -24,8 +24,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {#if children}
     {@render children(root.formattedValue, root.value)}

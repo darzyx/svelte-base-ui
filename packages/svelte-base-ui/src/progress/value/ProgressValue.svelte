@@ -18,7 +18,7 @@
   const formattedValueArg = $derived(indeterminate ? 'indeterminate' : root.formattedValue);
   const formattedValueDisplay = $derived(indeterminate ? null : root.formattedValue);
 
-  const internalProps = [{ 'aria-hidden': true }];
+  const renderProps = $derived([{ 'aria-hidden': true }, restProps]);
 </script>
 
 <Render
@@ -29,8 +29,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {#if children}
     {@render children(formattedValueArg, root.value)}

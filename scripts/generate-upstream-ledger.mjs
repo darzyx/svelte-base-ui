@@ -41,6 +41,9 @@ const OMITTED_INTERNALS = new Set([
   './internals/resolveValueLabel',
 ]);
 
+// Explicitly track components currently at Spike / Partial parity so the ledger is always honest.
+const SPIKE_EXPORTS = new Set(['./popover']);
+
 function walkFiles(dir) {
   if (!fs.existsSync(dir)) return [];
   const results = [];
@@ -79,6 +82,7 @@ const publicExports = allUpstreamExports.filter((k) => !k.startsWith('./internal
 const internalExports = allUpstreamExports.filter((k) => k.startsWith('./internals/'));
 
 let portedPublic = 0;
+let spikePublic = 0;
 let portedInternal = 0;
 
 const publicRows = publicExports.map((exp) => {
@@ -90,10 +94,24 @@ const publicRows = publicExports.map((exp) => {
   const hasDoc =
     fs.existsSync(path.join(repoRoot, 'docs', 'components', `${rel}.md`)) ||
     fs.existsSync(path.join(repoRoot, 'docs', 'utils', `${rel}.md`));
-  const isPorted = localExports.has(exp);
-  if (isPorted) portedPublic += 1;
-  const status = isPorted ? 'Ported' : 'Pending';
-  return `| \`${exp}\` | ${status} | ${upStats.testFiles} (${upStats.testCases} cases, ${upStats.browserTestFiles} browser) | ${locStats.testFiles} (${locStats.testCases} cases, ${locStats.browserTestFiles} browser) | ${hasDoc ? 'Yes' : 'No'} |`;
+  const existsLocally = localExports.has(exp);
+  let status = 'Pending';
+  if (existsLocally) {
+    if (SPIKE_EXPORTS.has(exp)) {
+      status = 'Spike (awaiting Phase 3 floating engine)';
+      spikePublic += 1;
+    } else {
+      status = 'Ported';
+      portedPublic += 1;
+    }
+  }
+  const ratio =
+    upStats.testCases > 0
+      ? `${Math.round((locStats.testCases / upStats.testCases) * 100)}%`
+      : locStats.testCases > 0
+        ? '100%'
+        : '—';
+  return `| \`${exp}\` | ${status} | ${upStats.testFiles} (${upStats.testCases} cases, ${upStats.browserTestFiles} browser) | ${locStats.testFiles} (${locStats.testCases} cases, ${locStats.browserTestFiles} browser) | ${ratio} | ${hasDoc ? 'Yes' : 'No'} |`;
 });
 
 const internalRows = internalExports.map((exp) => {
@@ -122,7 +140,7 @@ const markdown = `# Upstream Parity Ledger
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** \`v1.9.0\`
 - **Pinned Commit SHA:** \`ad7ecda5296b0295b41a51ecb01fce6204acd099\`
-- **Public Exports Ported:** ${portedPublic} / ${publicExports.length}
+- **Public Exports Ported:** ${portedPublic} / ${publicExports.length} (${spikePublic} spike)
 - **Internal Exports Ported:** ${portedInternal} / ${internalExports.length - OMITTED_INTERNALS.size} (${OMITTED_INTERNALS.size} intentionally omitted)
 
 ## Subsystems
@@ -136,8 +154,8 @@ const markdown = `# Upstream Parity Ledger
 
 ## Public Entrypoints (${publicExports.length})
 
-| Entrypoint | Status | Upstream Tests | Local Tests | Docs |
-| --- | --- | --- | --- | --- |
+| Entrypoint | Status | Upstream Tests | Local Tests | Case Ratio | Docs |
+| --- | --- | --- | --- | --- | --- |
 ${publicRows.join('\n')}
 
 ## Internal Subpath Exports (${internalExports.length})
@@ -150,5 +168,5 @@ ${internalRows.join('\n')}
 fs.mkdirSync(path.join(repoRoot, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(repoRoot, 'docs', 'UPSTREAM.md'), markdown);
 console.log(
-  `Wrote docs/UPSTREAM.md (${portedPublic}/${publicExports.length} public, ${portedInternal}/${internalExports.length - OMITTED_INTERNALS.size} internal).`,
+  `Wrote docs/UPSTREAM.md (${portedPublic}/${publicExports.length} public ported, ${spikePublic} spike, ${portedInternal}/${internalExports.length - OMITTED_INTERNALS.size} internal).`,
 );

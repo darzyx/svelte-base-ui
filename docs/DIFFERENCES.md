@@ -20,8 +20,8 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 
 ### 3. Two-Way Binding (`$bindable`) & Locking State
 - Stateful props support uncontrolled (`default*`), controlled (`value` + `on*Change`), and Svelte two-way binding (`bind:open`, `bind:value`, `bind:checked`, `bind:ref`).
-- Because Svelte 5 does not distinguish a one-way prop (`open={x}`) from a two-way bound prop (`bind:open={x}`) inside a child component, non-canceled changes update the prop so `bind:*` works natively.
-- To lock state and prevent a change from applying, call `eventDetails.cancel()` inside `onOpenChange` / `onValueChange` (or use Svelte 5 function bindings: `bind:open={() => value, next => { ... }}`).
+- Because Svelte 5 does not distinguish a one-way prop (`open={x}`) from a two-way bound prop (`bind:open={x}`) inside a child component, non-canceled changes update the prop locally so `bind:*` works natively. Note that if you pass a one-way prop `open={x}` without `bind:` and let the child mutate it locally, later assigning `x` to the *same* value it already had in the parent won't re-trigger Svelte's prop update. Prefer `bind:open={x}` for two-way sync, or `onOpenChange` + `eventDetails.cancel()` / function bindings (`bind:open={() => value, next => { ... }}`) for strictly controlled or locked state.
+- When a controlled/locked binding rejects a write, form-control hidden inputs (`Switch`, `Checkbox`, `Radio`, etc.) are immediately synced back to the accepted state so native form submission never diverges from the UI.
 - Never mutate bound array values in place; `svelte-base-ui` always emits new array references, and default item equality (`isItemEqualToValue`) is `$state`-proxy-safe.
 
 ### 4. Imperative Actions via `bind:this`

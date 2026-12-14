@@ -1,11 +1,7 @@
 <script lang="ts">
-  import type { BaseUIComponentProps } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverDescriptionState {}
-  export interface PopoverDescriptionProps
-    extends BaseUIComponentProps<'p', PopoverDescriptionState, HTMLParagraphElement> {}
+  import type { PopoverDescriptionProps, PopoverDescriptionState } from '../types.js';
 
   let {
     id: idProp,
@@ -31,7 +27,7 @@
   });
 
   const componentState: PopoverDescriptionState = {};
-  const internalProps = $derived([{ id }]);
+  const renderProps = $derived([{ id }, restProps]);
 </script>
 
 <Render
@@ -41,8 +37,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

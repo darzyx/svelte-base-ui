@@ -158,7 +158,7 @@
 
   const shouldRender = $derived(keepMounted || transition.mounted);
 
-  const internalProps = $derived.by(() => {
+  const renderProps = $derived.by(() => {
     const statusProps = keepMounted
       ? {
           'data-loading': imageLoadingStatus === 'loading' ? '' : undefined,
@@ -180,7 +180,7 @@
     if (srcset !== undefined) sourceProps.srcset = srcset;
     if (src !== undefined) sourceProps.src = src;
 
-    return [statusProps, sourceProps];
+    return [statusProps, sourceProps, restProps];
   });
 </script>
 
@@ -196,6 +196,5 @@
   onRef={(node) => {
     imageEl = node;
   }}
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 />

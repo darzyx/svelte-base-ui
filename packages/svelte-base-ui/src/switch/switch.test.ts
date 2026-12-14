@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { hydrate } from 'svelte';
 import { Switch } from '../index.js';
 import { describeConformance } from '../test/describeConformance.js';
+import { renderAndHydrate } from '../test/hydrate.js';
 import SwitchTestHost from './__fixtures__/SwitchTestHost.svelte';
 
 describe('<Switch.Root />', () => {
   describeConformance(Switch.Root, () => ({
     refInstanceof: window.HTMLSpanElement,
     renderTag: 'span',
+    isButtonLike: true,
   }));
 
   describe('<Switch.Thumb />', () => {
@@ -110,12 +111,14 @@ describe('<Switch.Root />', () => {
       expect(observed).toBe(true);
     });
 
-    it('locks state when using a Svelte 5 function binding', async () => {
-      const { getByRole } = render(SwitchTestHost, { useFunctionBindingLock: true });
+    it('locks state and keeps hidden input synced when using a Svelte 5 function binding', async () => {
+      const { getByRole } = render(SwitchTestHost, { useFunctionBindingLock: true, name: 'locked' });
       const switchEl = getByRole('switch');
+      const input = getByRole('checkbox', { hidden: true }) as HTMLInputElement;
 
       await fireEvent.click(switchEl);
       expect(switchEl).toHaveAttribute('aria-checked', 'false');
+      expect(input.checked).toBe(false);
     });
 
     it('propagates a single click to ancestors and respects stopPropagation()', async () => {
@@ -244,17 +247,22 @@ describe('<Switch.Root />', () => {
       expect(switchEl).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('hydrates client-side without mismatch warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-      // Verify mount/hydrate compatibility when matching DOM structure is present
-      const instance = hydrate(Switch.Root, { target: container, props: { defaultChecked: true } });
-      expect(container.querySelector('[role="switch"]')).toHaveAttribute('aria-checked', 'true');
-      // Clean up
-      void instance;
-      container.remove();
-      warnSpy.mockRestore();
+    it('hydrates from real SSR markup without warnings and keeps root/input IDs distinct', async () => {
+      const result = await renderAndHydrate({
+        component: SwitchTestHost,
+        props: { defaultChecked: true, name: 'notify', withThumb: true },
+      });
+      try {
+        const switchEl = result.container.querySelector('[role="switch"]') as HTMLElement;
+        const input = result.container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+        expect(switchEl).toHaveAttribute('aria-checked', 'true');
+        expect(input.checked).toBe(true);
+        expect(switchEl.id).toBeTruthy();
+        expect(input.id).toBeTruthy();
+        expect(switchEl.id).not.toBe(input.id);
+      } finally {
+        result.cleanup();
+      }
     });
   });
 });

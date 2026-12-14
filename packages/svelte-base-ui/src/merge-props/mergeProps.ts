@@ -207,8 +207,27 @@ function mutablyMergeInto(
   return mergedProps;
 }
 
+const composedAttachmentCache = new WeakMap<Attachment, WeakMap<Attachment, Attachment>>();
+const wrappedHandlerCache = new WeakMap<(...args: any[]) => any, (...args: any[]) => any>();
+const mergedHandlerCache = new WeakMap<
+  (...args: any[]) => any,
+  WeakMap<(...args: any[]) => any, (...args: any[]) => any>
+>();
+
 function composeAttachments(first: Attachment, second: Attachment): Attachment {
-  return (element) => {
+  if (first === second) {
+    return first;
+  }
+  let inner = composedAttachmentCache.get(first);
+  if (!inner) {
+    inner = new WeakMap();
+    composedAttachmentCache.set(first, inner);
+  }
+  const cached = inner.get(second);
+  if (cached) {
+    return cached;
+  }
+  const composed: Attachment = (element) => {
     const cleanupA = first(element);
     const cleanupB = second(element);
     return () => {
@@ -216,6 +235,8 @@ function composeAttachments(first: Attachment, second: Attachment): Attachment {
       cleanupA?.();
     };
   };
+  inner.set(second, composed);
+  return composed;
 }
 
 function isEventHandler(key: string, value: unknown): boolean {
@@ -258,7 +279,17 @@ function mergeEventHandlers(
     return wrapEventHandler(theirHandler);
   }
 
-  return (...args: unknown[]) => {
+  let inner = mergedHandlerCache.get(ourHandler);
+  if (!inner) {
+    inner = new WeakMap();
+    mergedHandlerCache.set(ourHandler, inner);
+  }
+  const cached = inner.get(theirHandler);
+  if (cached) {
+    return cached;
+  }
+
+  const merged = (...args: unknown[]) => {
     const event = args[0];
 
     if (isDOMEvent(event)) {
@@ -278,6 +309,8 @@ function mergeEventHandlers(
     ourHandler(...args);
     return result;
   };
+  inner.set(theirHandler, merged);
+  return merged;
 }
 
 function wrapEventHandler(
@@ -287,7 +320,12 @@ function wrapEventHandler(
     return handler;
   }
 
-  return (...args: unknown[]) => {
+  const cached = wrappedHandlerCache.get(handler);
+  if (cached) {
+    return cached;
+  }
+
+  const wrapped = (...args: unknown[]) => {
     const event = args[0];
 
     if (isDOMEvent(event)) {
@@ -296,6 +334,8 @@ function wrapEventHandler(
 
     return handler(...args);
   };
+  wrappedHandlerCache.set(handler, wrapped);
+  return wrapped;
 }
 
 export function makeEventPreventable<T extends Event>(event: BaseUIEvent<T>): BaseUIEvent<T> {

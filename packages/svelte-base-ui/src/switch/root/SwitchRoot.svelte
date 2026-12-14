@@ -1,12 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { BaseUIChangeEventDetails, BaseUIComponentProps, BaseUIEvent } from '../../types/index.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
+  import { mergePropsN } from '../../merge-props/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import {
+    createRegisterFieldControl,
+    createSetFieldFocused,
+    useFieldRootContext,
+  } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import {
     createAriaLabelledBy,
@@ -17,29 +22,8 @@
   import { serializeStyle } from '../../utils/style.js';
   import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
   import { stateAttributesMapping } from '../stateAttributesMapping.js';
-  import { setSwitchRootContext, type SwitchRootState } from './SwitchRootContext.svelte.js';
-
-  export type SwitchRootChangeEventReason = typeof REASONS.none;
-  export type SwitchRootChangeEventDetails = BaseUIChangeEventDetails<SwitchRootChangeEventReason>;
-
-  export interface SwitchRootProps
-    extends Omit<BaseUIComponentProps<'span', SwitchRootState, HTMLElement>, 'onchange'> {
-    id?: string | undefined;
-    checked?: boolean | undefined;
-    defaultChecked?: boolean | undefined;
-    disabled?: boolean | undefined;
-    inputRef?: HTMLInputElement | null | undefined;
-    name?: string | undefined;
-    form?: string | undefined;
-    nativeButton?: boolean | undefined;
-    onCheckedChange?:
-      | ((checked: boolean, eventDetails: SwitchRootChangeEventDetails) => void)
-      | undefined;
-    readOnly?: boolean | undefined;
-    required?: boolean | undefined;
-    value?: string | undefined;
-    uncheckedValue?: string | undefined;
-  }
+  import { setSwitchRootContext } from './SwitchRootContext.svelte.js';
+  import type { SwitchRootProps, SwitchRootState } from '../types.js';
 
   let {
     checked = $bindable<boolean | undefined>(),
@@ -64,6 +48,7 @@
   }: SwitchRootProps = $props();
 
   const generatedId = $props.id();
+  const controlFallbackId = `${generatedId}-input`;
   const labelBaseId = `${generatedId}-lbl`;
 
   const formContext = useFormContext();
@@ -73,7 +58,10 @@
   const disabled = $derived(fieldContext.disabled || disabledProp);
   const name = $derived(fieldContext.name ?? nameProp);
 
-  const controlId = createLabelableId(() => idProp, generatedId);
+  const controlId = createLabelableId({
+    id: () => idProp,
+    defaultId: controlFallbackId,
+  });
   const hiddenInputId = $derived(nativeButton ? undefined : controlId());
 
   const checkedState = createControllableState<boolean>({
@@ -82,10 +70,27 @@
       checked = next;
     },
     defaultValue: () => Boolean(defaultChecked),
+    name: 'Switch',
+    state: 'checked',
   });
 
   let switchEl = $state.raw<HTMLElement | null>(null);
   let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
+  const switchControlRef: { current: HTMLElement | null } = { current: null };
+
+  const setFieldFocused = createSetFieldFocused(
+    () => disabled,
+    () => switchEl,
+  );
+
+  createRegisterFieldControl({
+    controlRef: switchControlRef,
+    id: () => generatedId,
+    value: () => checkedState.current,
+    getFormValue: () => checkedState.current,
+    enabled: () => !disabled,
+    name: () => nameProp,
+  });
 
   // Sync Field filled/dirty/validation state
   $effect.pre(() => {
@@ -93,21 +98,14 @@
   });
 
   let prevChecked = untrack(() => checkedState.current);
-  $effect(() => {
+  $effect.pre(() => {
     const current = checkedState.current;
     if (current !== prevChecked) {
       prevChecked = current;
       formContext.clearErrors(name);
       fieldContext.setDirty(current !== fieldContext.validityData.initialValue);
-      if (fieldContext.shouldValidateOnChange()) {
-        fieldContext.validation.commit(current);
-      }
+      fieldContext.validation.change(current);
     }
-  });
-
-  // Register control with Field
-  $effect(() => {
-    fieldContext.registerControl(switchEl, { getValue: () => checkedState.current });
   });
 
   const { getButtonProps, buttonAttachment } = createButton({
@@ -136,19 +134,17 @@
   setSwitchRootContext(() => componentState);
 
   function handleRootFocus(): void {
-    if (!disabled) {
-      fieldContext.setFocused(true);
-    }
+    setFieldFocused(true);
   }
 
   function handleRootBlur(): void {
-    if (!hiddenInputEl || disabled) {
+    if (!hiddenInputEl) {
       return;
     }
     fieldContext.setTouched(true);
-    fieldContext.setFocused(false);
+    setFieldFocused(false);
     if (fieldContext.validationMode === 'onBlur') {
-      fieldContext.validation.commit(hiddenInputEl.checked);
+      void fieldContext.validation.commit(hiddenInputEl.checked);
     }
   }
 
@@ -170,6 +166,7 @@
     lastInputClickEvent = null;
 
     if (event.defaultPrevented || nativeEvent.defaultPrevented) {
+      event.currentTarget.checked = checkedState.current;
       return;
     }
     if (readOnly) {
@@ -184,16 +181,17 @@
     onCheckedChange?.(nextChecked, eventDetails);
 
     if (eventDetails.isCanceled) {
-      // Restore DOM checkbox to match canceled state
       event.currentTarget.checked = checkedState.current;
       return;
     }
 
     checkedState.set(nextChecked);
+    if (event.currentTarget.checked !== checkedState.current) {
+      event.currentTarget.checked = checkedState.current;
+    }
   }
 
   function handleInputClick(event: MouseEvent): void {
-    // Prevent synthetic click from bubbling to ancestors that already received the root click
     event.stopPropagation();
     lastInputClickEvent = event;
     queueMicrotask(() => {
@@ -208,21 +206,37 @@
   }
 
   const inputAttachment = (node: HTMLInputElement) => {
-    hiddenInputEl = node;
-    inputRef = node;
-    fieldContext.validation.inputRef.current = node;
+    untrack(() => {
+      hiddenInputEl = node;
+      inputRef = node;
+      fieldContext.validation.inputRef.current = node;
+    });
+    const unregisterInput = fieldContext.validation.registerInput(node, {
+      controlRef: switchControlRef,
+      value: undefined,
+    });
     return () => {
-      hiddenInputEl = null;
-      inputRef = null;
-      if (fieldContext.validation.inputRef.current === node) {
-        fieldContext.validation.inputRef.current = null;
-      }
+      unregisterInput();
+      untrack(() => {
+        hiddenInputEl = null;
+        inputRef = null;
+        if (fieldContext.validation.inputRef.current === node) {
+          fieldContext.validation.inputRef.current = null;
+        }
+      });
     };
   };
 
   const hiddenInputStyle = $derived(serializeStyle(name ? visuallyHiddenInput : visuallyHidden));
 
-  const internalProps = $derived([
+  const hiddenInputValidationProps = $derived(
+    mergePropsN([
+      (props: Record<PropertyKey, any>) => labelableContext.getDescriptionProps(props),
+      (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(disabled, props),
+    ]),
+  );
+
+  const renderProps = $derived([
     {
       id: nativeButton ? controlId() : generatedId,
       role: 'switch',
@@ -234,8 +248,10 @@
       onblur: handleRootBlur,
       onclick: handleRootClick,
     },
+    restProps,
+    getButtonProps,
     (props: Record<PropertyKey, any>) => labelableContext.getDescriptionProps(props),
-    (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(props),
+    (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(disabled, props),
   ]);
 </script>
 
@@ -249,11 +265,10 @@
   bind:ref
   onRef={(node) => {
     switchEl = node;
+    switchControlRef.current = node;
   }}
   attachment={buttonAttachment}
-  {internalProps}
-  wrapProps={getButtonProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>
@@ -264,6 +279,7 @@
 
 <input
   {@attach inputAttachment}
+  {...hiddenInputValidationProps}
   checked={checkedState.current}
   {disabled}
   {form}

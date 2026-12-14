@@ -1,24 +1,10 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import type { Alignment, Side } from '@floating-ui/dom';
-  import type { BaseUIComponentProps } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
-  import {
-    transitionStatusMapping,
-    type TransitionStatus,
-  } from '../../internals/stateAttributesMapping.js';
+  import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverPopupState {
-    open: boolean;
-    side: Side;
-    align: Alignment | 'center';
-    transitionStatus: TransitionStatus;
-  }
-
-  export interface PopoverPopupProps
-    extends BaseUIComponentProps<'div', PopoverPopupState, HTMLDivElement> {}
+  import type { PopoverPopupProps, PopoverPopupState } from '../types.js';
 
   const popupStateMapping: StateAttributesMapping<PopoverPopupState> = {
     ...transitionStatusMapping,
@@ -54,7 +40,7 @@
     transitionStatus: root.transitionStatus,
   });
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       id: root.popupId,
       role: 'dialog',
@@ -62,6 +48,7 @@
       'aria-labelledby': root.titleId,
       'aria-describedby': root.descriptionId,
     },
+    restProps,
   ]);
 </script>
 
@@ -74,8 +61,7 @@
   style={styleProp}
   bind:ref
   attachment={popupAttachment}
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

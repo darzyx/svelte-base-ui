@@ -12,27 +12,12 @@
     type Alignment,
     type Placement,
     type Side,
-    type Strategy,
   } from '@floating-ui/dom';
-  import type { BaseUIComponentProps, StyleProperties } from '../../types/index.js';
+  import type { StyleProperties } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
-  import {
-    usePopoverRootContext,
-    type PopoverPositionerState,
-  } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverPositionerProps
-    extends BaseUIComponentProps<'div', PopoverPositionerState, HTMLDivElement> {
-    side?: Side | undefined;
-    align?: Alignment | 'center' | undefined;
-    sideOffset?: number | undefined;
-    alignOffset?: number | undefined;
-    collisionPadding?: number | undefined;
-    positionMethod?: Strategy | undefined;
-    arrowPadding?: number | undefined;
-    anchor?: HTMLElement | null | undefined;
-  }
+  import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
+  import type { PopoverPositionerProps, PopoverPositionerState } from '../types.js';
 
   const positionerStateMapping: StateAttributesMapping<PopoverPositionerState> = {
     open(value) {
@@ -213,12 +198,13 @@
     return styles;
   });
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       role: 'presentation',
       hidden: !root.mounted ? true : undefined,
       style: positionerStyle,
     },
+    restProps,
   ]);
 </script>
 
@@ -231,8 +217,7 @@
   style={styleProp}
   bind:ref
   attachment={positionerAttachment}
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

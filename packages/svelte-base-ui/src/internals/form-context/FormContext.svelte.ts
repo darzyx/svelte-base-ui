@@ -14,6 +14,7 @@ export interface FormContextValue {
   readonly errors: Record<string, string | string[]>;
   readonly submitCount: number;
   readonly validationMode: FormValidationMode;
+  readonly elementRef: { current: HTMLFormElement | null };
   clearErrors: (name: string | undefined) => void;
   registerField: (id: string, field: FormFieldRegistration) => () => void;
   getFormValues: () => Record<string, any>;
@@ -23,6 +24,7 @@ const DEFAULT_FORM_CONTEXT: FormContextValue = {
   errors: {},
   submitCount: 0,
   validationMode: 'onSubmit',
+  elementRef: { current: null },
   clearErrors: () => {},
   registerField: () => () => {},
   getFormValues: () => ({}),

@@ -175,6 +175,38 @@ describe('mergeProps', () => {
     expect(log).toEqual(['mount-a', 'mount-b', 'cleanup-b', 'cleanup-a']);
   });
 
+  it('caches composed attachment identity across repeated merges of colliding symbol keys', () => {
+    const sharedKey = createAttachmentKey();
+    const fnA = vi.fn();
+    const fnB = vi.fn();
+
+    const m1 = mergeProps<any>({ [sharedKey]: fnA, 'data-step': '1' }, { [sharedKey]: fnB });
+    const m2 = mergeProps<any>({ [sharedKey]: fnA, 'data-step': '2' }, { [sharedKey]: fnB });
+
+    expect(m1[sharedKey]).toBe(m2[sharedKey]);
+  });
+
+  it('caches wrapped and merged event handlers to prevent listener churn across state changes', () => {
+    const onFocusA = vi.fn();
+    const onFocusB = vi.fn();
+
+    const m1 = mergeProps<'div'>({ onfocus: onFocusA, style: 'opacity: 0' }, { onfocus: onFocusB });
+    const m2 = mergeProps<'div'>({ onfocus: onFocusA, style: 'opacity: 1' }, { onfocus: onFocusB });
+    expect(m1.onfocus).toBe(m2.onfocus);
+
+    const w1 = mergeProps<'div'>({ onfocus: onFocusA, id: '1' }, {});
+    const w2 = mergeProps<'div'>({ onfocus: onFocusA, id: '2' }, {});
+    expect(w1.onfocus).toBe(w2.onfocus);
+  });
+
+  it('preserves quoted semicolons and ms vendor prefixes when merging styles', () => {
+    const merged = mergeProps<'div'>(
+      { style: 'content: "a;b"; color: blue' },
+      { style: { msTransform: 'scale(1)', color: 'red' } as any },
+    );
+    expect(merged.style).toBe('content: "a;b"; color: red; -ms-transform: scale(1)');
+  });
+
   it('supports props getter functions without mutating returned objects', () => {
     const shared = { class: 'base' };
     const result = mergeProps<'div'>(() => shared, { class: 'next' });

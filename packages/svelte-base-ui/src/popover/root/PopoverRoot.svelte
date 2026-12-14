@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack } from 'svelte';
   import type { Alignment, Side } from '@floating-ui/dom';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
@@ -15,19 +15,7 @@
     usePopoverRootContext,
     type PopoverRootChangeEventDetails,
   } from './PopoverRootContext.svelte.js';
-
-  export interface PopoverRootState {}
-
-  export interface PopoverRootProps {
-    open?: boolean | undefined;
-    defaultOpen?: boolean | undefined;
-    onOpenChange?:
-      | ((open: boolean, eventDetails: PopoverRootChangeEventDetails) => void)
-      | undefined;
-    onOpenChangeComplete?: ((open: boolean) => void) | undefined;
-    modal?: boolean | 'trap-focus' | undefined;
-    children?: Snippet | undefined;
-  }
+  import type { PopoverRootProps } from '../types.js';
 
   let {
     open = $bindable<boolean | undefined>(),

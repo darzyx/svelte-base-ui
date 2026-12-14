@@ -26,7 +26,7 @@
         },
   );
 
-  const internalProps = $derived([{ style: indicatorStyle }]);
+  const renderProps = $derived([{ style: indicatorStyle }, restProps]);
 </script>
 
 <Render
@@ -37,8 +37,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
 </Render>

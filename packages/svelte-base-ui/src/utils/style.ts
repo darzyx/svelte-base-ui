@@ -113,7 +113,8 @@ function camelToKebab(prop: string): string {
   if (prop.startsWith('--')) {
     return prop;
   }
-  return prop.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
+  const kebab = prop.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
+  return /^(ms|webkit|moz)-/.test(kebab) ? `-${kebab}` : kebab;
 }
 
 function formatCssValue(prop: string, value: string | number): string {
@@ -170,14 +171,25 @@ function parseStyleToMap(style: StyleValue, target: Map<string, string>): void {
     return;
   }
   if (typeof style === 'string') {
-    // Split on semicolons outside parentheses (e.g., data URIs)
+    // Split on semicolons outside parentheses and quoted strings (e.g., data URIs, content: "a;b")
     let start = 0;
     let depth = 0;
+    let quote: string | null = null;
     for (let i = 0; i <= style.length; i += 1) {
       const ch = style[i];
-      if (ch === '(') depth += 1;
-      else if (ch === ')') depth = Math.max(0, depth - 1);
-      else if ((ch === ';' && depth === 0) || i === style.length) {
+      if (quote) {
+        if (ch === '\\') {
+          i += 1;
+        } else if (ch === quote) {
+          quote = null;
+        }
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        depth += 1;
+      } else if (ch === ')') {
+        depth = Math.max(0, depth - 1);
+      } else if ((ch === ';' && depth === 0) || i === style.length) {
         const decl = style.slice(start, i).trim();
         start = i + 1;
         if (!decl) continue;
@@ -229,28 +241,4 @@ export function mergeStyles(ourStyle: StyleValue, theirStyle: StyleValue): strin
     parts.push(`${prop}: ${val}`);
   }
   return parts.join('; ');
-}
-
-/**
- * Imperatively sets CSS properties/custom properties on an element via an attachment/effect
- * without clobbering or being clobbered by a reactive `style` attribute.
- */
-export function applyImperativeStyles(
-  element: HTMLElement,
-  styles: Record<string, string | null | undefined>,
-): () => void {
-  const keys = Object.keys(styles);
-  for (const key of keys) {
-    const value = styles[key];
-    if (value == null || value === '') {
-      element.style.removeProperty(key);
-    } else {
-      element.style.setProperty(key, value);
-    }
-  }
-  return () => {
-    for (const key of keys) {
-      element.style.removeProperty(key);
-    }
-  };
 }

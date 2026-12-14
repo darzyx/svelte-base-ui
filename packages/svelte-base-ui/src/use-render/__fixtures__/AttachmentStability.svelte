@@ -29,21 +29,21 @@
   };
 
   const componentState = $derived({ active });
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       onclick: () => {
         onInternalClick?.();
       },
     },
-  ]);
-  const externalProps = $derived({
-    'data-testid': 'target',
-    onclick: (event: any) => {
-      if (preventInternal) {
-        event.preventBaseUIHandler();
-      }
+    {
+      'data-testid': 'target',
+      onclick: (event: any) => {
+        if (preventInternal) {
+          event.preventBaseUIHandler();
+        }
+      },
     },
-  });
+  ]);
 </script>
 
 {#snippet customButton(props: Record<string, any>, s: { active: boolean })}
@@ -56,8 +56,7 @@
   state={componentState}
   class={(s) => (s.active ? 'is-active' : 'is-idle')}
   attachment={stableAttachment}
-  {internalProps}
-  {externalProps}
+  props={renderProps}
 >
   Default
 </Render>

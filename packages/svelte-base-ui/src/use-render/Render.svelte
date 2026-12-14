@@ -5,8 +5,8 @@
   import { untrack } from 'svelte';
   import { createAttachmentKey, type Attachment } from 'svelte/attachments';
   import { getStateAttributesProps } from '../internals/getStateAttributesProps.js';
-  import { mergePropsN } from '../merge-props/index.js';
-  import { resolveClassProp, resolveStyleProp } from '../utils/style.js';
+  import { mergeClassNames, mergeProps, mergePropsN } from '../merge-props/index.js';
+  import { mergeStyles, resolveClassProp, resolveStyleProp } from '../utils/style.js';
   import type { RenderProps } from './types.js';
 
   const VOID_ELEMENTS = new Set([
@@ -35,9 +35,7 @@
     style: styleProp,
     ref = $bindable<El | null | undefined>(),
     onRef,
-    internalProps = [],
-    externalProps,
-    wrapProps,
+    props,
     attachment,
     enabled = true,
     children,
@@ -74,30 +72,43 @@
     }
 
     const stateAttributes = getStateAttributesProps(componentState, stateAttributesMapping);
-    const resolvedClass = resolveClassProp(classProp, componentState);
-    const resolvedStyle = resolveStyleProp(styleProp, componentState);
+    const resolvedProps = props
+      ? Array.isArray(props)
+        ? mergePropsN(props)
+        : mergeProps(undefined, props)
+      : undefined;
 
-    const trailingProps: Record<PropertyKey, any> = {
-      [refAttachmentKey]: refAttachment,
-    };
+    const outProps: Record<PropertyKey, any> = { ...stateAttributes };
+    if (resolvedProps) {
+      for (const key of Reflect.ownKeys(resolvedProps)) {
+        outProps[key] = resolvedProps[key];
+      }
+    }
+
+    outProps[refAttachmentKey] = refAttachment;
     if (attachment) {
-      trailingProps[customAttachmentKey] = customAttachment;
+      outProps[customAttachmentKey] = customAttachment;
     }
+
+    const resolvedClass = resolveClassProp(classProp, componentState);
     if (resolvedClass !== undefined) {
-      trailingProps.class = resolvedClass;
+      outProps.class = mergeClassNames(outProps.class, resolvedClass);
     }
+
+    const resolvedStyle = resolveStyleProp(styleProp, componentState);
     if (resolvedStyle !== undefined) {
-      trailingProps.style = resolvedStyle;
+      outProps.style = mergeStyles(outProps.style, resolvedStyle);
     }
 
-    const baseMerged = mergePropsN([
-      stateAttributes,
-      ...internalProps,
-      externalProps,
-      trailingProps,
-    ]);
+    if (!render) {
+      if (defaultTagName === 'button' && outProps.type === undefined) {
+        outProps.type = 'button';
+      } else if (defaultTagName === 'img' && outProps.alt === undefined) {
+        outProps.alt = '';
+      }
+    }
 
-    return wrapProps ? wrapProps(baseMerged) : baseMerged;
+    return outProps;
   });
 </script>
 

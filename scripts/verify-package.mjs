@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Runs Are The Types Wrong (`attw --profile esm-only --format json`) and enforces:
+ * - Fail-closed schema validation: requires non-empty `entrypoints` and an array of `problems`.
  * - Zero problems in `bundler` resolution across all entrypoints.
  * - Zero problems in `node16-esm` resolution EXCEPT `.svelte` arbitrary extension imports
- *   (which require a Svelte bundler/compiler and cannot resolve under plain Node16 TS).
+ *   (documented in docs/decisions/005-node16-svelte-subpath-exports.md).
  */
 import { execFileSync } from 'node:child_process';
 
@@ -26,11 +27,40 @@ try {
   }
 }
 
-const report = JSON.parse(raw);
-const analysis = report.analysis ?? report;
-const problems = Array.isArray(analysis.problems)
-  ? analysis.problems
-  : Object.values(report.problems ?? {}).flat();
+let report;
+try {
+  report = JSON.parse(raw);
+} catch (err) {
+  console.error('attw output was not valid JSON:', err.message);
+  process.exit(1);
+}
+
+const analysis = report?.analysis ?? report;
+if (!analysis || typeof analysis !== 'object') {
+  console.error('attw JSON shape unexpected: missing analysis object.');
+  process.exit(1);
+}
+
+const entrypoints = analysis.entrypoints;
+if (!entrypoints || typeof entrypoints !== 'object' || Object.keys(entrypoints).length === 0) {
+  console.error('attw JSON shape unexpected: expected at least one entrypoint.');
+  process.exit(1);
+}
+
+let problems;
+if (Array.isArray(analysis.problems)) {
+  problems = analysis.problems;
+} else if (report?.problems && typeof report.problems === 'object') {
+  const values = Object.values(report.problems);
+  if (!values.every((v) => Array.isArray(v))) {
+    console.error('attw JSON shape unexpected: problems map contains non-array values.');
+    process.exit(1);
+  }
+  problems = values.flat();
+} else {
+  console.error('attw JSON shape unexpected: missing problems array.');
+  process.exit(1);
+}
 
 const failures = [];
 
@@ -59,7 +89,7 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-const entryCount = Object.keys(analysis.entrypoints ?? {}).length;
+const entryCount = Object.keys(entrypoints).length;
 console.log(
   `attw verified ${entryCount} entrypoints cleanly (bundler: 0 errors, node16-esm JS/TS: 0 errors).`,
 );

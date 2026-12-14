@@ -4,6 +4,9 @@ export {
   setLabelableContext,
   useLabelableContext,
   createLabelableId,
+  createLabelableProvider,
+  type CreateLabelableIdOptions,
+  type CreateLabelableProviderOptions,
   type LabelableContextValue,
 } from './LabelableContext.svelte.js';
 export {

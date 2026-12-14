@@ -56,7 +56,7 @@
   const componentState: MeterRootState = {};
   const hiddenStyle = serializeStyle(visuallyHidden);
 
-  const internalProps = $derived([
+  const renderProps = $derived([
     {
       role: 'meter',
       'aria-labelledby': labelId,
@@ -65,6 +65,7 @@
       'aria-valuenow': computed.clampedValue,
       'aria-valuetext': computed.ariaValueText,
     },
+    restProps,
   ]);
 </script>
 
@@ -75,8 +76,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  {internalProps}
-  externalProps={restProps}
+  props={renderProps}
 >
   {@render children?.()}
   <span role="presentation" style={hiddenStyle}>x</span>
