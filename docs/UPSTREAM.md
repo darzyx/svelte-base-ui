@@ -6,7 +6,7 @@
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
 - **Public Exports Ported:** 44 / 44 (0 spike)
-- **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
+- **Internal Exports Ported:** 29 / 29 (5 intentionally omitted)
 
 ## Subsystems
 
@@ -30,10 +30,10 @@
 | `./checkbox-group` | Ported | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./collapsible` | Ported | 4 (51 cases, 2 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
 | `./combobox` | Ported | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./context-menu` | Ported | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./dialog` | Ported | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./drawer` | Ported | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./field` | Ported | 9 (163 cases, 4 browser) | 1 (6 cases, 0 browser) | 4% | Yes |
 | `./fieldset` | Ported | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -41,7 +41,7 @@
 | `./input` | Ported | 2 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | — | Yes |
 | `./menu` | Ported | 41 (488 cases, 18 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./menubar` | Ported | 1 (41 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (14 cases, 0 browser) | 48% | No |
+| `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (14 cases, 0 browser) | 48% | Yes |
 | `./meter` | Ported | 5 (22 cases, 1 browser) | 1 (1 cases, 0 browser) | 5% | Yes |
 | `./navigation-menu` | Ported | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./number-field` | Ported | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -63,8 +63,8 @@
 | `./toolbar` | Ported | 7 (53 cases, 3 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
 | `./tooltip` | Ported | 11 (108 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./types` | Ported | 0 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | — | No |
-| `./unstable-use-media-query` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./use-render` | Ported | 2 (14 cases, 0 browser) | 1 (1 cases, 0 browser) | 7% | No |
+| `./unstable-use-media-query` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./use-render` | Ported | 2 (14 cases, 0 browser) | 1 (1 cases, 0 browser) | 7% | Yes |
 
 ## Internal Subpath Exports (34)
 
@@ -76,7 +76,7 @@
 | `./internals/csp-context` | Ported |
 | `./internals/direction-context` | Ported |
 | `./internals/field-constants` | Ported |
-| `./internals/field-register-control` | Pending |
+| `./internals/field-register-control` | Ported |
 | `./internals/field-root-context` | Ported |
 | `./internals/filter` | Ported |
 | `./internals/itemEquality` | Ported |
@@ -94,13 +94,13 @@
 | `./internals/temporal-adapter-date-fns` | Omitted (see DIFFERENCES.md) |
 | `./internals/temporal-adapter-luxon` | Omitted (see DIFFERENCES.md) |
 | `./internals/TimeoutManager` | Ported |
-| `./internals/types` | Pending |
+| `./internals/types` | Ported |
 | `./internals/use-button` | Ported |
-| `./internals/useBaseUiId` | Pending |
-| `./internals/useAnchorPositioning` | Pending |
-| `./internals/useAnimationsFinished` | Pending |
-| `./internals/useOpenChangeComplete` | Pending |
-| `./internals/usePressAndHold` | Pending |
+| `./internals/useBaseUiId` | Ported |
+| `./internals/useAnchorPositioning` | Ported |
+| `./internals/useAnimationsFinished` | Ported |
+| `./internals/useOpenChangeComplete` | Ported |
+| `./internals/usePressAndHold` | Ported |
 | `./internals/useRenderElement` | Omitted (see DIFFERENCES.md) |
-| `./internals/useValueChanged` | Pending |
-| `./internals/useTransitionStatus` | Pending |
+| `./internals/useValueChanged` | Ported |
+| `./internals/useTransitionStatus` | Ported |

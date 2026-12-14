@@ -280,6 +280,11 @@
       "types": "./dist/internals/field-constants/index.d.ts",
       "default": "./dist/internals/field-constants/index.js"
     },
+    "./internals/field-register-control": {
+      "types": "./dist/internals/field-register-control/index.d.ts",
+      "svelte": "./dist/internals/field-register-control/index.js",
+      "default": "./dist/internals/field-register-control/index.js"
+    },
     "./internals/field-root-context": {
       "types": "./dist/internals/field-root-context/index.d.ts",
       "svelte": "./dist/internals/field-root-context/index.js",
@@ -335,10 +340,49 @@
       "types": "./dist/internals/TimeoutManager.d.ts",
       "default": "./dist/internals/TimeoutManager.js"
     },
+    "./internals/types": {
+      "types": "./dist/internals/types.d.ts",
+      "default": "./dist/internals/types.js"
+    },
     "./internals/use-button": {
       "types": "./dist/internals/use-button/index.d.ts",
       "svelte": "./dist/internals/use-button/index.js",
       "default": "./dist/internals/use-button/index.js"
+    },
+    "./internals/useBaseUiId": {
+      "types": "./dist/internals/useBaseUiId.svelte.d.ts",
+      "svelte": "./dist/internals/useBaseUiId.svelte.js",
+      "default": "./dist/internals/useBaseUiId.svelte.js"
+    },
+    "./internals/useAnchorPositioning": {
+      "types": "./dist/internals/useAnchorPositioning.d.ts",
+      "svelte": "./dist/internals/useAnchorPositioning.js",
+      "default": "./dist/internals/useAnchorPositioning.js"
+    },
+    "./internals/useAnimationsFinished": {
+      "types": "./dist/internals/useAnimationsFinished.d.ts",
+      "svelte": "./dist/internals/useAnimationsFinished.js",
+      "default": "./dist/internals/useAnimationsFinished.js"
+    },
+    "./internals/useOpenChangeComplete": {
+      "types": "./dist/internals/useOpenChangeComplete.d.ts",
+      "svelte": "./dist/internals/useOpenChangeComplete.js",
+      "default": "./dist/internals/useOpenChangeComplete.js"
+    },
+    "./internals/usePressAndHold": {
+      "types": "./dist/internals/usePressAndHold.svelte.d.ts",
+      "svelte": "./dist/internals/usePressAndHold.svelte.js",
+      "default": "./dist/internals/usePressAndHold.svelte.js"
+    },
+    "./internals/useValueChanged": {
+      "types": "./dist/internals/useValueChanged.svelte.d.ts",
+      "svelte": "./dist/internals/useValueChanged.svelte.js",
+      "default": "./dist/internals/useValueChanged.svelte.js"
+    },
+    "./internals/useTransitionStatus": {
+      "types": "./dist/internals/useTransitionStatus.d.ts",
+      "svelte": "./dist/internals/useTransitionStatus.js",
+      "default": "./dist/internals/useTransitionStatus.js"
     },
     "./docs/*": "./docs/*",
     "./package.json": "./package.json"
