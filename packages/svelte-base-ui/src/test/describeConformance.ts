@@ -11,7 +11,7 @@ export interface ConformanceOptions {
   /**
    * Optional wrapper component (e.g. a Root provider needed by sub-parts like `Switch.Thumb`).
    */
-  wrapper?: Component<any>;
+  wrapper?: Component<any, any, any>;
   wrapperProps?: Record<string, any>;
   /**
    * Additional props passed to the component under test.
@@ -29,7 +29,7 @@ export interface ConformanceOptions {
  * `style` (string, object, state callback), `bind:ref`, and `render` snippet.
  */
 export function describeConformance(
-  component: Component<any>,
+  component: Component<any, any, any>,
   getOptions: () => ConformanceOptions,
 ): void {
   describe('Base UI conformance', () => {

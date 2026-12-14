@@ -77,7 +77,6 @@
       'aria-controls': root.open ? root.popupId : undefined,
       onclick: handleClick,
     },
-    (props: Record<PropertyKey, any>) => getButtonProps(props),
   ]);
 </script>
 
@@ -91,6 +90,7 @@
   bind:ref
   attachment={triggerAttachment}
   {internalProps}
+  wrapProps={getButtonProps}
   externalProps={restProps}
 >
   {@render children?.()}

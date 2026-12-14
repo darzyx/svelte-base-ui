@@ -1,27 +1,31 @@
 import { createContext } from 'svelte';
 
+export type FormValidationMode = 'onSubmit' | 'onBlur' | 'onChange';
+
 export interface FormFieldRegistration {
-  name: string;
+  name: string | undefined;
   validate: () => Promise<void> | void;
   getValue: () => unknown;
-  controlEl: HTMLElement | null;
+  getControlEl: () => HTMLElement | null;
   getValidityData: () => { state: { valid: boolean | null }; errors: string[] };
 }
 
 export interface FormContextValue {
   readonly errors: Record<string, string | string[]>;
-  readonly submitAttempted: boolean;
-  readonly validationMode: 'onSubmit' | 'onBlur' | 'onChange';
+  readonly submitCount: number;
+  readonly validationMode: FormValidationMode;
   clearErrors: (name: string | undefined) => void;
   registerField: (id: string, field: FormFieldRegistration) => () => void;
+  getFormValues: () => Record<string, any>;
 }
 
 const DEFAULT_FORM_CONTEXT: FormContextValue = {
   errors: {},
-  submitAttempted: false,
+  submitCount: 0,
   validationMode: 'onSubmit',
   clearErrors: () => {},
   registerField: () => () => {},
+  getFormValues: () => ({}),
 };
 
 const [getFormInternal, setFormInternal] = createContext<FormContextValue>();

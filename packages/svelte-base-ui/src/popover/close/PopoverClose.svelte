@@ -43,10 +43,7 @@
 
   const componentState: PopoverCloseState = {};
 
-  const internalProps = $derived([
-    { onclick: handleClick },
-    (props: Record<PropertyKey, any>) => getButtonProps(props),
-  ]);
+  const internalProps = $derived([{ onclick: handleClick }]);
 </script>
 
 <Render
@@ -58,6 +55,7 @@
   bind:ref
   attachment={buttonAttachment}
   {internalProps}
+  wrapProps={getButtonProps}
   externalProps={restProps}
 >
   {@render children?.()}

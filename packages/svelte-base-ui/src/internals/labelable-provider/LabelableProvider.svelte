@@ -25,32 +25,36 @@
   const registrations = new Map<symbol, string | null>();
 
   function registerControlId(source: symbol, nextId: string | null | undefined): void {
-    if (nextId === undefined) {
-      registrations.delete(source);
-    } else {
-      registrations.set(source, nextId);
-    }
+    untrack(() => {
+      if (nextId === undefined) {
+        registrations.delete(source);
+      } else {
+        registrations.set(source, nextId);
+      }
 
-    if (registrations.size === 0) {
-      return;
-    }
-
-    let nextControlId: string | null | undefined;
-    for (const id of registrations.values()) {
-      if (id === controlIdState) {
+      if (registrations.size === 0) {
         return;
       }
-      if (nextControlId === undefined) {
-        nextControlId = id;
+
+      let nextControlId: string | null | undefined;
+      for (const id of registrations.values()) {
+        if (id === controlIdState) {
+          return;
+        }
+        if (nextControlId === undefined) {
+          nextControlId = id;
+        }
       }
-    }
-    controlIdState = nextControlId;
+      controlIdState = nextControlId;
+    });
   }
 
   function resetControlId(): void {
-    if (registrations.size === 0) {
-      controlIdState = defaultId;
-    }
+    untrack(() => {
+      if (registrations.size === 0) {
+        controlIdState = defaultId;
+      }
+    });
   }
 
   function getDescriptionProps(externalProps: HTMLProps = {}): HTMLProps {
@@ -80,7 +84,12 @@
       return messageIds;
     },
     setMessageIds(updater) {
-      messageIds = updater(messageIds);
+      untrack(() => {
+        const next = updater(messageIds);
+        if (next !== messageIds) {
+          messageIds = next;
+        }
+      });
     },
     getDescriptionProps,
   });

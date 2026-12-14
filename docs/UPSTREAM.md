@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 8 / 44
+- **Public Exports Ported:** 17 / 44
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -24,8 +24,8 @@
 | `./accordion` | Pending | 6 (44 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
 | `./alert-dialog` | Pending | 2 (10 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./autocomplete` | Pending | 4 (98 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
-| `./avatar` | Pending | 4 (44 cases, 2 browser) | 0 (0 cases, 0 browser) | No |
-| `./button` | Pending | 2 (9 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
+| `./avatar` | Ported | 4 (44 cases, 2 browser) | 1 (3 cases, 0 browser) | Yes |
+| `./button` | Ported | 2 (9 cases, 1 browser) | 1 (3 cases, 0 browser) | Yes |
 | `./checkbox` | Pending | 3 (95 cases, 2 browser) | 0 (0 cases, 0 browser) | No |
 | `./checkbox-group` | Pending | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./collapsible` | Pending | 4 (51 cases, 2 browser) | 0 (0 cases, 0 browser) | No |
@@ -35,25 +35,25 @@
 | `./dialog` | Pending | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
 | `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./drawer` | Pending | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
-| `./field` | Pending | 9 (163 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
-| `./fieldset` | Pending | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
-| `./form` | Pending | 2 (35 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
-| `./input` | Pending | 2 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./field` | Ported | 9 (163 cases, 4 browser) | 1 (6 cases, 0 browser) | Yes |
+| `./fieldset` | Ported | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | Yes |
+| `./form` | Ported | 2 (35 cases, 0 browser) | 0 (0 cases, 0 browser) | Yes |
+| `./input` | Ported | 2 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | Yes |
 | `./menu` | Pending | 41 (488 cases, 18 browser) | 0 (0 cases, 0 browser) | No |
 | `./menubar` | Pending | 1 (41 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (11 cases, 0 browser) | No |
-| `./meter` | Pending | 5 (22 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
+| `./meter` | Ported | 5 (22 cases, 1 browser) | 1 (1 cases, 0 browser) | Yes |
 | `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
 | `./number-field` | Pending | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
 | `./otp-field` | Pending | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
 | `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (7 cases, 1 browser) | Yes |
 | `./preview-card` | Pending | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | No |
-| `./progress` | Pending | 5 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
+| `./progress` | Ported | 5 (20 cases, 1 browser) | 1 (2 cases, 0 browser) | Yes |
 | `./radio` | Pending | 3 (15 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./radio-group` | Pending | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | No |
 | `./scroll-area` | Pending | 6 (96 cases, 6 browser) | 0 (0 cases, 0 browser) | No |
 | `./select` | Pending | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | No |
-| `./separator` | Pending | 1 (1 cases, 0 browser) | 0 (0 cases, 0 browser) | No |
+| `./separator` | Ported | 1 (1 cases, 0 browser) | 1 (2 cases, 0 browser) | Yes |
 | `./slider` | Pending | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | No |
 | `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | Yes |
 | `./tabs` | Pending | 5 (139 cases, 4 browser) | 0 (0 cases, 0 browser) | No |

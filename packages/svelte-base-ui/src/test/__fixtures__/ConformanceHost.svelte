@@ -2,8 +2,8 @@
   import type { Component } from 'svelte';
 
   export interface ConformanceHostProps {
-    component: Component<any>;
-    wrapper?: Component<any> | undefined;
+    component: Component<any, any, any>;
+    wrapper?: Component<any, any, any> | undefined;
     wrapperProps?: Record<string, any> | undefined;
     componentProps?: Record<string, any> | undefined;
     useRenderSnippet?: boolean | undefined;
@@ -32,9 +32,13 @@
 
 {#snippet customRender(props: Record<string, any>, state: any)}
   {@const _track = onState?.(state)}
-  <svelte:element this={renderTag} data-custom-render="" {...props}>
-    Custom Render
-  </svelte:element>
+  {#if renderTag === 'input' || renderTag === 'img'}
+    <svelte:element this={renderTag} data-custom-render="" {...props} />
+  {:else}
+    <svelte:element this={renderTag} data-custom-render="" {...props}>
+      Custom Render
+    </svelte:element>
+  {/if}
 {/snippet}
 
 {#if Wrapper}

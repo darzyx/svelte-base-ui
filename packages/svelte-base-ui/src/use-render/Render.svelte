@@ -2,50 +2,29 @@
   lang="ts"
   generics="State extends Record<string, any> = Record<string, any>, El extends Element = HTMLElement"
 >
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack } from 'svelte';
   import { createAttachmentKey, type Attachment } from 'svelte/attachments';
-  import type {
-    ClassProp,
-    ElementTagName,
-    RenderSnippet,
-    StyleProp,
-  } from '../types/index.js';
-  import {
-    getStateAttributesProps,
-    type StateAttributesMapping,
-  } from '../internals/getStateAttributesProps.js';
+  import { getStateAttributesProps } from '../internals/getStateAttributesProps.js';
   import { mergePropsN } from '../merge-props/index.js';
   import { resolveClassProp, resolveStyleProp } from '../utils/style.js';
+  import type { RenderProps } from './types.js';
 
-  export interface RenderProps<
-    S extends Record<string, any> = Record<string, any>,
-    E extends Element = HTMLElement,
-  > {
-    defaultTagName?: ElementTagName | undefined;
-    render?: RenderSnippet<Record<string, any>, S> | undefined;
-    state?: S | undefined;
-    stateAttributesMapping?: StateAttributesMapping<S> | undefined;
-    class?: ClassProp<S> | undefined;
-    style?: StyleProp<S> | undefined;
-    ref?: E | null | undefined;
-    onRef?: ((node: E | null) => void) | undefined;
-    /**
-     * Internal Base UI props objects/getters merged before user props.
-     */
-    internalProps?: Array<Record<PropertyKey, any> | ((props: Record<PropertyKey, any>) => Record<PropertyKey, any>) | undefined> | undefined;
-    /**
-     * External user rest props merged after internal props (rightmost precedence).
-     */
-    externalProps?: Record<PropertyKey, any> | undefined;
-    /**
-     * Stable attachment function(s) created once at component init.
-     * Attached via a stable Symbol key created once per Render instance so reactive prop
-     * updates never tear down and re-run attachments (ADR 003).
-     */
-    attachment?: Attachment<E> | undefined;
-    enabled?: boolean | undefined;
-    children?: Snippet | undefined;
-  }
+  const VOID_ELEMENTS = new Set([
+    'area',
+    'base',
+    'br',
+    'col',
+    'embed',
+    'hr',
+    'img',
+    'input',
+    'link',
+    'meta',
+    'param',
+    'source',
+    'track',
+    'wbr',
+  ]);
 
   let {
     defaultTagName = 'div',
@@ -58,12 +37,12 @@
     onRef,
     internalProps = [],
     externalProps,
+    wrapProps,
     attachment,
     enabled = true,
     children,
   }: RenderProps<State, El> = $props();
 
-  // Created ONCE per component instance so Svelte 5 `{@attach}` never tears down on state changes.
   const refAttachmentKey = createAttachmentKey();
   const refAttachment: Attachment<El> = (node) => {
     untrack(() => {
@@ -87,6 +66,8 @@
     };
   };
 
+  const isVoidElement = $derived(VOID_ELEMENTS.has(String(defaultTagName)));
+
   const mergedProps = $derived.by(() => {
     if (!enabled) {
       return {};
@@ -109,18 +90,22 @@
       trailingProps.style = resolvedStyle;
     }
 
-    return mergePropsN([
+    const baseMerged = mergePropsN([
       stateAttributes,
       ...internalProps,
       externalProps,
       trailingProps,
     ]);
+
+    return wrapProps ? wrapProps(baseMerged) : baseMerged;
   });
 </script>
 
 {#if enabled}
   {#if render}
     {@render render(mergedProps, componentState)}
+  {:else if isVoidElement}
+    <svelte:element this={defaultTagName} {...mergedProps} />
   {:else}
     <svelte:element this={defaultTagName} {...mergedProps}>
       {@render children?.()}

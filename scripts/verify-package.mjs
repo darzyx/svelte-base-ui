@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-let raw = '';
+let raw;
 try {
   raw = execFileSync(
     'pnpm',

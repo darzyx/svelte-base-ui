@@ -23,6 +23,11 @@ export interface RenderProps<
       >
     | undefined;
   externalProps?: Record<PropertyKey, any> | undefined;
+  /**
+   * Optional post-merge wrapper (e.g. `getButtonProps` from `createButton`) that runs after
+   * `externalProps` so disabled guards wrap consumer handlers while preserving `preventBaseUIHandler`.
+   */
+  wrapProps?: ((props: Record<PropertyKey, any>) => Record<PropertyKey, any>) | undefined;
   attachment?: Attachment<E> | undefined;
   enabled?: boolean | undefined;
   children?: Snippet | undefined;

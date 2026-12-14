@@ -234,7 +234,6 @@
       onblur: handleRootBlur,
       onclick: handleRootClick,
     },
-    (props: Record<PropertyKey, any>) => getButtonProps(props),
     (props: Record<PropertyKey, any>) => labelableContext.getDescriptionProps(props),
     (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(props),
   ]);
@@ -253,6 +252,7 @@
   }}
   attachment={buttonAttachment}
   {internalProps}
+  wrapProps={getButtonProps}
   externalProps={restProps}
 >
   {@render children?.()}
