@@ -16,7 +16,7 @@
     itemToStringValue,
     autoHighlight = false,
     highlightItemOnHover = true,
-    openOnInputClick = true,
+    openOnInputClick = false,
     inline = false,
     name,
     id,

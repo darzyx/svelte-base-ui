@@ -29,7 +29,7 @@
 
   const selected = $derived(store.isSelected(value));
   const disabled = $derived(disabledProp || store.disabled);
-  const highlighted = $derived(itemElement !== null && store.highlightedElement === itemElement);
+  const highlighted = $derived(store.isHighlighted(itemElement));
   const transition = createTransitionStatus(() => selected);
 
   setComboboxItemContext({

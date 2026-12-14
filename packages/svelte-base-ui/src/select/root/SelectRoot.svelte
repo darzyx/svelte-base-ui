@@ -1,10 +1,15 @@
 <script lang="ts" generics="Value = any, Multiple extends boolean = false">
   import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import { defaultItemEquality } from '../../internals/itemEquality.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import {
+    createRegisterFieldControl,
+    useFieldRootContext,
+  } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import { createLabelableId } from '../../internals/labelable-provider/index.js';
   import { visuallyHiddenInput } from '../../utils/visuallyHidden.js';
@@ -94,12 +99,13 @@
     modal: () => modal,
     highlightItemOnHover: () => highlightItemOnHover,
     floatingId: () => `${generatedId}-popup`,
+    triggerId: () => labelableId(),
     onValueChange(nextVal, details) {
       onValueChange?.(nextVal, details);
     },
     commitValue(nextVal) {
       valueState.set(nextVal);
-      fieldCtx.setDirty(nextVal !== fieldCtx.validityData.initialValue);
+      fieldCtx.setDirty(!defaultItemEquality(nextVal, fieldCtx.validityData.initialValue));
       fieldCtx.setFilled(
         multiple ? Array.isArray(nextVal) && nextVal.length > 0 : nextVal !== null && nextVal !== undefined && nextVal !== '',
       );
@@ -159,13 +165,36 @@
     existingTree ? undefined : store.floatingTreeRoot,
   );
 
+  const fieldControlRef: { current: HTMLElement | null } = { current: null };
+  $effect.pre(() => {
+    fieldControlRef.current = store.triggerElement;
+  });
+
+  createRegisterFieldControl({
+    controlRef: fieldControlRef,
+    id: () => labelableId(),
+    name: () => name,
+    value: () => valueState.current,
+  });
+
+  const hiddenInputAttachment: Attachment<HTMLInputElement> = (node) => {
+    fieldCtx.validation.inputRef.current = node;
+    return () => {
+      if (fieldCtx.validation.inputRef.current === node) {
+        fieldCtx.validation.inputRef.current = null;
+      }
+    };
+  };
+
   setSelectRootContext(store);
 
   const hiddenStyle = serializeStyle(visuallyHiddenInput);
+  const showHiddenInput = $derived(Boolean(name || required || fieldCtx.name));
   const serializedValues = $derived.by(() => {
     const val = valueState.current;
     if (multiple) {
-      return Array.isArray(val) ? val.map((v) => store.getSerializedValue(v)) : [];
+      if (!Array.isArray(val) || val.length === 0) return [''];
+      return val.map((v) => store.getSerializedValue(v));
     }
     if (val === null || val === undefined) return [''];
     return [store.getSerializedValue(val)];
@@ -192,18 +221,21 @@
   </FloatingTree>
 {/if}
 
-{#if name}
+{#if showHiddenInput}
   {#each serializedValues as serialized, i (i)}
     <input
+      {@attach i === 0 ? hiddenInputAttachment : undefined}
       type="text"
-      id={i === 0 ? `${labelableId()}-hidden-input` : undefined}
       {name}
       value={serialized}
       {disabled}
-      {required}
-      readonly
+      required={i === 0 ? required : undefined}
       tabindex={-1}
       aria-hidden="true"
+      onfocus={() => store.triggerElement?.focus()}
+      oninput={(e) => {
+        (e.currentTarget as HTMLInputElement).value = serialized;
+      }}
       style={hiddenStyle}
     />
   {/each}

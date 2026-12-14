@@ -20,6 +20,7 @@
     align = 'center',
     sideOffset = 0,
     alignOffset = 0,
+    alignItemWithTrigger = true,
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
     collisionAvoidance = {
@@ -56,7 +57,10 @@
     positionMethod: () => positionMethod,
     side: () => side,
     align: () => align,
-    sideOffset: () => sideOffset,
+    sideOffset: () =>
+      alignItemWithTrigger && sideOffset === 0
+        ? ({ anchor: anchorRect }) => -anchorRect.height
+        : sideOffset,
     alignOffset: () => alignOffset,
     collisionBoundary: () => collisionBoundary,
     collisionPadding: () => collisionPadding,

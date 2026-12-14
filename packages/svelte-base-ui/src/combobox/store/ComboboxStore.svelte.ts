@@ -8,6 +8,7 @@ import { stringifyAsLabel, stringifyAsValue } from '../../internals/serializeVal
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
 import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
+import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
 import {
   isComboboxItemCollection,
   isGroupedItems,
@@ -55,6 +56,7 @@ export interface ComboboxStoreOptions {
   limit: () => number;
   floatingId: () => string;
   inputId: () => string;
+  name: () => string | undefined;
   onValueChange: (
     value: any,
     eventDetails: ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>>,
@@ -91,8 +93,9 @@ export class ComboboxStore {
   #items: ComboboxOptionEntry[] = [];
   #itemsDirty = false;
   #mountedItemCount = $state(0);
-  #highlightedElement = $state.raw<HTMLElement | null>(null);
+  #highlight = new HighlightTracker();
   #highlightedId = $state<string | undefined>(undefined);
+  #hasEditedInput = $state(false);
 
   readonly #defaultFilter = getFilter();
 
@@ -178,6 +181,10 @@ export class ComboboxStore {
 
   get inputId(): string {
     return this.#options.inputId();
+  }
+
+  get name(): string | undefined {
+    return this.#options.name();
   }
 
   get inputElement(): HTMLInputElement | null {
@@ -284,7 +291,11 @@ export class ComboboxStore {
   }
 
   get highlightedElement(): HTMLElement | null {
-    return this.#highlightedElement;
+    return this.#highlight.current;
+  }
+
+  isHighlighted(el: HTMLElement | null): boolean {
+    return this.#highlight.isHighlighted(el);
   }
 
   get highlightedId(): string | undefined {
@@ -315,7 +326,15 @@ export class ComboboxStore {
     const filterProp = this.#options.filter();
     const limit = this.#options.limit();
 
-    if (filterProp === null || !query) {
+    // In single-select Combobox, reopening with the selected item's label shows all options until edited
+    const skipFilterForSelectedLabel =
+      !this.freeSolo &&
+      !this.multiple &&
+      !this.#hasEditedInput &&
+      this.value != null &&
+      query === this.getItemLabel(this.value);
+
+    if (filterProp === null || !query || skipFilterForSelectedLabel) {
       if (limit > 0 && !isGroupedItems(raw)) {
         return raw.slice(0, limit);
       }
@@ -421,24 +440,64 @@ export class ComboboxStore {
     next: string,
     reason: ComboboxRootChangeEventReason = REASONS.inputChange,
     event?: Event,
-  ): void {
+  ): boolean {
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       reason,
       event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
     );
     this.#options.onInputValueChange(next, details);
-    if (!details.isCanceled) {
-      this.#options.commitInputValue(next);
-      if (this.freeSolo) {
-        const valDetails = createChangeEventDetails<ComboboxRootChangeEventReason>(
-          reason,
-          event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
-        );
-        this.#options.onValueChange(next, valDetails);
-        if (!valDetails.isCanceled) {
-          this.#options.commitValue(next);
-        }
+    if (details.isCanceled) {
+      return false;
+    }
+    if (reason === REASONS.inputChange) {
+      untrack(() => {
+        this.#hasEditedInput = true;
+      });
+    }
+    this.#options.commitInputValue(next);
+    if (this.freeSolo) {
+      const valDetails = createChangeEventDetails<ComboboxRootChangeEventReason>(
+        reason,
+        event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+      );
+      this.#options.onValueChange(next, valDetails);
+      if (!valDetails.isCanceled) {
+        this.#options.commitValue(next);
       }
+    } else if (
+      !this.multiple &&
+      next === '' &&
+      (reason === REASONS.inputChange || reason === REASONS.inputClear) &&
+      this.value !== null &&
+      this.value !== undefined
+    ) {
+      const clearDetails = createChangeEventDetails<ComboboxRootChangeEventReason>(
+        reason,
+        event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+      );
+      this.#options.onValueChange(null, clearDetails);
+      if (!clearDetails.isCanceled) {
+        this.#options.commitValue(null);
+      }
+    }
+    return true;
+  }
+
+  syncInputToSelectedValue(
+    reason: ComboboxRootChangeEventReason = REASONS.none,
+    event?: Event,
+  ): void {
+    if (this.freeSolo) return;
+    const targetText = this.multiple
+      ? ''
+      : this.value != null
+        ? this.getItemLabel(this.value)
+        : '';
+    untrack(() => {
+      this.#hasEditedInput = false;
+    });
+    if (this.inputValue !== targetText) {
+      this.setInputValue(targetText, reason, event);
     }
   }
 
@@ -476,6 +535,9 @@ export class ComboboxStore {
     this.#options.onValueChange(nextValue, details);
     if (!details.isCanceled) {
       this.#options.commitValue(nextValue);
+      untrack(() => {
+        this.#hasEditedInput = false;
+      });
       if (this.multiple) {
         this.setInputValue('', REASONS.itemPress, event);
       } else {
@@ -547,8 +609,8 @@ export class ComboboxStore {
       if (idx !== -1) this.#items.splice(idx, 1);
       untrack(() => {
         this.#mountedItemCount = this.#items.length;
-        if (this.#highlightedElement === entry.element) {
-          this.#highlightedElement = null;
+        if (this.#highlight.current === entry.element) {
+          this.#highlight.set(null);
           this.#highlightedId = undefined;
         }
       });
@@ -561,8 +623,8 @@ export class ComboboxStore {
   }
 
   setHighlightedEntry(entry: ComboboxOptionEntry | null): void {
+    this.#highlight.set(entry?.element ?? null);
     untrack(() => {
-      this.#highlightedElement = entry?.element ?? null;
       this.#highlightedId = entry?.id;
     });
     if (entry?.element) {
@@ -584,8 +646,9 @@ export class ComboboxStore {
       this.setHighlightedEntry(enabled[enabled.length - 1]!);
       return;
     }
-    const currentIdx = this.#highlightedElement
-      ? enabled.findIndex((i) => i.element === this.#highlightedElement)
+    const current = this.#highlight.current;
+    const currentIdx = current
+      ? enabled.findIndex((i) => i.element === current)
       : -1;
     let nextIdx: number;
     if (currentIdx === -1) {
@@ -597,16 +660,17 @@ export class ComboboxStore {
   }
 
   selectHighlighted(event?: Event): boolean {
-    if (!this.#highlightedElement) return false;
-    const entry = this.#items.find((i) => i.element === this.#highlightedElement);
+    const current = this.#highlight.current;
+    if (!current) return false;
+    const entry = this.#items.find((i) => i.element === current);
     if (!entry || entry.isDisabled()) return false;
     this.selectItem(entry.getValue(), event);
     return true;
   }
 
   clearAfterUnmount(): void {
+    this.#highlight.set(null);
     untrack(() => {
-      this.#highlightedElement = null;
       this.#highlightedId = undefined;
       this.#preventUnmountingOnClose = false;
     });
@@ -618,7 +682,7 @@ export class ComboboxStore {
       preventUnmountOnClose?: () => void;
     },
   ): void => {
-    if (nextOpen && (this.disabled || this.readOnly)) {
+    if (nextOpen && this.disabled) {
       return;
     }
 
@@ -634,8 +698,13 @@ export class ComboboxStore {
 
     if (nextOpen) {
       this.#preventUnmountingOnClose = false;
-    } else if (shouldPreventUnmount()) {
-      this.#preventUnmountingOnClose = true;
+    } else {
+      if (shouldPreventUnmount()) {
+        this.#preventUnmountingOnClose = true;
+      }
+      if (!this.freeSolo && details.reason !== REASONS.itemPress) {
+        this.syncInputToSelectedValue(details.reason, details.event);
+      }
     }
 
     this.#options.commitOpen(nextOpen);

@@ -5,6 +5,7 @@
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { contains } from '../../floating/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
@@ -12,6 +13,7 @@
   import type { SelectTriggerProps, SelectTriggerState } from '../types.js';
 
   let {
+    id: idProp,
     disabled: disabledProp = false,
     nativeButton = true,
     class: classProp,
@@ -35,7 +37,7 @@
   });
 
   function onclick(event: MouseEvent): void {
-    if (disabled || store.readOnly) return;
+    if (disabled) return;
     store.setOpen(
       !store.open,
       createChangeEventDetails(REASONS.triggerPress, event, event.currentTarget as HTMLElement),
@@ -43,7 +45,7 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (disabled || store.readOnly) return;
+    if (disabled) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!store.open) {
@@ -59,7 +61,14 @@
     fieldCtx.setFocused(true);
   }
 
-  function onblur(): void {
+  function onblur(event: FocusEvent): void {
+    const next = event.relatedTarget as Element | null;
+    if (
+      contains(store.popupElement, next) ||
+      contains(store.positionerElement, next)
+    ) {
+      return;
+    }
     fieldCtx.setFocused(false);
     fieldCtx.setTouched(true);
     if (fieldCtx.validationMode === 'onBlur') {
@@ -94,6 +103,7 @@
 
   const renderProps = $derived([
     {
+      id: idProp ?? store.triggerId,
       type: nativeButton ? 'button' : undefined,
       role: 'combobox',
       'aria-haspopup': 'listbox' as const,

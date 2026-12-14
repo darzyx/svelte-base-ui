@@ -8,6 +8,7 @@ import { stringifyAsLabel, stringifyAsValue } from '../../internals/serializeVal
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
 import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
+import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
 import type {
   SelectItemsProp,
   SelectRootChangeEventDetails,
@@ -37,6 +38,7 @@ export interface SelectStoreOptions {
   modal: () => boolean;
   highlightItemOnHover: () => boolean;
   floatingId: () => string;
+  triggerId: () => string;
   onValueChange: (value: any, eventDetails: ReturnType<typeof createChangeEventDetails<SelectRootChangeEventReason>>) => void;
   commitValue: (value: any) => void;
   onOpenChange: (open: boolean, eventDetails: SelectRootChangeEventDetails) => void;
@@ -65,7 +67,8 @@ export class SelectStore {
   // O(1) highlight keyed by element identity + lazy sort
   #items: SelectOptionEntry[] = [];
   #itemsDirty = false;
-  #highlightedElement = $state.raw<HTMLElement | null>(null);
+  #highlight = new HighlightTracker();
+  #isTyping = false;
   // Reactive registry of mounted item labels (value -> label) for <Select.Value>
   #registeredLabels = new SvelteMap<any, string>();
 
@@ -127,6 +130,18 @@ export class SelectStore {
 
   get floatingId(): string {
     return this.#options.floatingId();
+  }
+
+  get triggerId(): string {
+    return this.#options.triggerId();
+  }
+
+  get isTyping(): boolean {
+    return this.#isTyping;
+  }
+
+  setIsTyping(typing: boolean): void {
+    this.#isTyping = typing;
   }
 
   get triggerElement(): HTMLElement | null {
@@ -225,13 +240,15 @@ export class SelectStore {
   }
 
   get highlightedElement(): HTMLElement | null {
-    return this.#highlightedElement;
+    return this.#highlight.current;
+  }
+
+  isHighlighted(el: HTMLElement | null): boolean {
+    return this.#highlight.isHighlighted(el);
   }
 
   setHighlightedElement(el: HTMLElement | null, focus = false): void {
-    untrack(() => {
-      this.#highlightedElement = el;
-    });
+    this.#highlight.set(el);
     if (focus && el) {
       el.focus({ preventScroll: false });
       el.scrollIntoView?.({ block: 'nearest' });
@@ -356,11 +373,9 @@ export class SelectStore {
     return () => {
       const idx = this.#items.indexOf(entry);
       if (idx !== -1) this.#items.splice(idx, 1);
-      untrack(() => {
-        if (this.#highlightedElement === entry.element) {
-          this.#highlightedElement = null;
-        }
-      });
+      if (this.#highlight.current === entry.element) {
+        this.#highlight.set(null);
+      }
     };
   }
 
@@ -382,9 +397,10 @@ export class SelectStore {
   }
 
   getActiveIndex(): number | null {
-    if (!this.#highlightedElement) return null;
+    const current = this.#highlight.current;
+    if (!current) return null;
     this.#ensureSorted();
-    const idx = this.#items.findIndex((i) => i.element === this.#highlightedElement);
+    const idx = this.#items.findIndex((i) => i.element === current);
     return idx === -1 ? null : idx;
   }
 
@@ -414,8 +430,9 @@ export class SelectStore {
       this.setHighlightedElement(enabled[enabled.length - 1]!.element, focus);
       return;
     }
-    const currentIdx = this.#highlightedElement
-      ? enabled.findIndex((i) => i.element === this.#highlightedElement)
+    const current = this.#highlight.current;
+    const currentIdx = current
+      ? enabled.findIndex((i) => i.element === current)
       : -1;
     let nextIdx: number;
     if (currentIdx === -1) {
@@ -427,8 +444,9 @@ export class SelectStore {
   }
 
   clearAfterUnmount(): void {
+    this.#highlight.set(null);
+    this.#isTyping = false;
     untrack(() => {
-      this.#highlightedElement = null;
       this.#preventUnmountingOnClose = false;
     });
   }
@@ -439,7 +457,7 @@ export class SelectStore {
       preventUnmountOnClose?: () => void;
     },
   ): void => {
-    if (nextOpen && (this.disabled || this.readOnly)) {
+    if (nextOpen && this.disabled) {
       return;
     }
 

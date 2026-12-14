@@ -25,7 +25,7 @@
 
   const selected = $derived(store.isSelected(value));
   const disabled = $derived(disabledProp || store.disabled);
-  const highlighted = $derived(itemElement !== null && store.highlightedElement === itemElement);
+  const highlighted = $derived(store.isHighlighted(itemElement));
   const transition = createTransitionStatus(() => selected);
 
   setSelectItemContext({
@@ -56,7 +56,7 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (disabled) return;
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === 'Enter' || (event.key === ' ' && !store.isTyping)) {
       event.preventDefault();
       store.selectItem(value, event);
     }

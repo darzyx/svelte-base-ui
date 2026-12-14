@@ -27,16 +27,23 @@
   const id = $derived(idProp ?? store.inputId);
 
   function oninput(event: Event): void {
-    if (disabled || store.readOnly) return;
+    if (disabled || store.readOnly) {
+      (event.currentTarget as HTMLInputElement).value = store.inputValue;
+      return;
+    }
     const target = event.currentTarget as HTMLInputElement;
-    store.setInputValue(target.value, REASONS.inputChange, event);
+    const accepted = store.setInputValue(target.value, REASONS.inputChange, event);
+    if (!accepted) {
+      target.value = store.inputValue;
+      return;
+    }
     if (!store.open && !store.inline) {
       store.setOpen(true, createChangeEventDetails(REASONS.inputChange, event, target));
     }
   }
 
   function onclick(event: MouseEvent): void {
-    if (disabled || store.readOnly) return;
+    if (disabled) return;
     if (store.openOnInputClick && !store.open && !store.inline) {
       store.setOpen(
         true,
@@ -137,11 +144,17 @@
     const input = node as HTMLInputElement;
     untrack(() => {
       store.setInputElement(input);
+      if (store.freeSolo) {
+        fieldCtx.validation.inputRef.current = input;
+      }
     });
     return () => {
       untrack(() => {
         if (store.inputElement === input) {
           store.setInputElement(null);
+        }
+        if (store.freeSolo && fieldCtx.validation.inputRef.current === input) {
+          fieldCtx.validation.inputRef.current = null;
         }
       });
     };
@@ -161,10 +174,11 @@
       id,
       type: 'text',
       role: 'combobox',
+      name: store.freeSolo ? store.name : undefined,
       value: store.inputValue,
       disabled,
       readonly: store.readOnly,
-      required: store.required,
+      required: store.freeSolo ? store.required : undefined,
       autocomplete: 'off',
       autocorrect: 'off',
       autocapitalize: 'none',

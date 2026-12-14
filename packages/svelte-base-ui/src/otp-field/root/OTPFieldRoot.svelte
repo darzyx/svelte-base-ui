@@ -101,7 +101,7 @@
   let rootEl = $state.raw<HTMLElement | null>(null);
   let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
   const fieldControlRef: { current: HTMLElement | null } = { current: null };
-  const registeredInputs = $state<HTMLInputElement[]>([]);
+  let registeredInputs = $state.raw<HTMLInputElement[]>([]);
   let renderSlotCounter = 0;
 
   function assignRenderIndex(): number {
@@ -277,21 +277,18 @@
     return index === 0 ? baseId : `${baseId}-${index + 1}`;
   }
 
-  function sortInputs(): void {
-    registeredInputs.sort((a, b) => {
-      if (a === b) return 0;
-      const pos = a.compareDocumentPosition(b);
-      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-      return 0;
-    });
+  function compareDomOrder(a: HTMLInputElement, b: HTMLInputElement): number {
+    if (a === b) return 0;
+    const pos = a.compareDocumentPosition(b);
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return 0;
   }
 
   function registerInput(element: HTMLInputElement) {
     untrack(() => {
       if (!registeredInputs.includes(element)) {
-        registeredInputs.push(element);
-        sortInputs();
+        registeredInputs = [...registeredInputs, element].sort(compareDomOrder);
       }
     });
     return {
@@ -301,9 +298,8 @@
       },
       unregister: () => {
         untrack(() => {
-          const idx = registeredInputs.indexOf(element);
-          if (idx !== -1) {
-            registeredInputs.splice(idx, 1);
+          if (registeredInputs.includes(element)) {
+            registeredInputs = registeredInputs.filter((el) => el !== element);
           }
         });
       },

@@ -55,6 +55,9 @@
     enabled: () => store.open && !store.disabled,
     listRef: () => store.getItemLabels(),
     activeIndex: () => store.getActiveIndex(),
+    onTypingChange(typing) {
+      store.setIsTyping(typing);
+    },
     onMatch(index) {
       store.highlightIndex(index, true);
     },

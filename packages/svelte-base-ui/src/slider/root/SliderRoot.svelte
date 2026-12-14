@@ -115,7 +115,7 @@
   let pressedThumbCenterOffset: number | null = null;
   let pressedValues: readonly number[] | null = null;
 
-  const registeredThumbs = $state<HTMLElement[]>([]);
+  let registeredThumbs = $state.raw<HTMLElement[]>([]);
   const thumbInputs = new Map<number, HTMLInputElement>();
   let thumbRenderCounter = 0;
 
@@ -225,21 +225,18 @@
     }
   }
 
-  function sortThumbs(): void {
-    registeredThumbs.sort((a, b) => {
-      if (a === b) return 0;
-      const pos = a.compareDocumentPosition(b);
-      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
-      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
-      return 0;
-    });
+  function compareDomOrder(a: HTMLElement, b: HTMLElement): number {
+    if (a === b) return 0;
+    const pos = a.compareDocumentPosition(b);
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return 0;
   }
 
   function registerThumb(element: HTMLElement, explicitIndex?: number) {
     untrack(() => {
       if (!registeredThumbs.includes(element)) {
-        registeredThumbs.push(element);
-        sortThumbs();
+        registeredThumbs = [...registeredThumbs, element].sort(compareDomOrder);
       }
     });
     return {
@@ -252,9 +249,8 @@
       },
       unregister: () => {
         untrack(() => {
-          const idx = registeredThumbs.indexOf(element);
-          if (idx !== -1) {
-            registeredThumbs.splice(idx, 1);
+          if (registeredThumbs.includes(element)) {
+            registeredThumbs = registeredThumbs.filter((el) => el !== element);
           }
         });
       },
