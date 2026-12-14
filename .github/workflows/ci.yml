@@ -34,6 +34,7 @@ jobs:
       - run: pnpm test:ssr
       - run: pnpm build
       - run: pnpm test:package
+      - run: pnpm --filter @svelte-base-ui/playground check
 
   browser-tests:
     name: Playwright Browser Tests (${{ matrix.browser }})
