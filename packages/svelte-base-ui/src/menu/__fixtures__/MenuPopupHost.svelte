@@ -6,11 +6,13 @@
     scenario,
     ariaLabel,
     ariaLabelledBy,
+    finalFocus,
     onParentKeyDown,
   }: {
     scenario: string;
     ariaLabel?: string | undefined;
     ariaLabelledBy?: string | undefined;
+    finalFocus?: any;
     onParentKeyDown?: (event: KeyboardEvent) => void;
   } = $props();
 
@@ -121,6 +123,17 @@
       <Menu.Positioner>
         <Menu.Popup id="custom-menu-id">
           <Menu.Item>One</Menu.Item>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if scenario === 'final-focus'}
+  <Menu.Root>
+    <Menu.Trigger>Open</Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup {finalFocus}>
+          <Menu.Item>Close</Menu.Item>
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>

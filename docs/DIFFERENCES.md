@@ -2,7 +2,7 @@
 
 `svelte-base-ui` aims for full behavioral, accessibility, keyboard, ARIA, `data-*` attribute, and CSS custom property parity with [MUI Base UI](https://github.com/mui/base-ui) (`v1.9.0`, commit `ad7ecda5296b0295b41a51ecb01fce6204acd099`).
 
-Where Svelte 5 idioms provide a cleaner developer experience—or where an upstream bug is fixed—this document records every user-facing difference. Internal architectural notes live in [docs/decisions/](./decisions/).
+Where Svelte 5 idioms provide a cleaner developer experience—or where an upstream bug or cross-browser edge case is handled differently—this document records every user-facing difference. Internal architectural notes live in [docs/decisions/](./decisions/).
 
 ---
 
@@ -17,6 +17,7 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 - Instead of React element cloning (`render={<a />}`), every DOM-rendering part accepts a Svelte 5 `render` snippet: `render?: Snippet<[props: Record<string, any>, state: State]>`.
 - Internal refs, Floating UI wiring, and observers are attached via `createAttachmentKey()` inside `props`, so spreading `{...props}` in your snippet wires everything automatically.
 - `class` in `props` is always resolved to a `string` so custom child components receive a standard class string.
+- `Slider.Thumb` mounts its hidden range `<input>` alongside a custom `render` snippet and moves it into the rendered thumb element post-hydration (removing it cleanly if `render` toggles at runtime).
 
 ### 3. Two-Way Binding (`$bindable`) & Locking State
 - Stateful props support uncontrolled (`default*`), controlled (`value` + `on*Change`), and Svelte two-way binding (`bind:open`, `bind:value`, `bind:checked`, `bind:ref`).
@@ -38,7 +39,7 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 
 ### 6. Reactive `use*` Helpers
 - Public reactive helpers preserve Base UI's `use*` names (`useDirection`, `useToastManager`, `Combobox.useFilter`, `Combobox.useFilteredItems`, `useMediaQuery`) and return reactive Svelte 5 getter objects/classes. Do not destructure their return values if you want reactivity to stay live.
-- `useMediaQuery` wraps Svelte 5's built-in `MediaQuery` from `svelte/reactivity`.
+- `useMediaQuery` accepts either a static `string` or a reactive getter `() => string`, honors `noSsr` (defaulting to the SSR snapshot during hydration and syncing to `matchMedia` in `$effect` when `noSsr` is `false`), and uses Svelte 5's `MediaQuery` from `svelte/reactivity` for static client-only queries.
 
 ### 7. Type Exports
 - TypeScript does not merge namespace declarations with `.svelte` component default exports. Component types are exported as flat names (`DialogRootProps`, `DialogRootState`, `DialogRootChangeEventDetails`, etc.) alongside namespace re-exports from each entrypoint.
@@ -47,24 +48,31 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 - CSS transitions and animations (`data-starting-style`, `data-ending-style`, `getAnimations()`) are the primary supported animation mechanism, matching Base UI.
 - Because Svelte 5's `transition:` directives use the Web Animations API, `getAnimations()` can await compatible transitions, though complex custom JS `tick`-based Svelte transitions are not guaranteed to coordinate with `data-ending-style` unmount timing.
 
-### 9. Omitted React-Only & Unexported Internals
+### 9. Architecture & Omitted React-Only Internals
 - React-only shims (`useSyncExternalStore`, `fastHooks`, `safeReact`, `reactVersion`, `getReactElementRef`, `useRenderElement` React hook, `resolveValueLabel` React JSX rendering helper) are omitted. Non-JSX value serialization for `{ value, label }` objects is implemented directly in `internals/serializeValue.ts`.
 - Unexported `v1.9.0` temporal date-adapter internals (`./internals/temporal*`) are omitted because no public `v1.9.0` component uses them.
+- **List navigation & composite architecture:** Both `CompositeList` (`./internals/composite`) and `createListNavigation` + `gridNavigation` (`src/floating/interactions`) are ported as shared primitives with full upstream behavioral test suites. `Select`, `Menu`, and `Combobox` implement O(1) reactive per-item highlight signals directly in Svelte 5 rather than routing through `createListNavigation`, preserving upstream keyboard and ARIA semantics without O(n) re-renders.
+- **Runtime dependencies:** `@floating-ui/dom`, `@floating-ui/utils`, and `esm-env` (already a direct dependency of `svelte`, enabling warning-free `svelte-package` builds and bundler dead-code stripping of dev-only warnings).
 
 ### 10. Portal Tree Dismissal, ScrollArea Style Injection & Test Suite Parity
 - **Nested portal dismissal:** Upstream relies on React's synthetic event bubbling across React portals (`insideReactTree`) to distinguish presses inside nested popups from outside presses. `svelte-base-ui` combines unified `FloatingTree` / `FloatingNode` membership with a lightweight `portalTree` origin registry so both FloatingTree-coordinated popups and arbitrary nested DOM portals preserve upstream dismissal semantics cleanly.
 - **ScrollArea WebKit scrollbar rule:** `ScrollArea.Viewport` emits its CSP-aware `::-webkit-scrollbar { display: none }` stylesheet via `<svelte:head>` for SSR zero-flash (honoring both `CSPProvider.nonce` and `CSPProvider.disableStyleElements`) and also injects into Shadow DOM roots when mounted inside a `ShadowRoot`.
-- **1:1 upstream test suite parity & logged React-only omissions:** Every public component, all 7 upstream shared popup conformance harnesses (`describePopupConformance`, `describeDialogRootShared`, `describePopupFocusProps`, `describeDetachedTriggersConformance`, `describeViewportConformance`, `describePopupListConformance`, plus 3-engine Playwright browser `positioner`/`popup`/`viewport` conformance suites), `floating`, `internals`, and `utils` port upstream `v1.9.0` unit, SSR/hydration, and 3-engine Playwright browser tests (Chromium, WebKit, Firefox) 1:1. Only genuinely React-specific tests are omitted:
-  - React `<React.StrictMode>` double-effect/double-mount tests (`SelectGroupLabel`, `SelectRoot`, `ComboboxRoot`, `MenuFilterRoot.webkit`, `useItemRegistry`, `CompositeList` StrictMode assertions).
-  - React 17 `useId` fallback (`MenuFilterRoot.react17`, `useId.react17`) and React 19 `Activity` / `Suspense` / `react.lazy` / `captureOwnerStack` / `hydrateRoot` tests (`MenuFilterRoot`, `MenuSubmenuTrigger`, `TooltipRoot`, `TabsRoot`, `CollapsiblePanel`, `Toast`, `resolvePopupLabel`, `resolveRenderedId`).
+- **1:1 upstream test suite parity & logged omissions:** Every public component, all 7 upstream shared popup conformance harnesses (`describePopupConformance`, `describeDialogRootShared`, `describePopupFocusProps`, `describeDetachedTriggersConformance`, `describeViewportConformance`, `describePopupListConformance`, plus 3-engine Playwright browser `positioner`/`popup`/`viewport` conformance suites), `floating` (including `createListNavigation` & `gridNavigation`), `internals` (including `CompositeList`), and `utils` port upstream `v1.9.0` unit, SSR/hydration, and 3-engine Playwright browser tests (Chromium, WebKit, Firefox) 1:1. Logged omissions are strictly limited to:
+  - React `<React.StrictMode>` double-effect/double-mount tests (`SelectGroupLabel`, `SelectRoot`, `ComboboxRoot`, `MenuFilterRoot.webkit`, `useItemRegistry`).
+  - React 17 `useId` fallback (`MenuFilterRoot.react17`, `useId.react17`) and React 19 `Activity` / `Suspense` / `react.lazy` / `captureOwnerStack` / `hydrateRoot` tests (`CompositeList` Suspense test, `MenuFilterRoot`, `MenuSubmenuTrigger`, `TooltipRoot`, `TabsRoot`, `CollapsiblePanel`, `Toast`, `resolvePopupLabel`, `resolveRenderedId`).
   - React JSX element cloning / VNode inspection tests (`render={<... />}`, `forwardRef`, `React.Context.displayName`, `ReactStore` `useSyncedValues`, `createRenderer` internals) such as `useMenuFilterItem` VNode text checks, `NavigationMenuRootContext`, `SelectStore` `useSyncedValues`, and `ComboboxRootContext` split React perf contexts.
   - Unreleased upstream `internals/temporal-adapter-*` tests (not used by any public `v1.9.0` component) and `test/regressions` visual screenshot diffs (coupled to MUI Argos docs infra).
-  - Browser-engine conditionals (`skipIf`) mirror upstream browser/platform capability guards (WebKit/Gecko pointer-lock and touch-event quirks, Blink-only `onbeforematch` / click-after-pointerdown checks).
+  - **Conformance standalone hydration skips:** `describeConformance` marks standalone SSR hydration as skipped (`ctx.skip()`) for context-dependent child parts that require a parent Root; full parent+child hydration is verified in dedicated `*.ssr.test.ts` and root conformance suites.
+  - **Browser-engine conditionals (`skipIf`):** Mirror upstream engine/platform capability guards (WebKit/Gecko pointer-lock and touch-event quirks, Blink-only `onbeforematch` / click-after-pointerdown checks, WebKit-only stationary-mousemove tests).
   - Exact per-component test counts are mechanically generated in [docs/UPSTREAM.md](./UPSTREAM.md).
 
 ---
 
 ## Upstream Bug Fixes & Cross-Browser Hardening
 
-- **WebKit & Firefox `FloatingFocusManager` `restoreFocus` on focused node removal:** Unlike Chromium, WebKit and Firefox do not dispatch `focusout` when a focused element is removed from the DOM (for example, when removing a focused child on `pointerdown`). `FloatingFocusManager` adds a gated `MutationObserver` fallback when `restoreFocus` is enabled so focus is reliably restored to the popup / previous tabbable element across all three engines (covered by `FloatingFocusManager.browser.test.ts` and `PopoverRoot.browser.test.ts`).
+- **WebKit & Firefox `FloatingFocusManager` `restoreFocus` on focused node removal:** Unlike Chromium, WebKit and Firefox do not dispatch `focusout` when a focused element is removed from the DOM (for example, when removing a focused child on `pointerdown`). `FloatingFocusManager` adds a gated `MutationObserver` fallback when `restoreFocus` is enabled (clearing its tracked element once restored or when focus leaves the popup) so focus is reliably restored without later false restores (covered by `FloatingFocusManager.browser.test.ts` and `PopoverRoot.browser.test.ts`).
 - **Shadow DOM child-floating focus containment (`FloatingFocusManager`):** When focus moves into a child floating popup portaled inside an open `ShadowRoot`, the light-DOM `focusout` event's `relatedTarget` is retargeted to the shadow host element. `FloatingFocusManager` checks shadow-host containment against the active element inside the shadow root for child floating nodes as well as the current popup, preventing premature `focusOut` dismissal of parent menus/popups (covered by `MenuSubmenuTrigger.browser.test.ts` and `MenuFilterSubmenuRoot.test.ts`).
+- **`FloatingFocusManager` return-focus & `body` fallback:** Resets `preventReturnFocus` on open, suppresses return focus when dismissed by a native `blur`-originated `focusOut` (preventing focus yank on direct popup blur validation), and falls back to the reference element in `addPreviouslyFocusedElement` when `document.body` held focus prior to open.
+- **WebKit `Menu.Trigger` stationary-pointer layout-shift guard:** When opening a menu on `mousedown` synchronously shifts the trigger's layout before `mouseup` (e.g., inserting a sibling control before the trigger), releasing at the exact `mousedown` coordinates (recorded only when the `mousedown` fell inside the trigger's non-zero bounding rect) does not falsely emit `cancelOpen` (covered by `createTriggerFocusGuards.browser.test.ts` and `menu.test.ts`).
+- **`Toast.Viewport` hover-pause & focus guards:** Combines focus-guard navigation with `mouseover`/`mouseout` hover tracking for consistent pause/resume behavior across Chromium, WebKit, and Firefox.
+- **`Slider.Control` missed-`pointerup` guard:** Checks `event.isTrusted` when ending a drag on missed `pointerup` so synthetic pointer event sequences do not prematurely terminate active drags.

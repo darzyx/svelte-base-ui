@@ -39,8 +39,9 @@ describe('<Menu.Root /> (browser)', () => {
   afterEach(async () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
     cleanup();
-    // Wait out deferred 100ms scroll-lock release if a modal test ran
-    await waitMs(120);
+    await waitFor(() => {
+      expect(isScrollLocked(document)).toBe(false);
+    });
   });
 
   describe('hover opening', () => {
@@ -549,5 +550,97 @@ describe('<Menu.Root /> (browser)', () => {
       expect(alertDialogPopup.contains(document.activeElement)).toBe(true);
     });
     expect(menuPopup.contains(document.activeElement)).toBe(false);
+  });
+
+  it('closes the menu on click, drag outside, release', async () => {
+    const openChangeSpy = vi.fn();
+    render(MenuRootHost, {
+      props: { scenario: 'drag-outside-release', onOpenChange: openChangeSpy },
+    });
+
+    const trigger = screen.getByRole('button', { name: 'Toggle' });
+    const outside = screen.getByTestId('outside');
+
+    const triggerRect = trigger.getBoundingClientRect();
+    const outsideRect = outside.getBoundingClientRect();
+
+    fireEvent.mouseDown(trigger, {
+      button: 0,
+      clientX: triggerRect.left + triggerRect.width / 2,
+      clientY: triggerRect.top + triggerRect.height / 2,
+    });
+    await screen.findByTestId('menu');
+
+    fireEvent.mouseMove(outside, {
+      clientX: outsideRect.left + outsideRect.width / 2,
+      clientY: outsideRect.top + outsideRect.height / 2,
+    });
+    fireEvent.mouseUp(outside, {
+      button: 0,
+      clientX: outsideRect.left + outsideRect.width / 2,
+      clientY: outsideRect.top + outsideRect.height / 2,
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('menu')).toBeNull();
+    });
+
+    expect(openChangeSpy).toHaveBeenCalledTimes(2);
+    expect(openChangeSpy.mock.calls[0]?.[0]).toBe(true);
+    expect(openChangeSpy.mock.lastCall?.[0]).toBe(false);
+    expect(openChangeSpy.mock.lastCall?.[1]?.reason).toBe(REASONS.cancelOpen);
+  });
+
+  it('keeps the dialog open after a press-drag-release activation', async () => {
+    const dialogOpenChangeSpy = vi.fn();
+    render(MenuRootHost, {
+      props: { scenario: 'drag-release-dialog', onOpenChange: dialogOpenChangeSpy },
+    });
+
+    const trigger = screen.getByRole('button', { name: 'Open menu' });
+    const triggerRect = trigger.getBoundingClientRect();
+    fireEvent.mouseDown(trigger, {
+      button: 0,
+      clientX: triggerRect.left + triggerRect.width / 2,
+      clientY: triggerRect.top + triggerRect.height / 2,
+    });
+
+    const item = await screen.findByRole('menuitem', { name: 'Open dialog' });
+    // Legitimate component 200ms drag-release arming delay
+    await waitMs(220);
+
+    const itemRect = item.getBoundingClientRect();
+    fireEvent.mouseUp(item, {
+      button: 0,
+      clientX: itemRect.left + itemRect.width / 2,
+      clientY: itemRect.top + itemRect.height / 2,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dialog-popup')).toBeVisible();
+    });
+    await waitSingleFrame();
+    expect(screen.getByTestId('dialog-popup')).toBeVisible();
+    expect(dialogOpenChangeSpy.mock.calls.filter(([open]) => open === false)).toHaveLength(0);
+  });
+
+  it('keeps pending focus in a nested dialog when the pointer leaves the triggering menu item', async () => {
+    render(MenuRootHost, { props: { scenario: 'nested-dialog-pointer-leave' } });
+
+    await userEvent.click(screen.getByTestId('menu-trigger'));
+
+    const dialogTrigger = await screen.findByTestId('dialog-trigger');
+    fireEvent.click(dialogTrigger);
+    await waitSingleFrame();
+    fireEvent.pointerLeave(dialogTrigger, {
+      pointerType: 'mouse',
+      relatedTarget: document.body,
+    });
+
+    const dialogClose = await screen.findByTestId('dialog-close');
+    await waitFor(() => {
+      expect(dialogClose).toHaveFocus();
+    });
+    expect(screen.getByTestId('menu-popup').contains(document.activeElement)).toBe(false);
   });
 });

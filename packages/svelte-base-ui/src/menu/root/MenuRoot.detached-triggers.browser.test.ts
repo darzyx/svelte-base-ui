@@ -52,9 +52,9 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       });
 
       await userEvent.hover(trigger2, { force: true });
-      await waitFor(() => {
-        expect(screen.getByTestId('content').textContent).toBe('2');
-      });
+      await expect
+        .poll(() => screen.getByTestId('content').textContent, { interval: 10 })
+        .toBe('2');
 
       if (settleTriggerChange) {
         await waitFor(() => {
@@ -139,17 +139,17 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       });
 
       const positioner = screen.getByTestId('positioner');
-      await waitFor(() => {
-        expect(positioner.getAnimations().length).toBeGreaterThan(0);
-      });
+      await expect
+        .poll(() => positioner.getAnimations().length, { interval: 10 })
+        .toBeGreaterThan(0);
       const switchAnimations = positioner.getAnimations();
 
       await userEvent.hover(document.body, { force: true, position: { x: 1, y: 1 } });
-      await waitFor(() => {
-        expect(popup).toHaveAttribute('data-ending-style');
-      });
+      await expect
+        .poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 })
+        .toBe(true);
 
-      await Promise.all(switchAnimations.map((animation) => animation.finished));
+      await Promise.allSettled(switchAnimations.map((animation) => animation.finished));
 
       expect(screen.getByTestId('popup')).toBe(popup);
       expect(popup).toHaveAttribute('data-ending-style');

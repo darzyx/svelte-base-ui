@@ -26,6 +26,7 @@
     labelText = 'Test group',
     itemLabel,
     onItemClick,
+    onItemMouseDown,
     onItemKeyDown,
     onCheckedChange,
     onValueChange,
@@ -52,7 +53,8 @@
     labelAriaHidden?: 'true' | 'false' | undefined;
     labelText?: string;
     itemLabel?: string | undefined;
-    onItemClick?: (event: MouseEvent) => void;
+    onItemClick?: (event: any) => void;
+    onItemMouseDown?: (event: any) => void;
     onItemKeyDown?: (event: KeyboardEvent) => void;
     onCheckedChange?: (checked: boolean, details: MenuCheckboxItemChangeEventDetails) => void;
     onValueChange?: (value: any, details: MenuRadioGroupChangeEventDetails) => void;
@@ -155,6 +157,7 @@
             {disabled}
             {closeOnClick}
             onclick={onItemClick}
+            onmousedown={onItemMouseDown}
             onkeydown={onItemKeyDown}
           >
             Item 1
@@ -413,4 +416,115 @@
       </Menu.Positioner>
     </Menu.Portal>
   </Menu.Root>
+{:else if scenario === 'item-outside'}
+  <Menu.Item>Orphan item</Menu.Item>
+{:else if scenario === 'item-natively-disabled-nav'}
+  <Menu.Root open>
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup>
+          <Menu.Item>1</Menu.Item>
+          <Menu.Item nativeButton>
+            {#snippet render(props)}
+              <button {...props} type="button" disabled>2</button>
+            {/snippet}
+          </Menu.Item>
+          <Menu.Item>3</Menu.Item>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if scenario === 'checkbox-item-keep-mounted'}
+  <Menu.Root modal={false}>
+    <Menu.Trigger>Open</Menu.Trigger>
+    <Menu.Portal keepMounted>
+      <Menu.Positioner>
+        <Menu.Popup>
+          <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if scenario === 'radio-item-keep-mounted'}
+  <Menu.Root modal={false}>
+    <Menu.Trigger>Open</Menu.Trigger>
+    <Menu.Portal keepMounted>
+      <Menu.Positioner>
+        <Menu.Popup>
+          <Menu.RadioGroup defaultValue={0}>
+            <Menu.RadioItem value={1}>Item</Menu.RadioItem>
+          </Menu.RadioGroup>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if scenario === 'link-item-open-router'}
+  <div>
+    <div data-testid="location">{navigatedPath}</div>
+    {#if navigatedPath === '/'}
+      <div>page one</div>
+    {:else if navigatedPath === '/two'}
+      <div>page two</div>
+    {/if}
+    <Menu.Root open>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.LinkItem
+              href="/"
+              closeOnClick={false}
+              onclick={(e) => {
+                e.preventDefault();
+                navigatedPath = '/';
+              }}
+            >
+              link 1
+            </Menu.LinkItem>
+            <Menu.LinkItem
+              href="/two"
+              closeOnClick={false}
+              onclick={(e) => {
+                e.preventDefault();
+                navigatedPath = '/two';
+              }}
+            >
+              link 2
+            </Menu.LinkItem>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  </div>
+{:else if scenario === 'link-item-typeahead-space'}
+  <div>
+    <div data-testid="location">{navigatedPath}</div>
+    <Menu.Root open>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
+            <Menu.LinkItem
+              href="/"
+              closeOnClick={false}
+              onclick={(e) => {
+                e.preventDefault();
+                navigatedPath = '/';
+              }}
+            >
+              Item One
+            </Menu.LinkItem>
+            <Menu.LinkItem
+              href="/two"
+              closeOnClick={false}
+              onclick={(e) => {
+                e.preventDefault();
+                navigatedPath = '/two';
+              }}
+            >
+              Item Two
+            </Menu.LinkItem>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  </div>
 {/if}

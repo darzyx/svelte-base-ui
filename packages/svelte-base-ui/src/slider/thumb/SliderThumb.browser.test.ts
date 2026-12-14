@@ -7,11 +7,10 @@ import {
   dispatchPointerEvent,
   dispatchTouchEvent,
   getHorizontalSliderRect,
-} from '../utils/test-utils.js';
+} from '../__fixtures__/test-utils.js';
 import SliderThumbHost from './__fixtures__/SliderThumbHost.svelte';
 
 const isWebKit = platform.engine.webkit;
-const hasTouch = typeof Touch !== 'undefined';
 
 afterEach(() => {
   cleanup();
@@ -267,7 +266,7 @@ describe('<Slider.Thumb /> (browser)', () => {
     });
   });
 
-  describe.skipIf(isWebKit || !hasTouch)('positioning styles', () => {
+  describe.skipIf(isWebKit)('positioning styles', () => {
     describe('positions the thumb when dragged', () => {
       it('single thumb', async () => {
         const screen = await render(SliderThumbHost, { scenario: 'drag-single' });

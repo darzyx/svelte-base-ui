@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { Slider } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
-import { makeRect } from '../utils/test-utils.js';
+import { makeRect } from '../__fixtures__/test-utils.js';
 import SliderThumbHost from './__fixtures__/SliderThumbHost.svelte';
 
 describe('<Slider.Thumb />', () => {

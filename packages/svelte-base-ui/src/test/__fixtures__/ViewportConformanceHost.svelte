@@ -7,11 +7,21 @@
 
   export type ViewportConformanceKind = 'popover' | 'tooltip' | 'preview-card' | 'menu';
 
+  export interface ViewportTriggerSpec {
+    key?: string;
+    id: string;
+    testId: string;
+    payload?: unknown;
+    label: string;
+    style?: string;
+  }
+
   let {
     kind,
     direction = 'ltr',
     rootProps = {},
     portalProps = {},
+    positionerProps = {},
     customStyle = '',
     triggers = [
       { id: 'trigger-1', testId: 'trigger1', payload: 'first', label: 'Trigger 1', style: '' },
@@ -22,14 +32,9 @@
     direction?: 'ltr' | 'rtl';
     rootProps?: Record<string, any>;
     portalProps?: Record<string, any>;
+    positionerProps?: Record<string, any>;
     customStyle?: string;
-    triggers?: Array<{
-      id: string;
-      testId: string;
-      payload: string;
-      label: string;
-      style?: string;
-    }>;
+    triggers?: ViewportTriggerSpec[];
   } = $props();
 </script>
 
@@ -42,18 +47,18 @@
     <Popover.Root {...rootProps}>
       {#snippet children({ payload })}
         <div style="display: flex; gap: 80px;">
-          {#each triggers as t (t.id)}
+          {#each triggers as t (t.key ?? t.id)}
             <Popover.Trigger id={t.id} data-testid={t.testId} payload={t.payload} style={t.style}>
               {t.label}
             </Popover.Trigger>
           {/each}
         </div>
         <Popover.Portal {...portalProps}>
-          <Popover.Positioner data-testid="positioner">
+          <Popover.Positioner data-testid="positioner" {...positionerProps}>
             <Popover.Popup data-testid="popup">
               <Popover.Viewport data-testid="viewport">
                 <div data-testid="content" data-payload={String(payload ?? '')}>
-                  {payload ? `Content: ${payload}` : 'Content'}
+                  {payload !== undefined ? `Content: ${String(payload)}` : 'Content'}
                 </div>
               </Popover.Viewport>
             </Popover.Popup>
@@ -65,7 +70,7 @@
     <Tooltip.Root {...rootProps}>
       {#snippet children({ payload })}
         <div style="display: flex; gap: 80px;">
-          {#each triggers as t (t.id)}
+          {#each triggers as t (t.key ?? t.id)}
             <Tooltip.Trigger
               delay={0}
               id={t.id}
@@ -78,11 +83,11 @@
           {/each}
         </div>
         <Tooltip.Portal {...portalProps}>
-          <Tooltip.Positioner data-testid="positioner">
+          <Tooltip.Positioner data-testid="positioner" {...positionerProps}>
             <Tooltip.Popup data-testid="popup">
               <Tooltip.Viewport data-testid="viewport">
                 <div data-testid="content" data-payload={String(payload ?? '')}>
-                  {payload ? `Content: ${payload}` : 'Content'}
+                  {payload !== undefined ? `Content: ${String(payload)}` : 'Content'}
                 </div>
               </Tooltip.Viewport>
             </Tooltip.Popup>
@@ -94,7 +99,7 @@
     <PreviewCard.Root {...rootProps}>
       {#snippet children({ payload })}
         <div style="display: flex; gap: 80px;">
-          {#each triggers as t (t.id)}
+          {#each triggers as t (t.key ?? t.id)}
             <PreviewCard.Trigger
               href={`#${t.id}`}
               delay={0}
@@ -108,11 +113,11 @@
           {/each}
         </div>
         <PreviewCard.Portal {...portalProps}>
-          <PreviewCard.Positioner data-testid="positioner">
+          <PreviewCard.Positioner data-testid="positioner" {...positionerProps}>
             <PreviewCard.Popup data-testid="popup">
               <PreviewCard.Viewport data-testid="viewport">
                 <div data-testid="content" data-payload={String(payload ?? '')}>
-                  {payload ? `Content: ${payload}` : 'Content'}
+                  {payload !== undefined ? `Content: ${String(payload)}` : 'Content'}
                 </div>
               </PreviewCard.Viewport>
             </PreviewCard.Popup>
@@ -124,18 +129,18 @@
     <Menu.Root {...rootProps}>
       {#snippet children({ payload })}
         <div style="display: flex; gap: 80px;">
-          {#each triggers as t (t.id)}
+          {#each triggers as t (t.key ?? t.id)}
             <Menu.Trigger id={t.id} data-testid={t.testId} payload={t.payload} style={t.style}>
               {t.label}
             </Menu.Trigger>
           {/each}
         </div>
         <Menu.Portal {...portalProps}>
-          <Menu.Positioner data-testid="positioner">
+          <Menu.Positioner data-testid="positioner" {...positionerProps}>
             <Menu.Popup data-testid="popup">
               <Menu.Viewport data-testid="viewport">
                 <Menu.Item data-testid="content" data-payload={String(payload ?? '')}>
-                  {payload ? `Content: ${payload}` : 'Content'}
+                  {payload !== undefined ? `Content: ${String(payload)}` : 'Content'}
                 </Menu.Item>
               </Menu.Viewport>
             </Menu.Popup>

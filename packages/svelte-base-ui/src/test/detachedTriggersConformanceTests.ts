@@ -58,6 +58,14 @@ export function describeDetachedTriggersConformance(
     throwOnMissingTrigger = kind !== 'dialog' && kind !== 'alert-dialog',
   } = config;
 
+  const hasClosePart = kind === 'dialog' || kind === 'alert-dialog' || kind === 'popover';
+  const hasPositioner =
+    kind === 'popover' || kind === 'tooltip' || kind === 'preview-card' || kind === 'menu';
+
+  function getTrigger(number: number): HTMLElement {
+    return screen.getByTestId(`trigger-${number}`);
+  }
+
   async function openTrigger(
     user: ReturnType<typeof userEvent.setup>,
     trigger: HTMLElement,
@@ -73,28 +81,110 @@ export function describeDetachedTriggersConformance(
     }
   }
 
+  async function closeTrigger(
+    user: ReturnType<typeof userEvent.setup>,
+    trigger: HTMLElement,
+  ): Promise<void> {
+    if (openInteraction === 'click') {
+      if (hasClosePart) {
+        await user.click(screen.getByText('Close popup'));
+      } else {
+        await user.keyboard('{Escape}');
+      }
+    } else if (openInteraction === 'hover') {
+      await fireEvent.mouseLeave(trigger);
+    } else {
+      trigger.blur();
+    }
+  }
+
+  function expectActiveTrigger(activeNumber: number | null, triggerCount = 2): void {
+    const popupId = activeNumber === null ? null : screen.getByTestId('popup').id;
+
+    for (let number = 1; number <= triggerCount; number += 1) {
+      const trigger = getTrigger(number);
+      const active = number === activeNumber;
+
+      if (active) {
+        expect(trigger).toHaveAttribute('data-popup-open');
+      } else {
+        expect(trigger).not.toHaveAttribute('data-popup-open');
+      }
+
+      if (ariaExpanded) {
+        expect(trigger).toHaveAttribute('aria-expanded', String(active));
+        if (active) {
+          expect(popupId).not.toBe('');
+          expect(trigger).toHaveAttribute('aria-controls', popupId);
+        } else if (popupId !== null) {
+          expect(trigger).not.toHaveAttribute('aria-controls');
+        }
+      }
+    }
+  }
+
+  async function expectPositionerAlignedWith(trigger: HTMLElement): Promise<void> {
+    if (!hasPositioner) return;
+    await waitFor(() => {
+      expect(
+        Math.abs(
+          screen.getByTestId('positioner').getBoundingClientRect().left -
+            trigger.getBoundingClientRect().left,
+        ),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+
+  function countWarnings(warnSpy: { mock: { calls: unknown[][] } }, text: string): number {
+    return warnSpy.mock.calls.filter(
+      ([message]) => typeof message === 'string' && message.includes(text),
+    ).length;
+  }
+
   describe(`Detached triggers conformance (${kind})`, () => {
     describe.each([{ mode: 'contained' as const }, { mode: 'detached' as const }])(
       'mode: $mode',
       ({ mode }) => {
+        it('opens with any trigger and marks only that trigger as active', async () => {
+          const user = userEvent.setup();
+          const handle = mode === 'detached' ? createHandleFor(kind) : undefined;
+          render(DetachedTriggersHost, { kind, mode, handle, triggerCount: 3 });
+
+          expect(screen.queryByTestId('popup')).toBe(null);
+          expectActiveTrigger(null, 3);
+
+          for (const number of [1, 2, 3]) {
+            const trigger = getTrigger(number);
+
+            await openTrigger(user, trigger);
+            await waitFor(() => {
+              expect(screen.getByTestId('popup')).toBeVisible();
+            });
+            expectActiveTrigger(number, 3);
+
+            await closeTrigger(user, trigger);
+            await waitFor(() => {
+              expect(screen.queryByTestId('popup')).toBe(null);
+            });
+            expectActiveTrigger(null, 3);
+          }
+        });
+
         it('sets the payload of the active trigger and switches between triggers reusing the popup DOM', async () => {
           const user = userEvent.setup();
           const handle = mode === 'detached' ? createHandleFor(kind) : undefined;
           render(DetachedTriggersHost, { kind, mode, handle });
 
-          const t1 = screen.getByTestId('trigger-1');
-          const t2 = screen.getByTestId('trigger-2');
+          const t1 = getTrigger(1);
+          const t2 = getTrigger(2);
           expect(screen.queryByTestId('popup')).toBe(null);
 
           await openTrigger(user, t1);
           const popup1 = await screen.findByTestId('popup');
+          const positioner1 = screen.queryByTestId('positioner');
           expect(screen.getByTestId('content')).toHaveTextContent('1');
-          expect(t1).toHaveAttribute('data-popup-open');
-          expect(t2).not.toHaveAttribute('data-popup-open');
-          if (ariaExpanded) {
-            expect(t1).toHaveAttribute('aria-expanded', 'true');
-            expect(t2).toHaveAttribute('aria-expanded', 'false');
-          }
+          expect(screen.getByTestId('root-payload')).toHaveTextContent('1');
+          expectActiveTrigger(1);
 
           // Switch directly to trigger 2
           if (openInteraction === 'hover') {
@@ -106,9 +196,10 @@ export function describeDetachedTriggersConformance(
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('2');
           });
+          expect(screen.getByTestId('root-payload')).toHaveTextContent('2');
           expect(screen.getByTestId('popup')).toBe(popup1);
-          expect(t2).toHaveAttribute('data-popup-open');
-          expect(t1).not.toHaveAttribute('data-popup-open');
+          expect(screen.queryByTestId('positioner')).toBe(positioner1);
+          expectActiveTrigger(2);
         });
 
         it('marks the trigger matching a controlled `triggerId` as active', async () => {
@@ -120,13 +211,10 @@ export function describeDetachedTriggersConformance(
             rootProps: { open: true, triggerId: 'trigger-2' },
           });
 
-          const t1 = screen.getByTestId('trigger-1');
-          const t2 = screen.getByTestId('trigger-2');
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('2');
           });
-          expect(t2).toHaveAttribute('data-popup-open');
-          expect(t1).not.toHaveAttribute('data-popup-open');
+          expectActiveTrigger(2);
         });
 
         it('opens initially with the payload of a non-first `defaultTriggerId`', async () => {
@@ -135,58 +223,65 @@ export function describeDetachedTriggersConformance(
             kind,
             mode,
             handle,
+            triggerCount: 3,
             rootProps: { defaultOpen: true, defaultTriggerId: 'trigger-2' },
           });
 
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('2');
           });
-          expect(screen.getByTestId('trigger-2')).toHaveAttribute('data-popup-open');
-          expect(screen.getByTestId('trigger-1')).not.toHaveAttribute('data-popup-open');
+          expectActiveTrigger(2, 3);
         });
 
         it('allows controlling open state and active trigger programmatically via props', async () => {
+          const user = userEvent.setup();
           const handle = mode === 'detached' ? createHandleFor(kind) : undefined;
-          const { rerender } = render(DetachedTriggersHost, {
+          render(DetachedTriggersHost, {
             kind,
             mode,
             handle,
-            rootProps: { open: false, triggerId: null },
+            programmaticControls: true,
+            positionerProps: { side: 'bottom', align: 'start' },
           });
+
+          const openTrigger1 = screen.getByRole('button', { name: 'Open Trigger 1' });
+          const openTrigger2 = screen.getByRole('button', { name: 'Open Trigger 2' });
+          const closeExternally = screen.getByRole('button', { name: 'Close externally' });
+
           expect(screen.queryByTestId('popup')).toBe(null);
 
-          await rerender({
-            kind,
-            mode,
-            handle,
-            rootProps: { open: true, triggerId: 'trigger-1' },
-          });
+          await user.click(openTrigger1);
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('1');
           });
+          expectActiveTrigger(1);
+          await expectPositionerAlignedWith(getTrigger(1));
 
-          await rerender({
-            kind,
-            mode,
-            handle,
-            rootProps: { open: true, triggerId: 'trigger-2' },
-          });
+          await user.click(openTrigger2);
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('2');
           });
+          expectActiveTrigger(2);
+          await expectPositionerAlignedWith(getTrigger(2));
 
-          await rerender({
-            kind,
-            mode,
-            handle,
-            rootProps: { open: false, triggerId: null },
-          });
-          await waitFor(() => {
-            expect(screen.queryByTestId('popup')).toBe(null);
-          });
+          if (hasClosePart) {
+            await user.click(screen.getByText('Close popup'));
+            await waitFor(() => {
+              expect(screen.queryByTestId('popup')).toBe(null);
+            });
+            await waitFor(() => {
+              expect(openTrigger2).toHaveFocus();
+            });
+          } else {
+            await user.click(closeExternally);
+            await waitFor(() => {
+              expect(screen.queryByTestId('popup')).toBe(null);
+            });
+          }
+          expectActiveTrigger(null);
         });
 
-        if (kind === 'popover' || kind === 'tooltip' || kind === 'preview-card' || kind === 'menu') {
+        if (hasPositioner) {
           it('does not leave an inline scale style on the popup after switching triggers', async () => {
             const user = userEvent.setup();
             const onOpenChange = vi.fn();
@@ -199,15 +294,15 @@ export function describeDetachedTriggersConformance(
               rootProps: { onOpenChange },
             });
 
-            await openTrigger(user, screen.getByTestId('trigger-1'));
+            await openTrigger(user, getTrigger(1));
             await waitFor(() => {
               expect(screen.getByTestId('content')).toHaveTextContent('1');
             });
 
             if (openInteraction === 'hover') {
-              screen.getByTestId('trigger-2').focus();
+              getTrigger(2).focus();
             } else {
-              await openTrigger(user, screen.getByTestId('trigger-2'));
+              await openTrigger(user, getTrigger(2));
             }
             await waitFor(() => {
               expect(screen.getByTestId('content')).toHaveTextContent('2');
@@ -227,18 +322,21 @@ export function describeDetachedTriggersConformance(
         render(DetachedTriggersHost, { kind, mode: 'detached', handle });
 
         expect(screen.queryByTestId('popup')).toBe(null);
+        expect(handle.isOpen).toBe(false);
+
         handle.open('trigger-2');
         await waitFor(() => {
           expect(screen.getByTestId('content')).toHaveTextContent('2');
         });
         expect(handle.isOpen).toBe(true);
-        expect(screen.getByTestId('trigger-2')).toHaveAttribute('data-popup-open');
+        expectActiveTrigger(2);
 
         handle.close();
         await waitFor(() => {
           expect(screen.queryByTestId('popup')).toBe(null);
         });
         expect(handle.isOpen).toBe(false);
+        expectActiveTrigger(null);
       });
 
       if (throwOnMissingTrigger) {
@@ -247,6 +345,7 @@ export function describeDetachedTriggersConformance(
           render(DetachedTriggersHost, { kind, mode: 'detached', handle });
 
           expect(() => handle.open('missing-trigger')).toThrow(/missing-trigger/);
+          expect(handle.isOpen).toBe(false);
         });
       } else {
         it('opens unassociated with a warning when opened with an unregistered trigger id', async () => {
@@ -259,7 +358,9 @@ export function describeDetachedTriggersConformance(
             await waitFor(() => {
               expect(screen.getByTestId('popup')).toBeInTheDocument();
             });
-            expect(warnSpy).toHaveBeenCalled();
+            expect(countWarnings(warnSpy, 'missing-trigger')).toBeGreaterThanOrEqual(1);
+            expect(handle.isOpen).toBe(true);
+            expectActiveTrigger(null);
           } finally {
             warnSpy.mockRestore();
           }
@@ -270,27 +371,56 @@ export function describeDetachedTriggersConformance(
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
           const handle = createHandleFor(kind);
+
+          handle.open('trigger-1');
+          handle.close();
+          expect(handle.isOpen).toBe(false);
+          expect(countWarnings(warnSpy, 'no root using this handle is mounted')).toBe(2);
+
           const { rerender } = render(DetachedTriggersHost, {
+            kind,
+            mode: 'detached',
+            handle,
+            rootMounted: true,
+          });
+          expect(screen.queryByTestId('popup')).toBe(null);
+          expect(screen.getByTestId('root-payload')).toHaveTextContent('No payload');
+
+          handle.open('trigger-1');
+          await waitFor(() => {
+            expect(screen.getByTestId('content')).toHaveTextContent('1');
+          });
+          expect(handle.isOpen).toBe(true);
+
+          // Unmounting the root while open detaches it from the handle.
+          await rerender({
             kind,
             mode: 'detached',
             handle,
             rootMounted: false,
           });
-
-          handle.open('trigger-1');
-          expect(screen.queryByTestId('popup')).toBe(null);
           expect(handle.isOpen).toBe(false);
+          expect(screen.queryByTestId('popup')).toBe(null);
 
+          warnSpy.mockClear();
+          handle.open('trigger-1');
+          handle.close();
+          expect(handle.isOpen).toBe(false);
+          expect(countWarnings(warnSpy, 'no root using this handle is mounted')).toBe(2);
+
+          // A remounted root starts closed, without the previous payload, and is controllable.
           await rerender({
             kind,
             mode: 'detached',
             handle,
             rootMounted: true,
           });
+          expect(screen.queryByTestId('popup')).toBe(null);
+          expect(screen.getByTestId('root-payload')).toHaveTextContent('No payload');
 
-          handle.open('trigger-1');
+          handle.open('trigger-2');
           await waitFor(() => {
-            expect(screen.getByTestId('content')).toHaveTextContent('1');
+            expect(screen.getByTestId('content')).toHaveTextContent('2');
           });
           expect(handle.isOpen).toBe(true);
         } finally {
@@ -308,10 +438,11 @@ export function describeDetachedTriggersConformance(
           rootFirst: true,
         });
 
-        await openTrigger(user, screen.getByTestId('trigger-2'));
+        await openTrigger(user, getTrigger(2));
         await waitFor(() => {
           expect(screen.getByTestId('content')).toHaveTextContent('2');
         });
+        expectActiveTrigger(2);
       });
 
       it.each([
@@ -330,7 +461,7 @@ export function describeDetachedTriggersConformance(
           nesting: initialNesting,
         });
 
-        await openTrigger(user, screen.getByTestId('trigger-1'));
+        await openTrigger(user, getTrigger(1));
         await waitFor(() => {
           expect(screen.getByTestId('content')).toHaveTextContent('1');
         });
@@ -349,7 +480,7 @@ export function describeDetachedTriggersConformance(
             handle: currentHandle,
             nesting,
           });
-          await openTrigger(user, screen.getByTestId('trigger-1'));
+          await openTrigger(user, getTrigger(1));
           await waitFor(() => {
             expect(screen.getByTestId('content')).toHaveTextContent('1');
           });

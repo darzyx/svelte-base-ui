@@ -140,14 +140,14 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
 
       const PointerEventCtor = window.PointerEvent ?? window.Event;
-      const event = new PointerEventCtor('pointerover', {
+      const event = new PointerEventCtor('pointermove', {
         bubbles: true,
       });
 
       Object.defineProperties(event, {
         composedPath: {
           configurable: true,
-          value: () => [document.body, viewport],
+          value: () => [document.body, viewport, root],
         },
         pointerType: {
           configurable: true,
@@ -160,6 +160,28 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(verticalScrollbar).toHaveAttribute('data-hovering', '');
 
       await fireEvent.pointerLeave(root, { pointerType: 'mouse' });
+
+      expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
+    });
+
+    it('respects preventBaseUIHandler() on Root pointer handlers', async () => {
+      render(ScrollAreaScrollbarHost, {
+        mode: 'hover-overflow',
+        rootProps: {
+          onpointerenter(event: any) {
+            event.preventBaseUIHandler();
+          },
+          onpointermove(event: any) {
+            event.preventBaseUIHandler();
+          },
+        },
+      });
+
+      const root = screen.getByTestId('root');
+      const verticalScrollbar = screen.getByTestId('vertical');
+
+      await fireEvent.pointerEnter(root, { pointerType: 'mouse' });
+      await fireEvent.pointerMove(root, { pointerType: 'mouse' });
 
       expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
     });

@@ -41,7 +41,7 @@ async function flushMicrotasks(): Promise<void> {
 
 /**
  * Svelte 5 port of upstream `popupConformanceTests` (unit / JSDOM portion).
- * Animation & `onOpenChangeComplete` real-browser tests live in `popupConformanceTests.browser.ts`.
+ * Animation & `onOpenChangeComplete` real-browser tests live in `popup-conformance.browser.test.ts`.
  */
 export function describePopupConformance(config: PopupConformanceConfig): void {
   const {
@@ -160,10 +160,11 @@ export function describePopupConformance(config: PopupConformanceConfig): void {
         await waitFor(() => {
           expect(getPopup()).toBeVisible();
         });
+        expect(handleOpenChange).toHaveBeenCalledTimes(1);
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           1,
           true,
-          expect.objectContaining({ reason: openReason }),
+          expect.objectContaining({ reason: openReason, trigger: getTrigger() }),
         );
 
         if (escapeCloses) {
@@ -200,7 +201,7 @@ export function describePopupConformance(config: PopupConformanceConfig): void {
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           1,
           true,
-          expect.objectContaining({ reason: openReason }),
+          expect.objectContaining({ reason: openReason, trigger: getTrigger() }),
         );
         expectPopupClosed();
         expect(getTrigger()).not.toHaveAttribute('data-popup-open');

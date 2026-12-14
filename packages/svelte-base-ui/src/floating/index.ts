@@ -61,6 +61,19 @@ export {
   createTypeahead,
   type CreateTypeaheadOptions,
 } from './interactions/createTypeahead.svelte.js';
+export {
+  createListNavigation,
+  isCrossOrientationCloseKey,
+  isCrossOrientationOpenKey,
+  isMainOrientationKey,
+  isMainOrientationToEndKey,
+  type CreateListNavigationOptions,
+  type ListNavigationOrientation,
+} from './interactions/createListNavigation.svelte.js';
+export {
+  gridNavigation,
+  type ListGridNavigator,
+} from './interactions/gridNavigation.js';
 export { getDelay, getRestMs, isClickLikeOpenEvent, isHoverOpenEvent } from './interactions/hoverShared.js';
 export {
   ACTIVE_KEY,

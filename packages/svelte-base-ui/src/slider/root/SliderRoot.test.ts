@@ -7,7 +7,7 @@ import { REASONS } from '../../internals/reasons.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import type { TextDirection } from '../../direction-provider/index.js';
 import type { Orientation } from '../../types/index.js';
-import { getHorizontalSliderRect } from '../utils/test-utils.js';
+import { getHorizontalSliderRect } from '../__fixtures__/test-utils.js';
 import SliderRootHost from './__fixtures__/SliderRootHost.svelte';
 
 const USD_NUMBER_FORMAT: Intl.NumberFormatOptions = {

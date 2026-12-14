@@ -142,4 +142,56 @@ describe('<Menu.Popup />', () => {
     await user.keyboard('{ArrowUp}');
     await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus());
   });
+
+  describe('prop: finalFocus', () => {
+    it('receives the interaction type of the item press that closed the menu', async () => {
+      const user = userEvent.setup();
+      const finalFocus = vi.fn(() => true);
+
+      render(MenuPopupHost, { props: { scenario: 'final-focus', finalFocus } });
+
+      const trigger = screen.getByText('Open');
+
+      await user.click(trigger);
+      const item = await screen.findByText('Close');
+      fireEvent.pointerDown(item, { pointerType: 'mouse' });
+      fireEvent.click(item, { detail: 1 });
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(finalFocus).toHaveBeenLastCalledWith('mouse');
+
+      await user.keyboard('{Enter}');
+      await screen.findByText('Close');
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
+    });
+
+    it('receives the mouse interaction type after a drag-release item selection', async () => {
+      vi.useFakeTimers();
+      try {
+        const finalFocus = vi.fn(() => true);
+        render(MenuPopupHost, { props: { scenario: 'final-focus', finalFocus } });
+
+        const trigger = screen.getByText('Open');
+        await fireEvent.mouseDown(trigger, { button: 0 });
+        vi.advanceTimersByTime(20);
+        await tick();
+        const item = screen.getByText('Close');
+
+        vi.advanceTimersByTime(250);
+        await tick();
+        await fireEvent.mouseUp(item, { button: 0 });
+        await tick();
+
+        expect(screen.queryByText('Close')).toBeNull();
+        expect(finalFocus).toHaveBeenLastCalledWith('mouse');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

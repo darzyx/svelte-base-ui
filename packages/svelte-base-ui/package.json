@@ -399,7 +399,8 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
-    "@floating-ui/utils": "^0.2.12"
+    "@floating-ui/utils": "^0.2.12",
+    "esm-env": "^1.2.1"
   },
   "peerDependencies": {
     "svelte": ">=5.40.0"

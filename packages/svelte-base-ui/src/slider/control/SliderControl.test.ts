@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { Slider } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
-import { getHorizontalSliderRect, makeRect } from '../utils/test-utils.js';
+import { getHorizontalSliderRect, makeRect } from '../__fixtures__/test-utils.js';
 import SliderControlHost from './__fixtures__/SliderControlHost.svelte';
 
 describe('<Slider.Control />', () => {

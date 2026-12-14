@@ -1060,23 +1060,14 @@ describe('<Menu.Root />', () => {
   });
 
   describe('prop: disabled', () => {
-    it('marks items and submenu triggers as disabled and ignores activation when controlled open', async () => {
-      const user = userEvent.setup();
-      const onItemClick = vi.fn();
+    it('marks items as disabled when controlled open', () => {
       render(MenuRootHost, {
-        props: { scenario: 'disabled-all-items', onItemClick },
+        props: { scenario: 'disabled-all-items' },
       });
 
       expect(screen.getByTestId('item')).toHaveAttribute('data-disabled');
       expect(screen.getByTestId('checkbox-item')).toHaveAttribute('data-disabled');
       expect(screen.getByTestId('radio-item')).toHaveAttribute('data-disabled');
-      expect(screen.getByTestId('submenu-trigger')).toHaveAttribute('data-disabled');
-
-      await user.click(screen.getByTestId('item'));
-      expect(onItemClick).not.toHaveBeenCalled();
-
-      await user.click(screen.getByTestId('submenu-trigger'));
-      expect(screen.queryByTestId('submenu-popup')).toBeNull();
     });
 
     it('does not highlight items with text navigation when disabled', async () => {
@@ -1093,6 +1084,33 @@ describe('<Menu.Root />', () => {
       await user.keyboard('i');
       await tick();
       expect(item2).not.toHaveAttribute('data-highlighted');
+      expect(item2).not.toHaveFocus();
+    });
+
+    it('does not close or activate items when controlled open', async () => {
+      const user = userEvent.setup();
+      const handleOpenChange = vi.fn();
+      const onItemClick = vi.fn();
+      render(MenuRootHost, {
+        props: { scenario: 'disabled-all-items', onItemClick, onOpenChange: handleOpenChange },
+      });
+
+      await user.click(screen.getByTestId('item'));
+      expect(onItemClick).not.toHaveBeenCalled();
+      expect(handleOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('disables submenu triggers when controlled open', async () => {
+      const user = userEvent.setup();
+      render(MenuRootHost, {
+        props: { scenario: 'disabled-all-items' },
+      });
+
+      const submenuTrigger = screen.getByTestId('submenu-trigger');
+      expect(submenuTrigger).toHaveAttribute('data-disabled');
+
+      await user.click(submenuTrigger);
+      expect(screen.queryByTestId('submenu-popup')).toBeNull();
     });
   });
 

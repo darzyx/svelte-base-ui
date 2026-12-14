@@ -42,6 +42,29 @@ describe('<Menu.CheckboxItem />', () => {
     expect(item).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('keeps the state when closed and reopened', async () => {
+    const user = userEvent.setup();
+    render(MenuPartsHost, { props: { scenario: 'checkbox-item-keep-mounted' } });
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    trigger.focus();
+    await tick();
+
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitemcheckbox');
+    await user.click(item);
+
+    await user.click(trigger);
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    await user.click(trigger);
+    const itemAfterReopen = await screen.findByRole('menuitemcheckbox');
+    expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
+    expect(itemAfterReopen).toHaveAttribute('data-checked', '');
+  });
+
   it('respects defaultChecked', () => {
     render(MenuPartsHost, {
       props: { scenario: 'checkbox-item', defaultOpen: true, defaultChecked: true },

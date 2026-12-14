@@ -608,7 +608,7 @@
     <Menu.Trigger {handle}>Toggle</Menu.Trigger>
   {/if}
 {:else if scenario === 'disabled-all-items'}
-  <Menu.Root open disabled>
+  <Menu.Root open disabled {onOpenChange}>
     <Menu.Portal>
       <Menu.Positioner>
         <Menu.Popup>
@@ -762,4 +762,54 @@
       <Dialog.Popup data-testid="dialog-popup">Dialog</Dialog.Popup>
     </Dialog.Portal>
   </Dialog.Root>
+{:else if scenario === 'drag-outside-release'}
+  <div>
+    <Menu.Root {onOpenChange}>
+      <Menu.Trigger>Toggle</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Backdrop />
+        <Menu.Positioner>
+          <Menu.Popup data-testid="menu">
+            <Menu.Item data-testid="item-1">1</Menu.Item>
+            <Menu.Item data-testid="item-2">2</Menu.Item>
+            <Menu.Item data-testid="item-3">3</Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+    <div data-testid="outside" style="margin-top: 200px; width: 200px; height: 200px;">Outside</div>
+  </div>
+{:else if scenario === 'nested-dialog-pointer-leave'}
+  <Menu.Root>
+    <Menu.Trigger data-testid="menu-trigger">Open Menu</Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup data-testid="menu-popup">
+          <Menu.Item>Item 1</Menu.Item>
+          <Dialog.Root>
+            <Menu.Item closeOnClick={false} data-testid="dialog-trigger">
+              {#snippet render(itemProps)}
+                <Dialog.Trigger nativeButton={false}>
+                  {#snippet render(triggerProps)}
+                    <div {...triggerProps} {...itemProps} onclick={(e) => {
+                      (triggerProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
+                      (itemProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
+                    }}>
+                      Open Dialog
+                    </div>
+                  {/snippet}
+                </Dialog.Trigger>
+              {/snippet}
+            </Menu.Item>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="dialog-popup">
+                <Dialog.Close data-testid="dialog-close">Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Menu.Item>Item 2</Menu.Item>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
 {/if}

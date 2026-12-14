@@ -209,9 +209,16 @@
   // and move it into the rendered thumb element post-hydration.
   $effect(() => {
     if (!render || !thumbEl || !inputEl) return;
-    if (inputEl.parentElement !== thumbEl) {
-      thumbEl.appendChild(inputEl);
+    const target = thumbEl;
+    const input = inputEl;
+    if (input.parentElement !== target) {
+      target.appendChild(input);
     }
+    return () => {
+      if (input.parentElement === target) {
+        input.remove();
+      }
+    };
   });
 
   const thumbAttachment: Attachment<HTMLElement> = (node) => {

@@ -9,6 +9,7 @@
     direction = 'ltr',
     overrideAriaHidden = false,
     trackHeight = 16,
+    rootProps = {},
     children,
   }: {
     mode?:
@@ -34,6 +35,7 @@
     direction?: 'ltr' | 'rtl';
     overrideAriaHidden?: boolean;
     trackHeight?: number;
+    rootProps?: Record<string, any>;
     children?: Snippet;
   } = $props();
 </script>
@@ -79,7 +81,7 @@
     <ScrollArea.Scrollbar data-testid="scrollbar" keepMounted />
   </ScrollArea.Root>
 {:else if mode === 'hover-overflow'}
-  <ScrollArea.Root data-testid="root" style="width: 200px; height: 200px;">
+  <ScrollArea.Root data-testid="root" style="width: 200px; height: 200px;" {...rootProps}>
     <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
       <div style="width: 1000px; height: 1000px;"></div>
     </ScrollArea.Viewport>

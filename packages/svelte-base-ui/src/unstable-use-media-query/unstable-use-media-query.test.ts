@@ -57,4 +57,21 @@ describe('useMediaQuery', () => {
     unmount();
     expect(media.listeners.size).toBe(0);
   });
+
+  it('reactively re-subscribes when a getter query changes', async () => {
+    const media = createMatchMedia(false);
+    const { rerender } = render(MediaQueryProbe, {
+      query: '(min-width: 600px)',
+      options: { matchMedia: media.matchMedia },
+    });
+
+    expect(media.matchMedia).toHaveBeenCalledWith('(min-width: 600px)');
+
+    await rerender({
+      query: '(min-width: 900px)',
+      options: { matchMedia: media.matchMedia },
+    });
+
+    expect(media.matchMedia).toHaveBeenCalledWith('(min-width: 900px)');
+  });
 });

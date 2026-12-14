@@ -352,56 +352,59 @@ describe('<Dialog.Root /> (browser)', () => {
         });
       });
 
-      it.skipIf(platform.engine.webkit)(
+      it(
         'dismisses on first outside click after NumberField scrub interaction (pointer lock path)',
         async () => {
-        const originalRequestPointerLock = Element.prototype.requestPointerLock;
-        const requestPointerLockSpy = vi.fn(() => Promise.resolve());
+          const originalRequestPointerLock = Element.prototype.requestPointerLock;
+          const requestPointerLockSpy = vi.fn(() => Promise.resolve());
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-        try {
-          Element.prototype.requestPointerLock =
-            requestPointerLockSpy as typeof originalRequestPointerLock;
+          try {
+            Element.prototype.requestPointerLock =
+              requestPointerLockSpy as typeof originalRequestPointerLock;
 
-          await render(DialogRootUpstreamHost, {
-            scenario: 'numberfield-scrub',
-          });
+            await render(DialogRootUpstreamHost, {
+              scenario: 'numberfield-scrub',
+            });
 
-          const scrubArea = document.querySelector('[data-testid="scrub-area"]') as HTMLElement;
+            const scrubArea = document.querySelector('[data-testid="scrub-area"]') as HTMLElement;
 
-          scrubArea.dispatchEvent(
-            new PointerEvent('pointerdown', {
-              bubbles: true,
-              cancelable: true,
-              pointerType: 'mouse',
-              button: 0,
-            }),
-          );
-          scrubArea.dispatchEvent(
-            new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          document.body.dispatchEvent(
-            new PointerEvent('pointerup', {
-              bubbles: true,
-              cancelable: true,
-              pointerType: 'mouse',
-              button: 0,
-            }),
-          );
-          document.body.dispatchEvent(
-            new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          await new Promise((r) => setTimeout(r, 0));
+            scrubArea.dispatchEvent(
+              new PointerEvent('pointerdown', {
+                bubbles: true,
+                cancelable: true,
+                pointerType: 'mouse',
+                button: 0,
+              }),
+            );
+            scrubArea.dispatchEvent(
+              new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
+            );
+            document.body.dispatchEvent(
+              new PointerEvent('pointerup', {
+                bubbles: true,
+                cancelable: true,
+                pointerType: 'mouse',
+                button: 0,
+              }),
+            );
+            document.body.dispatchEvent(
+              new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }),
+            );
+            // Advance the legitimate 0ms prevented-press suppression timer in createDismiss.
+            vi.advanceTimersByTime(0);
 
-          document.body.click();
+            document.body.click();
 
-          await vi.waitFor(() => {
-            expect(document.querySelector('[role="dialog"]')).toBe(null);
-          });
-          expect(requestPointerLockSpy.mock.calls.length).toBe(1);
-        } finally {
-          Element.prototype.requestPointerLock = originalRequestPointerLock;
-        }
-      },
+            await vi.waitFor(() => {
+              expect(document.querySelector('[role="dialog"]')).toBe(null);
+            });
+            expect(requestPointerLockSpy.mock.calls.length).toBe(platform.engine.webkit ? 0 : 1);
+          } finally {
+            vi.useRealTimers();
+            Element.prototype.requestPointerLock = originalRequestPointerLock;
+          }
+        },
       );
     });
 

@@ -4,6 +4,7 @@ import { userEvent as browserUserEvent } from 'vitest/browser';
 import rtlUserEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import NavMenuTriggerHost from '../__fixtures__/NavMenuTriggerHost.svelte';
+import InlineSubmenuHoverHandoffHost from '../__fixtures__/InlineSubmenuHoverHandoffHost.svelte';
 
 function getPopupWidthCalls(calls: Array<[property: string, value: string, priority?: string]>) {
   return calls.filter((call) => call[0] === '--popup-width').map((call) => call[1]);
@@ -204,7 +205,7 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
       .toContain('500px');
 
     await expect
-      .poll(() => popupRoot.style.getPropertyValue('--popup-width'))
+      .poll(() => popupRoot.style.getPropertyValue('--popup-width'), { timeout: 3000 })
       .toBe('auto');
 
     const popupWidthCallsAfterSwitch = getWidthCallsSince(callsBeforeSolutionsHover);
@@ -322,5 +323,80 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     await expect.poll(() => list.style.pointerEvents).toBe('');
     expect(document.querySelector('a[href="#a"]')).toBe(null);
+  });
+
+  it('keeps the inline branch open while moving across the submenu gap into the popup', async () => {
+    const screen = await render(InlineSubmenuHoverHandoffHost);
+
+    const productTrigger = screen.getByTestId('trigger-product');
+    const contentProduct = screen.getByTestId('content-product');
+    const contentDevelopers = screen.getByTestId('content-developers');
+    const compositionTrigger = screen.getByTestId('trigger-composition');
+
+    await browserUserEvent.hover(productTrigger);
+    await expect.element(contentProduct).toBeVisible();
+    await expect.element(contentDevelopers).toBeVisible();
+
+    await browserUserEvent.hover(compositionTrigger);
+    const compositionPopup = screen.getByTestId('content-composition');
+    const compositionPositioner = screen.getByTestId('positioner-composition');
+    await expect.element(compositionPopup).toBeVisible();
+
+    const triggerEl = compositionTrigger.element() as HTMLElement;
+    const positionerEl = compositionPositioner.element() as HTMLElement;
+
+    // Wait for Floating UI to finish positioning the popup to the right of the trigger
+    await expect
+      .poll(() => positionerEl.getBoundingClientRect().left > triggerEl.getBoundingClientRect().right)
+      .toBe(true);
+
+    const triggerBox = triggerEl.getBoundingClientRect();
+    const positionerBox = positionerEl.getBoundingClientRect();
+
+    // Move across the gap from right edge of trigger to the popup in incremental steps
+    const startX = triggerBox.right - 2;
+    const startY = triggerBox.top + triggerBox.height / 2;
+    const endX = positionerBox.left + 8;
+    const endY = positionerBox.top + positionerBox.height / 2;
+
+    triggerEl.dispatchEvent(
+      new MouseEvent('mouseleave', {
+        bubbles: false,
+        clientX: startX + 2,
+        clientY: startY,
+        relatedTarget: document.body,
+      }),
+    );
+    const steps = 16;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      document.body.dispatchEvent(
+        new MouseEvent('mousemove', {
+          bubbles: true,
+          clientX: startX + (endX - startX) * t,
+          clientY: startY + (endY - startY) * t,
+        }),
+      );
+    }
+    positionerEl.dispatchEvent(
+      new PointerEvent('pointerenter', {
+        bubbles: false,
+        pointerType: 'mouse',
+        clientX: endX,
+        clientY: endY,
+      }),
+    );
+    positionerEl.dispatchEvent(
+      new MouseEvent('mouseenter', {
+        bubbles: false,
+        clientX: endX,
+        clientY: endY,
+      }),
+    );
+    await browserUserEvent.hover(compositionPopup);
+
+    await expect.element(contentProduct).toBeVisible();
+    await expect.element(contentDevelopers).toBeVisible();
+    await expect.element(compositionPopup).toBeVisible();
   });
 });

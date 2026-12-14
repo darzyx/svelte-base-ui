@@ -446,7 +446,10 @@
           !isElementVisible(target) &&
           activeElement(doc) === doc.body
         ) {
+          lastFocusedTabbable = null;
           restoreFocusInside();
+        } else if (relatedTarget && !contains(floatingEl, relatedTarget)) {
+          lastFocusedTabbable = null;
         }
 
         if (currentDataRef.current.insideReactTree) {
@@ -487,7 +490,10 @@
         }
         const hadRemoval = mutations.some((m) => m.removedNodes.length > 0);
         if (hadRemoval && activeElement(doc) === doc.body) {
+          lastFocusedTabbable = null;
           restoreFocusInside();
+        } else if (activeElement(doc) !== doc.body && !contains(floatingEl, activeElement(doc))) {
+          lastFocusedTabbable = null;
         }
       });
       removalObserver.observe(floatingEl, { childList: true, subtree: true });

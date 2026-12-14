@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { flushSync, mount, unmount } from 'svelte';
 import { REASONS } from '../../internals/reasons.js';
+import { SCROLL_LOCKER } from '../../utils/scrollLock.svelte.js';
 import type { DialogRootChangeEventDetails } from '../index.js';
 import DialogRootUpstreamHost from './__fixtures__/DialogRootUpstreamHost.svelte';
 
@@ -693,8 +694,9 @@ describe('<Dialog.Root />', () => {
 
   describe('external scroll lock handoff', () => {
     beforeEach(async () => {
-      // Allow any prior test's 0ms deferred scroll-lock release to settle.
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitFor(() => {
+        expect(SCROLL_LOCKER.restore).toBeNull();
+      });
       document.documentElement.removeAttribute('style');
       document.body.removeAttribute('style');
       document.body.removeAttribute('data-scroll-locked');

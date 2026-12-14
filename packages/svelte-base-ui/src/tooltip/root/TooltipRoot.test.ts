@@ -1314,7 +1314,13 @@ describe('nested tooltips', () => {
     await fireEvent.mouseMove(outerTrigger);
 
     const mouseOverEvent = new MouseEvent('mouseover', { bubbles: true, composed: true });
-    Object.defineProperty(mouseOverEvent, 'composedPath', { value: () => [] });
+    let composedPathCalls = 0;
+    Object.defineProperty(mouseOverEvent, 'composedPath', {
+      // Svelte 5's delegated event dispatcher calls composedPath() once to locate
+      // the listener on outerTrigger; return [] inside the handler so getTargetElement()
+      // exercises its empty-composedPath fallback to event.target.
+      value: () => (++composedPathCalls === 1 ? [innerTrigger, outerTrigger] : []),
+    });
     innerTrigger.dispatchEvent(mouseOverEvent);
 
     await advanceClock(OPEN_DELAY);

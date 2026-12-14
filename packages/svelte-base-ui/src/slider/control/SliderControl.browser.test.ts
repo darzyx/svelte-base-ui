@@ -4,17 +4,16 @@ import {
   dispatchPointerEvent,
   dispatchTouchEvent,
   getHorizontalSliderRect,
-} from '../utils/test-utils.js';
+} from '../__fixtures__/test-utils.js';
 import SliderControlHost from './__fixtures__/SliderControlHost.svelte';
 
-const hasTouch = typeof Touch !== 'undefined';
 
 afterEach(() => {
   cleanup();
 });
 
 describe('<Slider.Control /> (browser)', () => {
-  it.skipIf(!hasTouch)('handles touch interactions that originate on a text node', async () => {
+  it('handles touch interactions that originate on a text node', async () => {
     const onValueChange = vi.fn();
 
     const screen = await render(SliderControlHost, {
@@ -34,7 +33,7 @@ describe('<Slider.Control /> (browser)', () => {
     );
   });
 
-  it.skipIf(!hasTouch)('ignores touch interactions when no thumbs are composed', async () => {
+  it('ignores touch interactions when no thumbs are composed', async () => {
     const onValueChange = vi.fn();
 
     const screen = await render(SliderControlHost, {
@@ -85,7 +84,7 @@ describe('<Slider.Control /> (browser)', () => {
       };
     }
 
-    it.skipIf(!hasTouch).each(['touchend', 'touchcancel'] as const)(
+    it.each(['touchend', 'touchcancel'] as const)(
       'ignores %s from another finger during a touch drag',
       async (eventName: 'touchend' | 'touchcancel') => {
         const { control, elsewhere, onValueChange, onValueCommitted } =
@@ -125,7 +124,7 @@ describe('<Slider.Control /> (browser)', () => {
       },
     );
 
-    it.skipIf(!hasTouch).each(['mouse', 'pen'])(
+    it.each(['mouse', 'pen'])(
       'ends a cancelled %s drag after disabling and re-enabling during a touch drag',
       async (pointerType: string) => {
         const { control, elsewhere, onValueChange, onValueCommitted, rerender } =
@@ -174,7 +173,7 @@ describe('<Slider.Control /> (browser)', () => {
       },
     );
 
-    it.skipIf(!hasTouch)(
+    it(
       'keeps a touch drag going after pointercancel and commits and ends it on touchcancel',
       async () => {
         const { control, elsewhere, onValueChange, onValueCommitted } =

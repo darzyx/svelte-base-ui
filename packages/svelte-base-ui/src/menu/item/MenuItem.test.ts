@@ -148,4 +148,66 @@ describe('<Menu.Item />', () => {
     await fireEvent.click(item);
     expect(onItemClick).toHaveBeenCalledTimes(1);
   });
+
+  it('throws when rendered outside Menu.Root', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => render(MenuPartsHost, { props: { scenario: 'item-outside' } })).toThrow(
+        /MenuRootContext|Menu\.Root/,
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('does not close the menu when onclick prevents Base UI handler', async () => {
+    const user = userEvent.setup();
+    const onItemClick = vi.fn((event: any) => event.preventBaseUIHandler());
+    render(MenuPartsHost, {
+      props: { scenario: 'item-basic', onItemClick },
+    });
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+
+    const item = screen.getByRole('menuitem', { name: 'Item 1' });
+    await user.click(item);
+
+    expect(onItemClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeNull();
+  });
+
+  it('allows onmousedown to call preventBaseUIHandler', () => {
+    render(MenuPartsHost, {
+      props: {
+        scenario: 'item-basic',
+        defaultOpen: true,
+        onItemMouseDown: (event: any) => event.preventBaseUIHandler(),
+      },
+    });
+
+    const item = screen.getByRole('menuitem', { name: 'Item 1' });
+    expect(() => fireEvent.mouseDown(item)).not.toThrow();
+  });
+
+  it('skips a natively disabled item during keyboard navigation', async () => {
+    const user = userEvent.setup();
+    render(MenuPartsHost, {
+      props: { scenario: 'item-natively-disabled-nav' },
+    });
+
+    const [firstItem, , lastItem] = screen.getAllByRole('menuitem');
+    firstItem.focus();
+    await tick();
+
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => {
+      expect(lastItem).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => {
+      expect(firstItem).toHaveFocus();
+    });
+  });
 });

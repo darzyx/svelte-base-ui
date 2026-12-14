@@ -114,7 +114,7 @@
   $effect.pre(() => {
     if (isMountedByThisTrigger) {
       store.setCloseOnClick(closeOnClick);
-      store.setCloseDelay(getCloseDelay);
+      store.setCloseDelay(closeDelayProp ?? 0);
     }
   });
 
@@ -228,12 +228,7 @@
     untrack(() => {
       triggerElement = node;
     });
-    const onMouseOver = (event: MouseEvent) => {
-      handleNestedTriggerHover(event);
-    };
-    node.addEventListener('mouseover', onMouseOver);
     return () => {
-      node.removeEventListener('mouseover', onMouseOver);
       nestedTriggerOpenTimeout.clear();
       untrack(() => {
         if (triggerElement === node) {
@@ -262,6 +257,9 @@
       'aria-describedby': isOpenedByThisTrigger ? store.floatingId : undefined,
       [TRIGGER_DISABLED_ATTR]: disabled ? '' : undefined,
       [TOOLTIP_TRIGGER_IDENTIFIER]: disabled ? undefined : '',
+      onmouseover(event: MouseEvent) {
+        handleNestedTriggerHover(event);
+      },
       onfocus(event: BaseUIEvent<FocusEvent>) {
         if (isEnabledNestedTriggerTarget(getTargetElement(event))) {
           event.preventBaseUIHandler();

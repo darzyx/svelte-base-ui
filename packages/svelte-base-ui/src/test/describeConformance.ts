@@ -326,10 +326,10 @@ export function describeConformance(
       });
     }
 
-    it('hydrates from real SSR markup without warnings, errors, or duplicate IDs', async () => {
+    it('hydrates from real SSR markup without warnings, errors, or duplicate IDs', async (ctx) => {
       const opts = getOptions();
       if (opts.skipHydration) {
-        return;
+        ctx.skip();
       }
 
       const result = await renderAndHydrate({

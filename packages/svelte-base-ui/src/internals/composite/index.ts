@@ -24,3 +24,16 @@ export {
   type CreateCompositeItemOptions,
   type CreateCompositeItemReturnValue,
 } from './createCompositeItem.svelte.js';
+export {
+  CompositeList,
+  createCompositeListItem,
+  setCompositeListContext,
+  useCompositeListContext,
+  type CompositeListContextValue,
+  type CompositeListProps,
+  type CompositeListRefObject,
+  type CompositeListRegistration,
+  type CompositeListState,
+  type CreateCompositeListItemParameters,
+  type CreateCompositeListItemReturnValue,
+} from './list/index.js';

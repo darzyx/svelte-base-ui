@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { addEventListener } from '../../utils/addEventListener.js';
   import { contains } from '../../utils/shadowDom.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
   import { SCROLL_TIMEOUT } from '../constants.js';
@@ -262,19 +261,7 @@
 
   const rootAttachment: Attachment<HTMLElement> = (node) => {
     rootEl = node;
-    const cleanups = [
-      // Direct listeners avoid Svelte's composedPath()-based delegation so bubbling
-      // pointerover/pointerout events (including mocked composedPath cases) match
-      // upstream's synthetic pointerenter/pointerleave semantics.
-      addEventListener(node, 'pointerover', handlePointerEnterOrMove),
-      addEventListener(node, 'pointerout', (event: PointerEvent) => {
-        if (!contains(node, event.relatedTarget as Element | null)) {
-          hovering = false;
-        }
-      }),
-    ];
     return () => {
-      for (const cleanup of cleanups) cleanup();
       if (rootEl === node) {
         rootEl = null;
       }

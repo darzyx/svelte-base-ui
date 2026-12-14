@@ -9,12 +9,11 @@ import {
   dispatchTouchEvent,
   getHorizontalSliderRect,
   makeRect,
-} from '../utils/test-utils.js';
+} from '../__fixtures__/test-utils.js';
 import SliderRootHost from './__fixtures__/SliderRootHost.svelte';
 
 const isWebKit = platform.engine.webkit;
 const isBlink = platform.engine.blink;
-const hasTouch = typeof Touch !== 'undefined';
 
 afterEach(() => {
   cleanup();
@@ -50,7 +49,7 @@ describe('<Slider.Root /> (browser)', () => {
     });
   });
 
-  it.skipIf(isWebKit || !hasTouch)(
+  it.skipIf(isWebKit)(
     'should not break when initial value is out of range',
     async () => {
       const onValueChange = vi.fn();
@@ -73,7 +72,7 @@ describe('<Slider.Root /> (browser)', () => {
     },
   );
 
-  describe.skipIf(isWebKit || !hasTouch)('rtl', () => {
+  describe.skipIf(isWebKit)('rtl', () => {
     it('should handle RTL', async () => {
       const handleValueChange = vi.fn((newValue: number | readonly number[]) => newValue);
 
@@ -98,7 +97,7 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: disabled', () => {
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'should not respond to drag events after becoming disabled',
       async () => {
         const result = await render(SliderRootHost, { scenario: 'single', defaultValue: 0 });
@@ -124,7 +123,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(isWebKit || !hasTouch)('should not respond to drag events if disabled', async () => {
+    it.skipIf(isWebKit)('should not respond to drag events if disabled', async () => {
       const screen = await render(SliderRootHost, {
         scenario: 'single',
         defaultValue: 21,
@@ -142,7 +141,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(thumb.getAttribute('aria-valuenow')).toBe('21');
     });
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'does not drag a disabled thumb with touch events',
       async () => {
         const handleValueChange = vi.fn();
@@ -208,7 +207,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(isWebKit || !hasTouch)('should report the right position', async () => {
+    it.skipIf(isWebKit)('should report the right position', async () => {
       const handleValueChange = vi.fn();
 
       const screen = await render(SliderRootHost, {
@@ -233,7 +232,7 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: step', () => {
-    it.skipIf(isWebKit || !hasTouch)('should round value to step precision', async () => {
+    it.skipIf(isWebKit)('should round value to step precision', async () => {
       const screen = await render(SliderRootHost, {
         scenario: 'single',
         defaultValue: 0.2,
@@ -258,7 +257,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(slider.getAttribute('aria-valuenow')).toBe('0.4');
     });
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'should not fail to round value to step precision when step is very small',
       async () => {
         const screen = await render(SliderRootHost, {
@@ -285,7 +284,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'should not fail to round value to step precision when step is very small and negative',
       async () => {
         const screen = await render(SliderRootHost, {
@@ -314,7 +313,7 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: max', () => {
-    it.skipIf(isWebKit || !hasTouch)('should reach right edge value', async () => {
+    it.skipIf(isWebKit)('should reach right edge value', async () => {
       const screen = await render(SliderRootHost, {
         scenario: 'single',
         defaultValue: 90,
@@ -349,7 +348,7 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: onValueCommitted', () => {
-    it.skipIf(!hasTouch).each(['touch', 'pen'])(
+    it.each(['touch', 'pen'])(
       'commits a %s track tap',
       async (pointerType: string) => {
         const handleValueCommitted = vi.fn();
@@ -418,7 +417,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(50);
     });
 
-    it.skipIf(!hasTouch)(
+    it(
       'keeps tracking a touch drag with touch listeners after the browser cancels the pointer',
       async () => {
         const handleValueCommitted = vi.fn();
@@ -453,7 +452,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(!hasTouch).each(['mouse', 'pen', 'touch'])(
+    it.each(['mouse', 'pen', 'touch'])(
       'handles a touch press normally after a cancelled %s gesture',
       async (pointerType: string) => {
         const handleValueChange = vi.fn();
@@ -514,7 +513,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(!hasTouch).each(['touch', 'pen'])(
+    it.each(['touch', 'pen'])(
       'does not change the value on a %s tap on the thumb',
       async (pointerType: string) => {
         const handleValueChange = vi.fn();
@@ -819,7 +818,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueCommitted.mock.calls[1]?.[1].reason).toBe(REASONS.inputChange);
     });
 
-    it.skipIf(isWebKit || !hasTouch)('should support touch events', async () => {
+    it.skipIf(isWebKit)('should support touch events', async () => {
       const handleValueChange = vi.fn();
 
       const screen = await render(SliderRootHost, {
@@ -851,7 +850,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueChange.mock.calls[1]?.[0]).toEqual([22, 30]);
     });
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'should only listen to changes from the same touchpoint',
       async () => {
         const handleValueChange = vi.fn();
@@ -894,7 +893,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'does not call onValueCommitted on outside taps after a touch interaction',
       async () => {
         const handleValueCommitted = vi.fn();
@@ -925,7 +924,7 @@ describe('<Slider.Root /> (browser)', () => {
       },
     );
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'removes the document touchend listener after a touch interaction',
       async () => {
         const screen = await render(SliderRootHost, { scenario: 'single', defaultValue: 0 });
@@ -998,7 +997,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueChange.mock.calls.length).toBe(2);
     });
 
-    it.skipIf(isWebKit || !hasTouch)('should focus the slider when touching', async () => {
+    it.skipIf(isWebKit)('should focus the slider when touching', async () => {
       const screen = await render(SliderRootHost, { scenario: 'single', defaultValue: 30 });
       const slider = document.querySelector<HTMLInputElement>('input[type="range"]')!;
       const sliderControl = screen.getByTestId('control').element() as HTMLElement;
@@ -1009,7 +1008,7 @@ describe('<Slider.Root /> (browser)', () => {
       expect(document.activeElement).toBe(slider);
     });
 
-    it.skipIf(isWebKit || !hasTouch)(
+    it.skipIf(isWebKit)(
       'should not override the event.target on touch events',
       async () => {
         const handleValueChange = vi.fn();
@@ -1044,7 +1043,7 @@ describe('<Slider.Root /> (browser)', () => {
     );
   });
 
-  describe.skipIf(isWebKit || !hasTouch)('dragging state', () => {
+  describe.skipIf(isWebKit)('dragging state', () => {
     it('should not apply data-dragging for click modality', async () => {
       const screen = await render(SliderRootHost, { scenario: 'single', defaultValue: 90 });
 

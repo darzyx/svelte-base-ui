@@ -63,6 +63,15 @@ export function normalizeProp(
 // on `document` from firing when the inner popup's listener runs first.
 const handledEscapeEvents = new WeakSet<KeyboardEvent>();
 
+/**
+ * Marks a `keydown` Escape event as already consumed by an inner floating
+ * interaction (such as a nested grid list closing on Escape) so document-level
+ * dismiss listeners do not also close ancestor popups on the same event.
+ */
+export function markEscapeEventHandled(event: KeyboardEvent): void {
+  handledEscapeEvents.add(event);
+}
+
 // Tracks ancestor FloatingTree node IDs blocked from dismissing on the same
 // outside-press event when a descendant with `bubbles.outsidePress = false`
 // already closed synchronously (in Svelte 5, `$state` updates synchronously

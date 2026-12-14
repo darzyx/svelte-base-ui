@@ -41,8 +41,9 @@ beforeEach(() => {
 afterEach(async () => {
   (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   cleanup();
-  // Allow deferred 100ms scroll-lock release timer to clear between browser tests
-  await waitMs(120);
+  await waitFor(() => {
+    expect(isScrollLocked(document)).toBe(false);
+  });
 });
 
 describe('<Select.Root /> browser', () => {

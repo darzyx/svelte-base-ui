@@ -1,3 +1,5 @@
+import { DEV } from 'esm-env';
+
 /**
  * SSR- and bundler-safe development environment check without requiring Node globals.
  */
@@ -7,11 +9,7 @@ export function isDev(): boolean {
     if (proc !== undefined && proc.env?.NODE_ENV !== undefined) {
       return proc.env.NODE_ENV !== 'production';
     }
-    const meta = (import.meta as { env?: { DEV?: boolean; MODE?: string } }).env;
-    if (meta && typeof meta.DEV === 'boolean') {
-      return meta.DEV;
-    }
-    return false;
+    return DEV;
   } catch {
     return false;
   }

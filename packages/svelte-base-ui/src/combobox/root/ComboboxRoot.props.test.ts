@@ -10,6 +10,23 @@ describe('<Combobox.Root /> — props, sync, grid, multiple, filter & filteredIt
   });
 
   describe('prop: id', () => {
+    it('opens on paste input events', async () => {
+      render(RootPropsHost, { mode: 'id-outside' });
+
+      const input = screen.getByRole('combobox');
+      const inputEvent = new InputEvent('input', {
+        bubbles: true,
+        inputType: 'insertFromPaste',
+        data: 'a',
+      });
+      (input as HTMLInputElement).value = 'a';
+      input.dispatchEvent(inputEvent);
+
+      await waitFor(() => {
+        expect(screen.getByRole('listbox')).not.toBe(null);
+      });
+    });
+
     it('sets the id on the input when it is outside the popup', async () => {
       render(RootPropsHost, { mode: 'id-outside', id: 'test-id' });
 

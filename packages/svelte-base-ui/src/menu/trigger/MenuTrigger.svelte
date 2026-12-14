@@ -37,7 +37,7 @@
     id: idProp,
     disabled: disabledProp = false,
     nativeButton = true,
-    openOnHover = false,
+    openOnHover: openOnHoverProp,
     delay = 100,
     closeDelay = 0,
     handle,
@@ -145,6 +145,11 @@
     if (!menubar || store.nested) return;
     menubar.notifyTriggerOpenChange(id, isActiveTrigger, store.openChangeReason);
   });
+
+  const parentMenubarHasSubmenuOpen = $derived(
+    Boolean(menubar && !store.nested && menubar.hasSubmenuOpen),
+  );
+  const openOnHover = $derived(openOnHoverProp ?? parentMenubarHasSubmenuOpen);
 
   $effect.pre(() => {
     if (isActiveTrigger || store.context.triggerElements.size <= 1) {
@@ -292,8 +297,9 @@
 
   const hoverRef = createHoverReferenceInteraction(() => store.floatingRootContext, {
     enabled: () =>
+      openOnHover &&
       !disabled &&
-      (openOnHover || ((menubar?.hasSubmenuOpen ?? false) && !isActiveTrigger)),
+      (!menubar || store.nested || (parentMenubarHasSubmenuOpen && !isActiveTrigger)),
     mouseOnly: () => true,
     move: () => false,
     handleClose: () => safePolygon({ blockPointerEvents: !menubar }),

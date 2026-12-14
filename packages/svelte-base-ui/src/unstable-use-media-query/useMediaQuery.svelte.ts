@@ -25,16 +25,21 @@ export interface UseMediaQueryReturnValue {
   readonly current: boolean;
 }
 
+function normalizeQuery(query: string): string {
+  return query.replace(/^@media( ?)/m, '');
+}
+
 /**
- * Reactive media query helper backed by Svelte 5's `MediaQuery` (with support for custom
- * `matchMedia`, `ssrMatchMedia`, and `noSsr` matching upstream Base UI).
+ * Reactive media query helper backed by Svelte 5's `MediaQuery` (with support for reactive
+ * query getters, custom `matchMedia`, `ssrMatchMedia`, and hydration-safe `noSsr` matching
+ * upstream Base UI).
  * Do not destructure the returned object if you want `current` to stay reactive.
  */
 export function useMediaQuery(
-  query: string,
+  query: string | (() => string),
   options: UseMediaQueryOptions = {},
 ): UseMediaQueryReturnValue {
-  const normalized = query.replace(/^@media( ?)/m, '');
+  const getNormalized = () => normalizeQuery(typeof query === 'function' ? query() : query);
   const {
     defaultMatches = false,
     matchMedia: customMatchMedia,
@@ -45,23 +50,44 @@ export function useMediaQuery(
   const isServer = typeof window === 'undefined';
   const hasExplicitMatchMedia = 'matchMedia' in options;
 
-  // Custom matchMedia or explicit null matchMedia path
-  if (hasExplicitMatchMedia) {
-    const resolvedMatchMedia = customMatchMedia ?? null;
-    const initial =
-      isServer && !noSsr
-        ? ssrMatchMedia
-          ? ssrMatchMedia(normalized).matches
-          : defaultMatches
-        : resolvedMatchMedia
-          ? resolvedMatchMedia(normalized).matches
-          : defaultMatches;
+  function getServerSnapshot(normalized: string): boolean {
+    if (ssrMatchMedia) {
+      return ssrMatchMedia(normalized).matches;
+    }
+    return defaultMatches;
+  }
+
+  // Custom matchMedia, explicit null matchMedia, or reactive getter query path
+  if (hasExplicitMatchMedia || typeof query === 'function' || !noSsr) {
+    const resolveMatchMedia = (): typeof window.matchMedia | null => {
+      if (hasExplicitMatchMedia) {
+        return customMatchMedia ?? null;
+      }
+      if (!isServer && typeof window.matchMedia === 'function') {
+        return window.matchMedia.bind(window);
+      }
+      return null;
+    };
+
+    const initialQuery = getNormalized();
+    const initialMatchMedia = resolveMatchMedia();
+    const initial = !noSsr
+      ? getServerSnapshot(initialQuery)
+      : initialMatchMedia
+        ? initialMatchMedia(initialQuery).matches
+        : defaultMatches;
 
     let matches = $state(initial);
 
-    if (!isServer && resolvedMatchMedia) {
+    if (!isServer) {
       $effect(() => {
-        const queryList = resolvedMatchMedia(normalized);
+        const normalized = getNormalized();
+        const mm = resolveMatchMedia();
+        if (!mm) {
+          matches = getServerSnapshot(normalized);
+          return undefined;
+        }
+        const queryList = mm(normalized);
         matches = queryList.matches;
         const onChange = () => {
           matches = queryList.matches;
@@ -83,12 +109,8 @@ export function useMediaQuery(
     };
   }
 
-  const fallback =
-    isServer && ssrMatchMedia !== null
-      ? ssrMatchMedia(normalized).matches
-      : defaultMatches;
-
-  const mq = new MediaQuery(normalized, fallback);
+  // Client-only `noSsr: true` with static string query and native `window.matchMedia`
+  const mq = new MediaQuery(getNormalized(), defaultMatches);
 
   return {
     get current() {

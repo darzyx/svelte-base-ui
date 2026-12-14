@@ -44,6 +44,27 @@ describe('<Menu.RadioItem />', () => {
     expect(item2).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('keeps the state when closed and reopened', async () => {
+    const user = userEvent.setup();
+    render(MenuPartsHost, { props: { scenario: 'radio-item-keep-mounted' } });
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+
+    const item = await screen.findByRole('menuitemradio');
+    await user.click(item);
+
+    await user.click(trigger);
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    await user.click(trigger);
+    const itemAfterReopen = await screen.findByRole('menuitemradio');
+    expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
+    expect(itemAfterReopen).toHaveAttribute('data-checked', '');
+  });
+
   it('respects defaultValue on Menu.RadioGroup', () => {
     render(MenuPartsHost, {
       props: { scenario: 'radio-group-basic', defaultRadioValue: '2' },
