@@ -69,6 +69,11 @@
       "svelte": "./dist/collapsible/index.js",
       "default": "./dist/collapsible/index.js"
     },
+    "./context-menu": {
+      "types": "./dist/context-menu/index.d.ts",
+      "svelte": "./dist/context-menu/index.js",
+      "default": "./dist/context-menu/index.js"
+    },
     "./csp-provider": {
       "types": "./dist/csp-provider/index.d.ts",
       "svelte": "./dist/csp-provider/index.js",
@@ -109,6 +114,16 @@
       "svelte": "./dist/input/index.js",
       "default": "./dist/input/index.js"
     },
+    "./menu": {
+      "types": "./dist/menu/index.d.ts",
+      "svelte": "./dist/menu/index.js",
+      "default": "./dist/menu/index.js"
+    },
+    "./menubar": {
+      "types": "./dist/menubar/index.d.ts",
+      "svelte": "./dist/menubar/index.js",
+      "default": "./dist/menubar/index.js"
+    },
     "./merge-props": {
       "types": "./dist/merge-props/index.d.ts",
       "svelte": "./dist/merge-props/index.js",
@@ -118,6 +133,11 @@
       "types": "./dist/meter/index.d.ts",
       "svelte": "./dist/meter/index.js",
       "default": "./dist/meter/index.js"
+    },
+    "./navigation-menu": {
+      "types": "./dist/navigation-menu/index.d.ts",
+      "svelte": "./dist/navigation-menu/index.js",
+      "default": "./dist/navigation-menu/index.js"
     },
     "./number-field": {
       "types": "./dist/number-field/index.d.ts",

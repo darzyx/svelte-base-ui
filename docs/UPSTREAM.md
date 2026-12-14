@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 37 / 44 (0 spike)
+- **Public Exports Ported:** 41 / 44 (0 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -31,7 +31,7 @@
 | `./collapsible` | Ported | 4 (51 cases, 2 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
 | `./combobox` | Pending | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./context-menu` | Pending | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./context-menu` | Ported | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./dialog` | Ported | 11 (117 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./direction-provider` | Ported | 2 (2 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./drawer` | Ported | 12 (264 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
@@ -39,11 +39,11 @@
 | `./fieldset` | Ported | 2 (11 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./form` | Ported | 2 (35 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./input` | Ported | 2 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | — | Yes |
-| `./menu` | Pending | 41 (488 cases, 18 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./menubar` | Pending | 1 (41 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./menu` | Ported | 41 (488 cases, 18 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./menubar` | Ported | 1 (41 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (14 cases, 0 browser) | 48% | No |
 | `./meter` | Ported | 5 (22 cases, 1 browser) | 1 (1 cases, 0 browser) | 5% | Yes |
-| `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./navigation-menu` | Ported | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./number-field` | Ported | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./otp-field` | Ported | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (18 cases, 1 browser) | 12% | Yes |

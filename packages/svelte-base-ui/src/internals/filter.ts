@@ -65,6 +65,8 @@ export function getFilter(options: GetFilterParameters = {}): Filter {
   return filter;
 }
 
+export const useFilter = getFilter;
+
 export interface GetFilterParameters extends Intl.CollatorOptions {
   locale?: Intl.LocalesArgument | undefined;
 }

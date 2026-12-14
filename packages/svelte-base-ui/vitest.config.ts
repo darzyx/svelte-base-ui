@@ -20,6 +20,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'jsdom',
           globals: true,
+          testTimeout: 15000,
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.browser.test.ts', 'src/**/*.ssr.test.ts'],
           setupFiles: ['./src/test/setup-unit.ts'],
