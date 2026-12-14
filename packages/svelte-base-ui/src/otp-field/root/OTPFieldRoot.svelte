@@ -438,6 +438,7 @@
       'aria-labelledby': ariaLabelledBy,
     },
     restProps,
+    (props: Record<string, any>) => field.validation.getValidationProps(disabled, props),
   ]);
 </script>
 

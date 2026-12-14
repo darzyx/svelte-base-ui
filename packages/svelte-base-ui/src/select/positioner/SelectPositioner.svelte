@@ -2,6 +2,8 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { InternalBackdrop } from '../../floating/index.js';
+  import { inertValue } from '../../utils/inertValue.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
@@ -102,6 +104,8 @@
     anchorHidden: positioning.anchorHidden,
   });
 
+  const showInternalBackdrop = $derived(store.mounted && store.modal === true);
+
   const renderProps = $derived([
     {
       role: 'presentation',
@@ -115,6 +119,9 @@
   ]);
 </script>
 
+{#if showInternalBackdrop}
+  <InternalBackdrop inert={inertValue(!store.open)} cutout={store.triggerElement} />
+{/if}
 <Render
   defaultTagName="div"
   {render}
