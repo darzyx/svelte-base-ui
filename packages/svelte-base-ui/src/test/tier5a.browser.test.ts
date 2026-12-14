@@ -9,6 +9,7 @@ describe('Tier 5A real-browser behavior (Menu, Menubar, ContextMenu, NavigationM
 
     await userEvent.click(screen.getByTestId('menu-trigger'));
 
+    await expect.element(screen.getByTestId('menu-popup')).toBeVisible();
     const popup = screen.getByTestId('menu-popup').element() as HTMLElement;
     expect(popup.getAttribute('role')).toBe('menu');
     await vi.waitFor(() => {

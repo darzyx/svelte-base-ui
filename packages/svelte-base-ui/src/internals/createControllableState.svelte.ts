@@ -24,6 +24,8 @@ export interface ControllableStateOptions<T> {
 
 export interface ControllableState<T> {
   readonly current: T;
+  /** Whether the prop was initially provided (controlled / bound) rather than uncontrolled. */
+  readonly isControlled: boolean;
   /**
    * Attempts to update the state to `next`.
    * Returns `true` if `current` reflects `next` after writing, or `false` if a locked
@@ -77,6 +79,9 @@ export function createControllableState<T>(
     get current(): T {
       const propValue = options.prop();
       return propValue !== undefined ? propValue : internal;
+    },
+    get isControlled(): boolean {
+      return initialControlled;
     },
     set(next: T): boolean {
       const wasControlled = untrack(() => options.prop() !== undefined);

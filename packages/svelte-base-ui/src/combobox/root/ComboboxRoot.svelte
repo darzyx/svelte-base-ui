@@ -85,10 +85,16 @@
     state: 'value',
   });
 
+  const hasExternalInputValue = untrack(() => inputValue !== undefined);
   const inputValueState = createControllableState<string>({
-    prop: () => (freeSolo && inputValue === undefined ? (value !== undefined ? String(value) : undefined) : inputValue),
+    prop: () =>
+      freeSolo && !hasExternalInputValue
+        ? value !== undefined
+          ? String(value)
+          : undefined
+        : inputValue,
     onPropWrite: (next) => {
-      if (freeSolo && inputValue === undefined) {
+      if (freeSolo && !hasExternalInputValue) {
         value = next as any;
       } else {
         inputValue = next;
@@ -239,7 +245,7 @@
     const currentVal = valueState.current;
     if (!defaultItemEquality(currentVal, prevExternalValue)) {
       prevExternalValue = currentVal;
-      if (!freeSolo && !multiple && inputValue === undefined) {
+      if (!freeSolo && !multiple && !inputValueState.isControlled) {
         const expectedLabel = currentVal != null ? store.getItemLabel(currentVal) : '';
         if (untrack(() => inputValueState.current) !== expectedLabel) {
           inputValueState.set(expectedLabel);

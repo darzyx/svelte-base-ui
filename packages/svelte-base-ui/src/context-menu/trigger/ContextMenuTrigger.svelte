@@ -63,11 +63,12 @@
 
     allowMouseUp = false;
     store.openMethod = isTouchEvent ? 'touch' : 'mouse';
-    store.allowMouseUpTrigger = !isTouchEvent;
+    store.allowMouseUpTrigger = false;
     store.setOpen(true, createChangeEventDetails(REASONS.triggerPress, event));
 
     allowMouseUpTimeout.start(LONG_PRESS_DELAY, () => {
       allowMouseUp = true;
+      store.allowMouseUpTrigger = !isTouchEvent;
     });
   }
 

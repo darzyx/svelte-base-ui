@@ -48,8 +48,13 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 - Because Svelte 5's `transition:` directives use the Web Animations API, `getAnimations()` can await compatible transitions, though complex custom JS `tick`-based Svelte transitions are not guaranteed to coordinate with `data-ending-style` unmount timing.
 
 ### 9. Omitted React-Only & Unexported Internals
-- React-only shims (`useSyncExternalStore`, `fastHooks`, `safeReact`, `reactVersion`, `getReactElementRef`, `useRenderElement` React hook, `resolveValueLabel` JSX helper) are omitted.
+- React-only shims (`useSyncExternalStore`, `fastHooks`, `safeReact`, `reactVersion`, `getReactElementRef`, `useRenderElement` React hook, `resolveValueLabel` React JSX rendering helper) are omitted. Non-JSX value serialization for `{ value, label }` objects is implemented directly in `internals/serializeValue.ts`.
 - Unexported `v1.9.0` temporal date-adapter internals (`./internals/temporal*`) are omitted because no public `v1.9.0` component uses them.
+
+### 10. Portal Tree Dismissal & Test Suite Structure
+- **Nested portal dismissal:** Upstream relies on React's synthetic event bubbling across React portals (`insideReactTree`) to distinguish presses inside nested popups from outside presses. `svelte-base-ui` replaces that with unified `FloatingTree` / `FloatingNode` membership across all popup components (`Popover`, `Dialog`, `AlertDialog`, `Drawer`, `Menu`, `ContextMenu`, `Select`, `Combobox`, `Tooltip`, `PreviewCard`, `NavigationMenu`).
+- **ScrollArea WebKit scrollbar rule:** `ScrollArea.Viewport` injects its CSP-aware `::-webkit-scrollbar { display: none }` stylesheet via `<svelte:head>` (honoring `CSPProvider`'s `nonce`) rather than React 19's `<style precedence>` hoisting.
+- **Test suite organization:** Every runtime public entrypoint runs the shared conformance + real SSR hydration suite alongside component-level behavioral tests, cross-component tier integration tests, and 3-engine Playwright browser tests (Chromium, WebKit, Firefox). Upstream `mui/base-ui` includes many React-specific test cases (React StrictMode, `forwardRef`, JSX element cloning, React 18/19 compatibility); exact per-component and total local test counts are tracked mechanically in [docs/UPSTREAM.md](./UPSTREAM.md).
 
 ---
 

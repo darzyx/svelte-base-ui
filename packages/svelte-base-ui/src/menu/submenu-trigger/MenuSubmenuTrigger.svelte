@@ -161,6 +161,7 @@
       [CLICK_TRIGGER_IDENTIFIER]: '',
       onkeydown,
       onpointermove,
+      onmousemove: onpointermove,
     },
     restProps,
   ]);

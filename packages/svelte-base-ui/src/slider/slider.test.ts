@@ -1,14 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { Slider } from './index.js';
 import { resolveThumbCollision } from './utils.js';
 import { describeConformance } from '../test/describeConformance.js';
+import SliderRegressionHost from './__fixtures__/SliderRegressionHost.svelte';
+
+afterEach(() => {
+  cleanup();
+});
 
 describe('<Slider />', () => {
   describeConformance(Slider.Root, () => ({
     refInstanceof: HTMLDivElement,
   }));
 
-  it('resolveThumbCollision handles push, swap, and none cleanly', () => {
+  it('resolveThumbCollision handles push, swap, none, and preserves single-element arrays', () => {
     expect(
       resolveThumbCollision('push', [20, 40], [20, 40], [20, 40], 0, 50, 0, 100, 1, 0),
     ).toEqual({ value: [50, 50], thumbIndex: 0, didSwap: false });
@@ -20,5 +26,79 @@ describe('<Slider />', () => {
     expect(
       resolveThumbCollision('none', [20, 40], [20, 40], [20, 40], 0, 60, 0, 100, 1, 5),
     ).toEqual({ value: [35, 40], thumbIndex: 0, didSwap: false });
+
+    // Single-element array stays an array when isArrayValue is true (#20)
+    expect(
+      resolveThumbCollision('push', [50], [50], [50], 0, 30, 0, 100, 1, 0, true),
+    ).toEqual({ value: [30], thumbIndex: 0, didSwap: false });
+  });
+
+  it('keeps single-element array value as an array on pointerdown track press', async () => {
+    const onValueChange = vi.fn();
+    render(SliderRegressionHost, { mode: 'single-array', onValueChange });
+
+    const control = screen.getByTestId('slider-control');
+    vi.spyOn(control, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: 100,
+      top: 0,
+      bottom: 20,
+      width: 100,
+      height: 20,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+
+    await fireEvent.pointerDown(control, { button: 0, pointerId: 1, clientX: 30, clientY: 10 });
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0]![0]).toEqual([30]);
+  });
+
+  it('renders edge alignment markers and CSS custom properties for thumbAlignment="edge"', () => {
+    render(SliderRegressionHost, { mode: 'edge-alignment' });
+
+    const control = screen.getByTestId('slider-control');
+    const indicator = screen.getByTestId('slider-indicator');
+    const thumb = screen.getByTestId('slider-thumb');
+
+    expect(control.hasAttribute('data-base-ui-slider-control')).toBe(true);
+    expect(indicator.hasAttribute('data-base-ui-slider-indicator')).toBe(true);
+    expect(thumb.style.getPropertyValue('--position')).toBeTruthy();
+    expect(indicator.style.getPropertyValue('--start-position')).toBeTruthy();
+  });
+
+  it('wires Field focus/blur, user focus handlers, default range aria-valuetext, and Home/End bounds', async () => {
+    const onThumbFocus = vi.fn();
+    const onThumbBlur = vi.fn();
+    render(SliderRegressionHost, { mode: 'range-field', onThumbFocus, onThumbBlur });
+
+    const fieldRoot = screen.getByTestId('field-root');
+    const thumb0 = screen.getByTestId('thumb-0');
+    const thumb1 = screen.getByTestId('thumb-1');
+    const input0 = thumb0.querySelector('input[type="range"]') as HTMLInputElement;
+    const input1 = thumb1.querySelector('input[type="range"]') as HTMLInputElement;
+
+    expect(input0.getAttribute('aria-valuetext')).toBe('20 start range');
+    expect(input1.getAttribute('aria-valuetext')).toBe('80 end range');
+
+    await fireEvent.focus(input0);
+    expect(onThumbFocus).toHaveBeenCalledTimes(1);
+    expect(fieldRoot.hasAttribute('data-focused')).toBe(true);
+
+    // End on thumb 0 stops at thumb1 - step * minStepsBetweenValues (80 - 5*2 = 70)
+    await fireEvent.keyDown(input0, { key: 'End' });
+    expect(input0.getAttribute('aria-valuenow')).toBe('70');
+
+    // Moving focus to sibling thumb does NOT blur field
+    await fireEvent.blur(input0, { relatedTarget: input1 });
+    await fireEvent.focus(input1);
+    expect(onThumbBlur).toHaveBeenCalledTimes(1);
+    expect(fieldRoot.hasAttribute('data-focused')).toBe(true);
+
+    // Blurring outside slider clears data-focused and sets data-touched
+    await fireEvent.blur(input1, { relatedTarget: document.body });
+    expect(fieldRoot.hasAttribute('data-focused')).toBe(false);
+    expect(fieldRoot.hasAttribute('data-touched')).toBe(true);
   });
 });
