@@ -9,6 +9,7 @@
     contains,
     FloatingFocusManager,
     getTarget,
+    isStationaryWebKitPointer,
     type InitialFocusProp,
     type InteractionType,
     type ReturnFocusProp,
@@ -110,15 +111,22 @@
     }
   }
 
+  function onpointermove(event: PointerEvent): void {
+    if (isStationaryWebKitPointer(event)) return;
+    if (event.pointerType !== 'touch') {
+      store.pointerModality = true;
+    }
+  }
+
   function onpointerleave(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || !store.pointerModality) return;
     if (!store.keepHighlight) {
       store.setHighlightedEntry(null, 'pointer', event);
     }
   }
 
   function onpointerout(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || !store.pointerModality) return;
     const related = event.relatedTarget as Element | null;
     if (!store.keepHighlight && (!related || !contains(popupElement, related))) {
       store.setHighlightedEntry(null, 'pointer', event);
@@ -166,6 +174,7 @@
       ...(store.inputInsidePopup ? FOCUSABLE_POPUP_PROPS : { [Object.keys(FOCUSABLE_POPUP_PROPS)[0]!]: '' }),
       onfocus,
       onblur,
+      onpointermove,
       onpointerleave,
       onpointerout,
     },

@@ -24,7 +24,9 @@ describe('<Combobox.Trigger /> (browser)', () => {
       const alpha = options.find((el) => el.textContent?.trim() === 'Alpha')!;
       const beta = options.find((el) => el.textContent?.trim() === 'Beta')!;
 
-      alpha.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      alpha.dispatchEvent(
+        new MouseEvent('mousemove', { bubbles: true, movementX: 1, movementY: 1 }),
+      );
       await vi.waitFor(() => expect(alpha.hasAttribute('data-highlighted')).toBe(true));
 
       alpha.dispatchEvent(
@@ -90,7 +92,9 @@ describe('<Combobox.Trigger /> (browser)', () => {
       const alphaReopened = Array.from(document.querySelectorAll('[role="option"]')).find(
         (el) => el.textContent?.trim() === 'Alpha',
       ) as HTMLElement;
-      alphaReopened.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      alphaReopened.dispatchEvent(
+        new MouseEvent('mousemove', { bubbles: true, movementX: 1, movementY: 1 }),
+      );
       await vi.waitFor(() => expect(alphaReopened.hasAttribute('data-highlighted')).toBe(true));
       alphaReopened.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
 

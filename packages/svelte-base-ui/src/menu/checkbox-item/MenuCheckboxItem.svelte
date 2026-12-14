@@ -8,7 +8,7 @@
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { useFloatingTree } from '../../floating/index.js';
+  import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
   import {
     setMenuCheckboxItemContext,
     useMenuRootContext,
@@ -123,6 +123,9 @@
   }
 
   function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && store.highlightItemOnHover && itemElement) {
       store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {

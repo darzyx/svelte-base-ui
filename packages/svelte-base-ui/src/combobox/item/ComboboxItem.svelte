@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { contains } from '../../floating/index.js';
+  import { contains, isStationaryWebKitPointer } from '../../floating/index.js';
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
@@ -130,7 +130,11 @@
   }
 
   function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && isRegistered && store.highlightItemOnHover && itemElement) {
+      store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {
         store.setHighlightedEntry(
           {
@@ -149,12 +153,12 @@
   }
 
   function onpointermove(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || isStationaryWebKitPointer(event)) return;
     onmousemove(event);
   }
 
   function onpointerleave(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || !store.pointerModality) return;
     if (store.keepHighlight) return;
     const related = event.relatedTarget as Element | null;
     if (!related || !contains(store.popupElement, related)) {

@@ -149,7 +149,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
         .poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 })
         .toBe(true);
 
-      await Promise.allSettled(switchAnimations.map((animation) => animation.finished));
+      await Promise.all(switchAnimations.map((animation) => animation.finished));
 
       expect(screen.getByTestId('popup')).toBe(popup);
       expect(popup).toHaveAttribute('data-ending-style');

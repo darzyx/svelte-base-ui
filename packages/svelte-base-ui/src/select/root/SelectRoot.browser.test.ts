@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
+import { userEvent as browserUserEvent } from 'vitest/browser';
 import SelectRootBrowserHost from '../__fixtures__/SelectRootBrowserHost.svelte';
 
 function pressWithTouch(element: HTMLElement): void {
@@ -767,7 +768,11 @@ describe('<Select.Root /> browser', () => {
         .at(-1)!;
 
       for (const item of [bottomEdgeItem, topEdgeItem]) {
-        await user.hover(item);
+        const itemRect = item.getBoundingClientRect();
+        const visibleTop = Math.max(itemRect.top, popupRect.top) - itemRect.top;
+        const visibleBottom = Math.min(itemRect.bottom, popupRect.bottom) - itemRect.top;
+        const visibleY = Math.round((visibleTop + visibleBottom) / 2);
+        await browserUserEvent.hover(item, { position: { x: 4, y: visibleY }, force: true });
         await waitFor(() => {
           expect(item).toHaveAttribute('data-highlighted');
         });

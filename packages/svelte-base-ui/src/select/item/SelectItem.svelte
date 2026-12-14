@@ -4,6 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { isVirtualClick } from '../../floating/utils/event.js';
+  import { isStationaryWebKitPointer } from '../../floating/index.js';
   import { setSelectItemContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectItemProps, SelectItemState } from '../types.js';
 
@@ -111,6 +112,9 @@
   }
 
   function onpointermove(event: PointerEvent): void {
+    if (!isStationaryWebKitPointer(event) && event.pointerType !== 'touch') {
+      store.pointerModality = true;
+    }
     if (event.pointerType === 'mouse' && event.buttons === 1) {
       const selection = store.selectionState;
       selection.dragY += event.movementY;
@@ -153,10 +157,14 @@
     allowMouseSelection = false;
   }
 
-  function onmousemove(): void {
+  function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!store.open || disabled || !store.highlightItemOnHover || !itemElement) {
       return;
     }
+    store.pointerModality = true;
     if (store.highlightedElement !== itemElement) {
       store.setHighlightedElement(itemElement, true, false);
     }

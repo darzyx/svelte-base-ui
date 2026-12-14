@@ -67,6 +67,7 @@ export {
   isCrossOrientationOpenKey,
   isMainOrientationKey,
   isMainOrientationToEndKey,
+  isStationaryWebKitPointer,
   type CreateListNavigationOptions,
   type ListNavigationOrientation,
 } from './interactions/createListNavigation.svelte.js';

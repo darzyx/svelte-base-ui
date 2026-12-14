@@ -10,6 +10,7 @@
     createClick,
     createHoverReferenceInteraction,
     getTarget,
+    isStationaryWebKitPointer,
     isVirtualPointerEvent,
     safePolygon,
   } from '../../floating/index.js';
@@ -271,6 +272,9 @@
   }
 
   function onpointermove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && parentStore?.highlightItemOnHover && triggerEl) {
       parentStore.pointerModality = true;
       if (parentStore.highlightedElement !== triggerEl) {

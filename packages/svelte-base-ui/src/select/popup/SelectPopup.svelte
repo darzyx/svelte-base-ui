@@ -8,7 +8,12 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
-  import { FloatingFocusManager, contains, createAttribute } from '../../floating/index.js';
+  import {
+    FloatingFocusManager,
+    contains,
+    createAttribute,
+    isStationaryWebKitPointer,
+  } from '../../floating/index.js';
   import { useDirection } from '../../direction-provider/index.js';
   import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext.svelte.js';
   import { addEventListener } from '../../utils/addEventListener.js';
@@ -500,8 +505,22 @@
     }
   }
 
+  function onpointermove(event: PointerEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
+    if (event.pointerType !== 'touch') {
+      store.pointerModality = true;
+    }
+  }
+
   function onpointerleave(event: PointerEvent): void {
-    if (!store.open || !store.highlightItemOnHover || event.pointerType === 'touch') {
+    if (
+      !store.open ||
+      !store.highlightItemOnHover ||
+      !store.pointerModality ||
+      event.pointerType === 'touch'
+    ) {
       return;
     }
     if (store.highlightedElement) {
@@ -567,6 +586,7 @@
       onkeydown,
       onscroll,
       onblur,
+      onpointermove,
       onpointerleave,
     },
     getDisabledMountTransitionStyles(store.transitionStatus),

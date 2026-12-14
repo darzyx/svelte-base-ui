@@ -8,7 +8,7 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { defaultItemEquality } from '../../internals/itemEquality.js';
-  import { useFloatingTree } from '../../floating/index.js';
+  import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
   import {
     setMenuRadioItemContext,
     useMenuRadioGroupContext,
@@ -109,6 +109,9 @@
   }
 
   function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && store.highlightItemOnHover && itemElement) {
       store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {

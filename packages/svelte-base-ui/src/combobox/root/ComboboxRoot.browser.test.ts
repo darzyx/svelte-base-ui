@@ -336,6 +336,8 @@ describe('<Combobox.Root /> (browser)', () => {
 
       const input = getByTestId<HTMLInputElement>('input');
       const apple = await findOption('apple');
+      // Establish a prior pointer coordinate so WebKit's first real hover emits non-zero movement.
+      await userEvent.hover(input);
       await userEvent.hover(apple);
 
       await vi.waitFor(() => expect(apple.hasAttribute('data-highlighted')).toBe(true));
@@ -365,6 +367,8 @@ describe('<Combobox.Root /> (browser)', () => {
 
       const input = getByTestId<HTMLInputElement>('input');
       const apple = await findOption('apple');
+      // Establish a prior pointer coordinate so WebKit's first real hover emits non-zero movement.
+      await userEvent.hover(input);
       await userEvent.hover(apple);
       await vi.waitFor(() => expect(apple.hasAttribute('data-highlighted')).toBe(true));
 
@@ -1032,7 +1036,9 @@ describe('<Combobox.Root /> (browser)', () => {
 
       list.scrollTop = 40;
       const visibleOption = getOption('beta-5');
-      visibleOption.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      visibleOption.dispatchEvent(
+        new MouseEvent('mousemove', { bubbles: true, movementX: 1, movementY: 1 }),
+      );
       await vi.waitFor(() => expect(visibleOption.hasAttribute('data-highlighted')).toBe(true));
       expect(list.scrollTop).toBe(40);
     });

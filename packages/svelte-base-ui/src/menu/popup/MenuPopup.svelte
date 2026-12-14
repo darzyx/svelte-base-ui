@@ -16,6 +16,7 @@
     createTypeahead,
     FloatingFocusManager,
     getTarget,
+    isStationaryWebKitPointer,
     isTypeableElement,
   } from '../../floating/index.js';
   import { useDirection } from '../../direction-provider/index.js';
@@ -428,7 +429,6 @@
             },
             onpointerdown: trackPointerType,
             onpointerover: trackPointerType,
-            onpointermove: trackPointerType,
             onmouseover(event: MouseEvent) {
               if (pointerType === 'mouse' && store.nestedFocusElement) {
                 restoreInputFocus(event, true);
@@ -451,6 +451,17 @@
         store.allowMouseEnter = true;
         if (store.virtualFocus && pointerType === 'mouse') {
           restoreInputFocus(event, false);
+        }
+      },
+      onpointermove(event: PointerEvent) {
+        if (store.virtualFocus) {
+          trackPointerType(event);
+        }
+        if (isStationaryWebKitPointer(event)) {
+          return;
+        }
+        if (event.pointerType !== 'touch') {
+          store.pointerModality = true;
         }
       },
       onfocusin,

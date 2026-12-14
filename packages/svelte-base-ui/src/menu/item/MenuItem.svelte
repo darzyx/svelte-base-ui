@@ -5,7 +5,7 @@
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { useFloatingTree } from '../../floating/index.js';
+  import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
   import { platform } from '../../utils/platform/index.js';
   import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
   import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
@@ -106,6 +106,9 @@
   }
 
   function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && store.highlightItemOnHover && itemElement) {
       store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {

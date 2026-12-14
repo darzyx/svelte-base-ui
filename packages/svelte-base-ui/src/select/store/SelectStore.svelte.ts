@@ -384,6 +384,8 @@ export class SelectStore {
     });
   }
 
+  pointerModality = false;
+
   get highlightedElement(): HTMLElement | null {
     return this.#highlight.current;
   }
@@ -722,6 +724,7 @@ export class SelectStore {
   }
 
   highlightSelectedOrFirst(focus = true): void {
+    this.pointerModality = false;
     const items = this.getConnectedItems();
     const fallback = this.#openHighlightFallback;
     this.#openHighlightFallback = null;
@@ -745,6 +748,7 @@ export class SelectStore {
   }
 
   moveHighlight(delta: 1 | -1 | 'first' | 'last', focus = true): void {
+    this.pointerModality = false;
     const list = this.getConnectedItems();
     if (list.length === 0) return;
     if (delta === 'first') {
@@ -779,6 +783,7 @@ export class SelectStore {
 
   clearAfterUnmount(): void {
     this.#highlight.set(null);
+    this.pointerModality = false;
     this.#isTyping = false;
     this.#openHighlightFallback = null;
     this.#previousOpenMethod = null;

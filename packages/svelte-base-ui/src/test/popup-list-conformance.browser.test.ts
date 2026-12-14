@@ -1,6 +1,5 @@
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
-import tlUserEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import PopupListConformanceHost from './__fixtures__/PopupListConformanceHost.svelte';
 import type { PopupListKind } from './popupListConformanceTests.js';
@@ -125,7 +124,6 @@ function describePopupListBrowser(config: BrowserListConfig) {
     });
 
     it('does not scroll the list when hovering a partially visible item at either edge', async () => {
-      const user = tlUserEvent.setup();
       await render(PopupListConformanceHost, { kind });
       await openWithMouse();
 
@@ -133,7 +131,9 @@ function describePopupListBrowser(config: BrowserListConfig) {
       expect(scroller.scrollTop).toBe(0);
 
       // Item 3 spans 90-120px in a 100px viewport, so only its top 10px are visible.
-      await user.hover(getItem(3));
+      // Use real browser hover with `force: true` so Playwright does not auto-scroll the
+      // partially clipped item while still emitting real non-zero movement deltas in WebKit.
+      await userEvent.hover(getItem(3), { position: { x: 10, y: 4 }, force: true });
       await expect.poll(() => getHighlightedIndex()).toBe(3);
       await waitFrames(2);
       expect(scroller.scrollTop).toBe(0);
@@ -141,7 +141,7 @@ function describePopupListBrowser(config: BrowserListConfig) {
       // Item 1 spans 30-60px, so at scrollTop=45 only its bottom 15px are visible.
       scroller.scrollTop = 45;
       await waitFrames(2);
-      await user.hover(getItem(1));
+      await userEvent.hover(getItem(1), { position: { x: 10, y: 20 }, force: true });
       await expect.poll(() => getHighlightedIndex()).toBe(1);
       await waitFrames(2);
       expect(scroller.scrollTop).toBe(45);

@@ -140,6 +140,10 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
 
       const PointerEventCtor = window.PointerEvent ?? window.Event;
+      // Svelte 5 attaches `onpointermove` via document-level event delegation (which walks
+      // `composedPath()`), whereas React synthesizes `onPointerEnter` from `pointerover`.
+      // Putting `document.body` first while keeping `root` in the path exercises the same
+      // `contains(rootEl, event.target)` vs `composedPath()[0]` divergence check.
       const event = new PointerEventCtor('pointermove', {
         bubbles: true,
       });

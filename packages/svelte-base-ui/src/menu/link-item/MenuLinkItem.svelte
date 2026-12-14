@@ -4,7 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { useFloatingTree } from '../../floating/index.js';
+  import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
   import { useMenuRootContext } from '../MenuContext.svelte.js';
   import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
   import { createFilterItem } from '../filter/createFilterItem.svelte.js';
@@ -71,6 +71,9 @@
   }
 
   function onmousemove(event: MouseEvent): void {
+    if (isStationaryWebKitPointer(event)) {
+      return;
+    }
     if (!disabled && store.highlightItemOnHover && itemElement) {
       store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {

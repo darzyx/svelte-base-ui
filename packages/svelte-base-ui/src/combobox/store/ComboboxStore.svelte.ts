@@ -129,6 +129,7 @@ export class ComboboxStore {
 
   // Drag-selection & event attribution state
   selectionEvent: Event | null = null;
+  pointerModality = false;
   pointerDownItemElement: HTMLElement | null = null;
   dragSelectFromTrigger = false;
   pendingFocusInputOnOpen = false;
@@ -1469,6 +1470,11 @@ export class ComboboxStore {
     const nextElement = entry?.element ?? null;
     this.#highlight.set(nextElement);
     this.#hasHighlightFromPointer = nextElement !== null && reason === 'pointer';
+    if (reason === 'pointer') {
+      this.pointerModality = true;
+    } else if (reason === 'keyboard' || reason === 'none') {
+      this.pointerModality = false;
+    }
 
     let nextIndex = -1;
     if (entry) {
@@ -1687,6 +1693,7 @@ export class ComboboxStore {
   clearAfterUnmount(): void {
     this.#pendingVirtualizedIndex = null;
     this.setHighlightedEntry(null, 'none');
+    this.pointerModality = false;
     this.pointerDownItemElement = null;
     this.dragSelectFromTrigger = false;
     untrack(() => {

@@ -38,7 +38,7 @@ export type ListNavigationOrientation = 'vertical' | 'horizontal' | 'both';
 // WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
 // beneath a stationary pointer, moving the highlight during keyboard navigation.
 // https://github.com/mui/base-ui/issues/4002
-function isStationaryWebKitPointer(event: MouseEvent | PointerEvent): boolean {
+export function isStationaryWebKitPointer(event: MouseEvent | PointerEvent): boolean {
   return platform.engine.webkit && event.movementX === 0 && event.movementY === 0;
 }
 
