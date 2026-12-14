@@ -12,7 +12,7 @@
 
 | Subsystem | Upstream Tests | Local Tests |
 | --- | --- | --- |
-| `utils` (`@base-ui/utils`) | 32 files (171 cases) | 0 files (0 cases) |
+| `utils` (`@base-ui/utils`) | 32 files (171 cases) | 1 files (9 cases) |
 | `floating` (`floating-ui-react`) | 19 files (324 cases) | 1 files (9 cases) |
 | `test/e2e` (functional e2e) | 1 files (10 cases) | Tracked per component `*.browser.test.ts` |
 | `test/regressions` (visual screenshot diffs) | Omitted (depends on MUI Argos docs infra) | N/A |
