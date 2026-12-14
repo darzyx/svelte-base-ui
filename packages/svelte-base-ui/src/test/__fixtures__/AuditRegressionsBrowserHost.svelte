@@ -5,12 +5,16 @@
   import { Slider } from '../../slider/index.js';
   import { NumberField } from '../../number-field/index.js';
   import { Select } from '../../select/index.js';
+  import { Combobox } from '../../combobox/index.js';
 
   let {
     mode = 'menu-tab',
+    onSelect,
   }: {
     mode?:
       | 'menu-tab'
+      | 'menu-submenu-drag'
+      | 'context-submenu-hold'
       | 'context-dismiss'
       | 'nav-tab'
       | 'nav-resize'
@@ -18,12 +22,17 @@
       | 'slider-edge'
       | 'number-type'
       | 'select-required'
-      | 'select-aligned';
+      | 'select-aligned'
+      | 'combobox-controls';
+    onSelect?: (name: string) => void;
   } = $props();
 
   let sliderVal = $state<number>(50);
   let selectedPet = $state<string | null>(null);
   let alignedPet = $state<string | null>('dog');
+  let showDynamicBlock = $state(false);
+  let comboVal = $state<string | null>('Apple');
+  const comboItems = ['Apple', 'Banana', 'Cherry'];
 </script>
 
 {#if mode === 'menu-tab'}
@@ -39,6 +48,81 @@
     </Menu.Portal>
   </Menu.Root>
   <button type="button" data-testid="after">After</button>
+{:else if mode === 'menu-submenu-drag'}
+  <Menu.Root>
+    <Menu.Trigger data-testid="trigger" style="padding: 8px 16px;">Open Menu</Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup data-testid="popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+          <Menu.SubmenuRoot>
+            <Menu.SubmenuTrigger data-testid="sub-trigger" delay={0} style="padding: 8px 16px;">
+              More
+            </Menu.SubmenuTrigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="sub-popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+                  <Menu.Item
+                    data-testid="sub-item"
+                    style="padding: 8px 16px;"
+                    onclick={() => onSelect?.('sub-item')}
+                  >
+                    Sub Action
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.SubmenuRoot>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if mode === 'context-submenu-hold'}
+  <ContextMenu.Root>
+    <ContextMenu.Trigger
+      data-testid="ctx-trigger"
+      style="width: 200px; height: 120px; border: 1px solid #ccc;"
+    >
+      Right-click here
+    </ContextMenu.Trigger>
+    <ContextMenu.Portal>
+      <ContextMenu.Positioner>
+        <ContextMenu.Popup data-testid="ctx-popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+          <Menu.SubmenuRoot defaultOpen>
+            <Menu.SubmenuTrigger data-testid="ctx-sub-trigger" style="padding: 8px 16px;">
+              More
+            </Menu.SubmenuTrigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup data-testid="ctx-sub-popup" style="background: #fff; border: 1px solid #ccc; padding: 12px;">
+                  <div data-testid="ctx-sub-empty" style="padding: 12px;">Empty space</div>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.SubmenuRoot>
+        </ContextMenu.Popup>
+      </ContextMenu.Positioner>
+    </ContextMenu.Portal>
+  </ContextMenu.Root>
+{:else if mode === 'combobox-controls'}
+  <Combobox.Root items={comboItems} bind:value={comboVal}>
+    <div style="display: flex; gap: 4px;">
+      <Combobox.Input data-testid="cb-input" />
+      <Combobox.Clear data-testid="cb-clear">Clear</Combobox.Clear>
+      <Combobox.Trigger data-testid="cb-trigger">Toggle</Combobox.Trigger>
+    </div>
+    <Combobox.Portal>
+      <Combobox.Positioner>
+        <Combobox.Popup data-testid="cb-popup" style="background: #fff; border: 1px solid #ccc;">
+          <Combobox.List>
+            {#snippet item(val)}
+              <Combobox.Item value={val} data-testid={`cb-opt-${val}`}>{val}</Combobox.Item>
+            {/snippet}
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Positioner>
+    </Combobox.Portal>
+  </Combobox.Root>
+  <span data-testid="cb-value">{comboVal ?? 'none'}</span>
 {:else if mode === 'context-dismiss'}
   <ContextMenu.Root>
     <ContextMenu.Trigger
@@ -82,6 +166,17 @@
           <a href="#n" data-testid="nav-link-narrow" style="display:block;width:120px;height:40px;">
             Small
           </a>
+          <button
+            type="button"
+            data-testid="nav-add-dynamic"
+            style="display:block;width:120px;height:24px;box-sizing:border-box;"
+            onclick={() => (showDynamicBlock = true)}
+          >
+            Add 400px
+          </button>
+          {#if showDynamicBlock}
+            <div data-testid="nav-dynamic-wide" style="width: 400px; height: 40px;">Dynamic 400px</div>
+          {/if}
         </NavigationMenu.Content>
       </NavigationMenu.Item>
       <NavigationMenu.Item value="wide">
@@ -97,7 +192,7 @@
       <NavigationMenu.Positioner data-testid="nav-pos">
         <NavigationMenu.Popup
           data-testid="nav-popup"
-          style="width: var(--popup-width); height: var(--popup-height);"
+          style="width: var(--popup-width); height: var(--popup-height); overflow: hidden; transition: width 300ms linear, height 300ms linear;"
         >
           <NavigationMenu.Viewport />
         </NavigationMenu.Popup>

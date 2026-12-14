@@ -79,6 +79,8 @@
     nested: () => nested,
     isContextMenu: () => isContextMenu,
     floatingId: () => generatedPopupId,
+    rootId: () => (nested && parentMenu ? parentMenu.rootId : generatedPopupId),
+    allowMouseUpTriggerRef: nested && parentMenu ? parentMenu.allowMouseUpTriggerRef : undefined,
     initialTriggerId: untrack(() => triggerIdState.current),
     onOpenChange(nextOpen: boolean, eventDetails: MenuRootChangeEventDetails) {
       onOpenChangeProp?.(nextOpen, eventDetails);

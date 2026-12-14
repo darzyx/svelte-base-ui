@@ -138,6 +138,6 @@
   {@render children?.()}
 </Render>
 {#if item.open}
-  <span aria-owns={root.popupId} style={serializeStyle(visuallyHidden)}></span>
+  <span aria-owns={root.viewportElement?.id || root.popupId} style={serializeStyle(visuallyHidden)}></span>
   <FocusGuard onfocus={handleAfterGuardFocus} />
 {/if}

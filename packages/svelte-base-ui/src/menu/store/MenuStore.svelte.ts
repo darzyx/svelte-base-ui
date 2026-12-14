@@ -40,6 +40,8 @@ export interface MenuStoreOptions<Payload = unknown> {
   nested: () => boolean;
   isContextMenu?: () => boolean;
   floatingId: () => string;
+  rootId?: () => string;
+  allowMouseUpTriggerRef?: { current: boolean };
   onOpenChange: (open: boolean, eventDetails: MenuRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
@@ -84,11 +86,12 @@ export class MenuStore<Payload = unknown> {
   #items: MenuItemEntry[] = [];
   #itemsDirty = false;
   #highlight = new HighlightTracker();
-  allowMouseUpTrigger = false;
+  readonly allowMouseUpTriggerRef: { current: boolean };
 
   constructor(options: MenuStoreOptions<Payload>) {
     this.#options = options;
     this.#activeTriggerId = options.initialTriggerId ?? null;
+    this.allowMouseUpTriggerRef = options.allowMouseUpTriggerRef ?? { current: false };
 
     const triggerElements = new PopupTriggerMap();
     this.context = {
@@ -162,6 +165,18 @@ export class MenuStore<Payload = unknown> {
 
   get floatingId(): string {
     return this.#options.floatingId();
+  }
+
+  get rootId(): string {
+    return this.#options.rootId ? this.#options.rootId() : this.#options.floatingId();
+  }
+
+  get allowMouseUpTrigger(): boolean {
+    return this.allowMouseUpTriggerRef.current;
+  }
+
+  set allowMouseUpTrigger(val: boolean) {
+    this.allowMouseUpTriggerRef.current = val;
   }
 
   get activeTriggerId(): string | null {
@@ -439,7 +454,9 @@ export class MenuStore<Payload = unknown> {
 
   clearAfterUnmount(): void {
     this.#highlight.set(null);
-    this.allowMouseUpTrigger = false;
+    if (!this.nested) {
+      this.allowMouseUpTrigger = false;
+    }
     untrack(() => {
       this.context.stickIfOpen = true;
       this.#openChangeReason = null;

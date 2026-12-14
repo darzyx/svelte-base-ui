@@ -28,6 +28,11 @@
     native: () => nativeButton,
   });
 
+  function onmousedown(event: MouseEvent): void {
+    // Prevent blurring Combobox.Input when clicking the trigger
+    event.preventDefault();
+  }
+
   function onclick(event: MouseEvent): void {
     if (disabled || store.readOnly) return;
     store.setOpen(
@@ -64,6 +69,7 @@
       'aria-haspopup': 'listbox' as const,
       'aria-expanded': store.open ? 'true' : 'false',
       'aria-controls': store.mounted ? store.floatingId : undefined,
+      onmousedown,
       onclick,
     },
     restProps,

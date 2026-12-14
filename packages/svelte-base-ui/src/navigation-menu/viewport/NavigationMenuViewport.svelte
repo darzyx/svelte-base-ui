@@ -6,6 +6,7 @@
   import type { NavigationMenuViewportProps, NavigationMenuViewportState } from '../types.js';
 
   let {
+    id: idProp,
     class: classProp,
     style: styleProp,
     render,
@@ -14,6 +15,8 @@
     ...restProps
   }: NavigationMenuViewportProps = $props();
 
+  const generatedId = $props.id();
+  const id = $derived(idProp ?? generatedId);
   const root = useNavigationMenuRootContext();
 
   const viewportAttachment: Attachment<HTMLElement> = (node) => {
@@ -39,7 +42,7 @@
     activationDirection: root.activationDirection,
   });
 
-  const renderProps = $derived([restProps]);
+  const renderProps = $derived([{ id }, restProps]);
 </script>
 
 <Render

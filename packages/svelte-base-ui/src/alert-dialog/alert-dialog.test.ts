@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { AlertDialog } from './index.js';
@@ -29,6 +29,32 @@ describe('<AlertDialog />', () => {
     expect(getByTestId('ad-popup')).toBeInTheDocument();
 
     await fireEvent.click(getByTestId('ad-close'));
+    await tick();
+    expect(queryByTestId('ad-popup')).toBeNull();
+  });
+
+  it('wires title/description ARIA, closes on Escape, and honors onOpenChange cancel()', async () => {
+    let blockClose = true;
+    const onOpenChange = vi.fn((_open: boolean, details: { cancel: () => void }) => {
+      if (blockClose) details.cancel();
+    });
+    const { getByTestId, queryByTestId } = render(Tier3Host, {
+      mode: 'alert-dialog',
+      defaultOpen: true,
+      onOpenChange,
+    });
+    await tick();
+
+    const popup = getByTestId('ad-popup');
+    expect(popup).toHaveAttribute('aria-labelledby', getByTestId('ad-title').id);
+    expect(popup).toHaveAttribute('aria-describedby', getByTestId('ad-desc').id);
+
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    await tick();
+    expect(getByTestId('ad-popup')).toBeInTheDocument();
+
+    blockClose = false;
+    await fireEvent.keyDown(document, { key: 'Escape' });
     await tick();
     expect(queryByTestId('ad-popup')).toBeNull();
   });

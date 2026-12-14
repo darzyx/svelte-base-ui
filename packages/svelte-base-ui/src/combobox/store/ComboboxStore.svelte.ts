@@ -82,6 +82,7 @@ export class ComboboxStore {
   #inputElement = $state.raw<HTMLInputElement | null>(null);
   #inputGroupElement = $state.raw<HTMLElement | null>(null);
   #triggerElement = $state.raw<HTMLElement | null>(null);
+  #clearElement = $state.raw<HTMLElement | null>(null);
   #popupElement = $state.raw<HTMLElement | null>(null);
   #positionerElement = $state.raw<HTMLElement | null>(null);
   #chipsElement = $state.raw<HTMLElement | null>(null);
@@ -217,6 +218,16 @@ export class ComboboxStore {
     untrack(() => {
       this.#triggerElement = el;
       this.#syncAnchor();
+    });
+  }
+
+  get clearElement(): HTMLElement | null {
+    return this.#clearElement;
+  }
+
+  setClearElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#clearElement = el;
     });
   }
 

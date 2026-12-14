@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import AuditRegressionsBrowserHost from './__fixtures__/AuditRegressionsBrowserHost.svelte';
@@ -88,7 +88,7 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     await expect.poll(() => form.checkValidity()).toBe(true);
   });
 
-  it('NavigationMenu: --popup-width grows when switching to wider content even with width: var(--popup-width)', async () => {
+  it('NavigationMenu: morphs width smoothly between panels and updates when dynamic content is inserted inside open panel', async () => {
     const screen = await render(AuditRegressionsBrowserHost, { mode: 'nav-resize' });
     const narrowTrigger = screen.getByTestId('nav-trigger-narrow');
     const wideTrigger = screen.getByTestId('nav-trigger-wide');
@@ -105,12 +105,99 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
       })
       .toBeGreaterThanOrEqual(100);
 
+    // Switch to wide panel -> must animate through an intermediate width before reaching 360px
     await wideTrigger.click();
     await expect.element(screen.getByTestId('nav-link-wide')).toBeVisible();
 
     await expect
+      .poll(
+        () => {
+          const w = popup.element().getBoundingClientRect().width;
+          return w > narrowWidth + 5 && w < 355;
+        },
+        { interval: 16 },
+      )
+      .toBe(true);
+
+    await expect
+      .poll(() => popup.element().getBoundingClientRect().width)
+      .toBeGreaterThanOrEqual(355);
+
+    // Switch back to narrow, then dynamically insert a 400px block inside the open panel
+    await narrowTrigger.click();
+    await expect
       .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
-      .toBeGreaterThan(narrowWidth + 150);
+      .toBeLessThanOrEqual(150);
+
+    await screen.getByTestId('nav-add-dynamic').click();
+    await expect.element(screen.getByTestId('nav-dynamic-wide')).toBeVisible();
+    await expect
+      .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
+      .toBeGreaterThanOrEqual(390);
+  });
+
+  it('Menu: press-drag-release ending on a portaled submenu item activates the item instead of cancelOpen', async () => {
+    const onSelect = vi.fn();
+    const screen = await render(AuditRegressionsBrowserHost, {
+      mode: 'menu-submenu-drag',
+      onSelect,
+    });
+    const trigger = screen.getByTestId('trigger').element();
+
+    trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    const subTrigger = screen.getByTestId('sub-trigger');
+    await expect.element(subTrigger).toBeVisible();
+
+    // Legitimate component timer: Menu's 200ms press-drag-release hold threshold
+    await new Promise((r) => setTimeout(r, 230));
+    await userEvent.hover(subTrigger);
+    const subItem = screen.getByTestId('sub-item');
+    await expect.element(subItem).toBeVisible();
+
+    subItem.element().dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    await expect.poll(() => onSelect.mock.calls.length).toBe(1);
+    expect(onSelect).toHaveBeenCalledWith('sub-item');
+    await expect.element(screen.getByTestId('popup')).not.toBeInTheDocument();
+  });
+
+  it('ContextMenu: releasing mouse after >500ms inside a portaled submenu keeps the root menu open', async () => {
+    const screen = await render(AuditRegressionsBrowserHost, { mode: 'context-submenu-hold' });
+    const trigger = screen.getByTestId('ctx-trigger').element();
+
+    trigger.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }),
+    );
+    const subEmpty = screen.getByTestId('ctx-sub-empty');
+    await expect.element(subEmpty).toBeVisible();
+
+    // Legitimate component timer: ContextMenu's 500ms LONG_PRESS_DELAY threshold
+    await new Promise((r) => setTimeout(r, 540));
+    subEmpty.element().dispatchEvent(
+      new MouseEvent('mouseup', { bubbles: true, button: 2, clientX: 120, clientY: 120 }),
+    );
+
+    await expect.element(screen.getByTestId('ctx-popup')).toBeVisible();
+    await expect.element(screen.getByTestId('ctx-sub-popup')).toBeVisible();
+  });
+
+  it('Combobox: Trigger toggles popup closed on second click, and Clear clears value without closing open popup', async () => {
+    const screen = await render(AuditRegressionsBrowserHost, { mode: 'combobox-controls' });
+    const trigger = screen.getByTestId('cb-trigger');
+    const clear = screen.getByTestId('cb-clear');
+    const valueEl = screen.getByTestId('cb-value');
+
+    // Open via Trigger
+    await trigger.click();
+    await expect.element(screen.getByTestId('cb-popup')).toBeVisible();
+
+    // Clicking Clear while open clears value AND keeps popup open
+    await clear.click();
+    await expect.element(valueEl).toHaveTextContent('none');
+    await expect.element(screen.getByTestId('cb-popup')).toBeVisible();
+
+    // Clicking Trigger again toggles popup closed (must not bounce back open)
+    await trigger.click();
+    await expect.element(screen.getByTestId('cb-popup')).not.toBeInTheDocument();
   });
 
   it('Slider: thumbAlignment="edge" insets --position by half thumb width at min=0', async () => {

@@ -63,4 +63,24 @@ describe('<Accordion />', () => {
     });
     result.cleanup();
   });
+
+  it('honors onValueChange cancel() and closes active panel on second click in single mode', async () => {
+    let cancel = true;
+    const onValueChange = vi.fn((_val: unknown, details: { cancel: () => void }) => {
+      if (cancel) details.cancel();
+    });
+    const { getByTestId, queryByTestId } = render(AccordionTestHost, {
+      defaultValue: ['one'],
+      onValueChange,
+    });
+
+    const t1 = getByTestId('trigger-1');
+    await fireEvent.click(t1);
+    expect(t1).toHaveAttribute('aria-expanded', 'true');
+
+    cancel = false;
+    await fireEvent.click(t1);
+    expect(t1).toHaveAttribute('aria-expanded', 'false');
+    expect(queryByTestId('panel-1')).toBeNull();
+  });
 });

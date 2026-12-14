@@ -27,6 +27,7 @@
   } from '../../utils/popupStateMapping.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { useMenuRootContext } from '../MenuContext.svelte.js';
+  import { findRootOwnerId } from '../utils/findRootOwnerId.js';
   import type { MenuStore } from '../store/MenuStore.svelte.js';
   import type { MenuTriggerProps, MenuTriggerState } from '../types.js';
 
@@ -155,6 +156,7 @@
           contains(triggerElement, target) ||
           contains(store.positionerElement, target) ||
           contains(store.popupElement, target) ||
+          (target != null && findRootOwnerId(target) === store.rootId) ||
           isMouseWithinTriggerBounds(mouseEvent, triggerElement)
         ) {
           return;

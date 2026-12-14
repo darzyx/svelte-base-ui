@@ -38,4 +38,35 @@ describe('<Dialog />', () => {
     await tick();
     expect(queryByTestId('dialog-popup')).toBeNull();
   });
+
+  it('wires aria-labelledby, aria-describedby, aria-modal, and closes via Close button', async () => {
+    const { getByTestId, queryByTestId } = render(Tier3Host, { mode: 'dialog', defaultOpen: true });
+    await tick();
+
+    const popup = getByTestId('dialog-popup');
+    expect(popup).toHaveAttribute('role', 'dialog');
+    expect(popup).toHaveAttribute('aria-modal', 'true');
+    expect(popup).toHaveAttribute('aria-labelledby', getByTestId('dialog-title').id);
+    expect(popup).toHaveAttribute('aria-describedby', getByTestId('dialog-desc').id);
+
+    await fireEvent.click(getByTestId('dialog-close'));
+    await tick();
+    expect(queryByTestId('dialog-popup')).toBeNull();
+  });
+
+  it('tracks nested dialogs with --nested-dialogs and data-nested attributes', async () => {
+    const { getByTestId, queryByTestId } = render(Tier3Host, { mode: 'nested-dialog' });
+    await tick();
+
+    const outer = getByTestId('outer-popup');
+    const inner = getByTestId('inner-popup');
+    expect(outer).toHaveAttribute('data-nested-dialog-open', '');
+    expect(outer.style.getPropertyValue('--nested-dialogs')).toBe('1');
+    expect(inner).toHaveAttribute('data-nested', '');
+
+    await fireEvent.click(getByTestId('inner-close'));
+    await tick();
+    expect(queryByTestId('inner-popup')).toBeNull();
+    expect(outer.style.getPropertyValue('--nested-dialogs')).toBe('0');
+  });
 });

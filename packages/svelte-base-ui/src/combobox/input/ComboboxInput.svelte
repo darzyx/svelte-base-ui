@@ -146,6 +146,9 @@
         (contains(store.popupElement, next) ||
           contains(store.positionerElement, next) ||
           contains(store.triggerElement, next) ||
+          contains(store.clearElement, next) ||
+          contains(store.chipsElement, next) ||
+          contains(store.inputGroupElement, next) ||
           contains(store.inputElement, next));
       if (!staysInside) {
         store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));

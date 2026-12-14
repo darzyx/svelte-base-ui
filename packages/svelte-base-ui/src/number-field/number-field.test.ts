@@ -154,6 +154,7 @@ describe('<NumberField />', () => {
     render(NumberFieldRegressionHost, {
       defaultValue: 42,
       readOnly: true,
+      withField: true,
       onValueChange,
       onValueCommitted,
     });
@@ -165,5 +166,17 @@ describe('<NumberField />', () => {
     expect(onValueChange).not.toHaveBeenCalled();
     expect(onValueCommitted).not.toHaveBeenCalled();
     expect(input.value).toBe('42');
+    expect(screen.getByTestId('field-root').hasAttribute('data-touched')).toBe(true);
+    expect(screen.getByTestId('nf-root').hasAttribute('data-touched')).toBe(true);
+  });
+
+  it('does not swallow PageUp/PageDown keys (matching upstream)', async () => {
+    render(NumberFieldRegressionHost, { defaultValue: 10 });
+    const input = screen.getByTestId('nf-input') as HTMLInputElement;
+
+    const ev = new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true });
+    input.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(input.value).toBe('10');
   });
 });

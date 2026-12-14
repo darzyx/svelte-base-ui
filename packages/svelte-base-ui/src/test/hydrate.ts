@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { hydrate, unmount, type Component } from 'svelte';
 import { createServer, type ViteDevServer } from 'vite';
@@ -10,6 +11,10 @@ function getSsrServer(): Promise<ViteDevServer> {
   if (!ssrServerPromise) {
     ssrServerPromise = createServer({
       root: process.cwd(),
+      cacheDir: path.join(
+        os.tmpdir(),
+        `svelte-base-ui-ssr-${process.pid}-${Math.random().toString(36).slice(2)}`,
+      ),
       configFile: false,
       appType: 'custom',
       logLevel: 'silent',

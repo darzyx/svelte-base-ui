@@ -37,6 +37,24 @@
 
   let popupElement = $state.raw<HTMLElement | null>(null);
   let originalPositionerStyles: Record<string, string> | null = null;
+  let initialPlaced = false;
+
+  function unsetTransformStyles(el: HTMLElement): () => void {
+    const prevTransform = el.style.transform;
+    const prevScale = el.style.scale;
+    const prevTranslate = el.style.translate;
+    const prevTransition = el.style.transition;
+    el.style.transition = 'none';
+    el.style.transform = 'none';
+    el.style.scale = 'none';
+    el.style.translate = 'none';
+    return () => {
+      el.style.transform = prevTransform;
+      el.style.scale = prevScale;
+      el.style.translate = prevTranslate;
+      el.style.transition = prevTransition;
+    };
+  }
 
   function restorePositionerStyles(el: HTMLElement | null): void {
     if (!el || !originalPositionerStyles) return;
@@ -65,6 +83,7 @@
     if (store.open && positioner.alignItemWithTriggerActive) {
       return;
     }
+    initialPlaced = false;
     restorePositionerStyles(store.positionerElement);
   });
 
@@ -80,7 +99,8 @@
       !popupEl ||
       !positioner.alignItemWithTriggerActive ||
       !positioner.isPositioned ||
-      store.transitionStatus === 'ending'
+      initialPlaced ||
+      untrack(() => store.transitionStatus) === 'ending'
     ) {
       return;
     }
@@ -95,89 +115,102 @@
       return;
     }
 
-    const posStyles = win.getComputedStyle(posEl);
-    const popStyles = win.getComputedStyle(popupEl);
-    const marginTop = parseFloat(posStyles.marginTop) || 10;
-    const marginBottom = parseFloat(posStyles.marginBottom) || 10;
-    const minHeight = parseFloat(posStyles.minHeight) || 100;
-    const borderBottom = parseFloat(popStyles.borderBottomWidth) || 0;
-    const paddingLeft = 5;
-    const paddingRight = 5;
-    const triggerCollisionThreshold = 20;
+    initialPlaced = true;
+    const restoreTransforms = unsetTransformStyles(popupEl);
 
-    const viewportHeight = rawViewportHeight - marginTop - marginBottom;
-    const positionerRect = posEl.getBoundingClientRect();
-    const scroller = store.listElement ?? popupEl;
-    const scrollHeight = scroller.scrollHeight;
-    const textEl = store.getAlignmentTextElement();
-    const valueEl = store.valueElement ?? triggerEl;
+    try {
+      const posStyles = win.getComputedStyle(posEl);
+      const popStyles = win.getComputedStyle(popupEl);
+      const marginTop = parseFloat(posStyles.marginTop) || 10;
+      const marginBottom = parseFloat(posStyles.marginBottom) || 10;
+      const minHeight = parseFloat(posStyles.minHeight) || 100;
+      const borderBottom = parseFloat(popStyles.borderBottomWidth) || 0;
+      const paddingLeft = 5;
+      const paddingRight = 5;
+      const triggerCollisionThreshold = 20;
 
-    let alignedLeft =
-      direction.current === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
-    let offsetY = 0;
-    let textRect: DOMRect | undefined;
+      const viewportHeight = rawViewportHeight - marginTop - marginBottom;
+      const positionerRect = posEl.getBoundingClientRect();
+      const scroller = store.listElement ?? popupEl;
+      const scrollHeight = scroller.scrollHeight;
+      const textEl = store.getAlignmentTextElement();
+      const valueEl = store.valueElement ?? triggerEl;
 
-    if (textEl && valueEl) {
-      const valueRect = valueEl.getBoundingClientRect();
-      textRect = textEl.getBoundingClientRect();
-      alignedLeft =
-        positionerRect.left +
-        (direction.current === 'rtl' ? valueRect.right - textRect.right : valueRect.left - textRect.left);
-      const valueCenterFromTriggerTop = valueRect.top - triggerRect.top + valueRect.height / 2;
-      const textCenterFromPositionerTop = textRect.top - positionerRect.top + textRect.height / 2;
-      offsetY = textCenterFromPositionerTop - valueCenterFromTriggerTop;
-    }
+      let alignedLeft =
+        direction.current === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
+      let offsetY = 0;
+      let textRect: DOMRect | undefined;
 
-    const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerRect.height;
-    const idealHeight = availableSpaceBeneathTrigger + offsetY + marginBottom + borderBottom;
-    let height = Math.min(viewportHeight, idealHeight);
-    const maxHeight = viewportHeight - marginTop - marginBottom;
-    const scrollTop = idealHeight - height;
-    const maxRight = viewportWidth - paddingRight;
+      if (textEl && valueEl) {
+        const valueRect = valueEl.getBoundingClientRect();
+        textRect = textEl.getBoundingClientRect();
+        alignedLeft =
+          positionerRect.left +
+          (direction.current === 'rtl'
+            ? valueRect.right - textRect.right
+            : valueRect.left - textRect.left);
+        const valueCenterFromTriggerTop = valueRect.top - triggerRect.top + valueRect.height / 2;
+        const textCenterFromPositionerTop = textRect.top - positionerRect.top + textRect.height / 2;
+        offsetY = textCenterFromPositionerTop - valueCenterFromTriggerTop;
+      }
 
-    posEl.style.left = `${clamp(alignedLeft, paddingLeft, Math.max(paddingLeft, maxRight - positionerRect.width))}px`;
-    posEl.style.height = `${height}px`;
-    posEl.style.maxHeight = 'none';
-    posEl.style.marginTop = `${marginTop}px`;
-    posEl.style.marginBottom = `${marginBottom}px`;
-    popupEl.style.height = '100%';
+      const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerRect.height;
+      const idealHeight = availableSpaceBeneathTrigger + offsetY + marginBottom + borderBottom;
+      let height = Math.min(viewportHeight, idealHeight);
+      const maxHeight = viewportHeight - marginTop - marginBottom;
+      const scrollTop = idealHeight - height;
+      const maxRight = viewportWidth - paddingRight;
 
-    const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    const isTopPositioned = scrollTop >= maxScrollTop - 1;
-    if (isTopPositioned) {
-      height = Math.min(viewportHeight, positionerRect.height) - (scrollTop - maxScrollTop);
-    }
-
-    const fallbackToAlignPopupToTrigger =
-      triggerRect.top < triggerCollisionThreshold ||
-      triggerRect.bottom > viewportHeight - triggerCollisionThreshold ||
-      Math.ceil(height) + 1 < Math.min(scrollHeight, minHeight);
-
-    const isPinchZoomed = (win.visualViewport?.scale ?? 1) !== 1 && platform.engine.webkit;
-
-    if (fallbackToAlignPopupToTrigger || isPinchZoomed) {
-      restorePositionerStyles(posEl);
-      popupEl.style.height = '';
-      positioner.setControlledAlignItemWithTrigger(false);
-      return;
-    }
-
-    if (isTopPositioned) {
-      const topOffset = Math.max(0, viewportHeight - idealHeight);
-      posEl.style.top = positionerRect.height >= maxHeight ? '0' : `${topOffset}px`;
-      posEl.style.bottom = '';
+      posEl.style.left = `${clamp(alignedLeft, paddingLeft, Math.max(paddingLeft, maxRight - positionerRect.width))}px`;
       posEl.style.height = `${height}px`;
-      scroller.scrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    } else {
-      posEl.style.top = '';
-      posEl.style.bottom = '0';
-      scroller.scrollTop = scrollTop;
-    }
+      posEl.style.maxHeight = 'none';
+      posEl.style.marginTop = `${marginTop}px`;
+      posEl.style.marginBottom = `${marginBottom}px`;
+      popupEl.style.height = '100%';
 
-    if (textRect && positionerRect.height > 0) {
-      const textCenterY = textRect.top + textRect.height / 2;
-      const clampedY = clamp(((textCenterY - positionerRect.top) / positionerRect.height) * 100, 0, 100);
-      popupEl.style.setProperty('--transform-origin', `50% ${clampedY}%`);
+      const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const isTopPositioned = scrollTop >= maxScrollTop - 1;
+      if (isTopPositioned) {
+        height = Math.min(viewportHeight, positionerRect.height) - (scrollTop - maxScrollTop);
+      }
+
+      const fallbackToAlignPopupToTrigger =
+        triggerRect.top < triggerCollisionThreshold ||
+        triggerRect.bottom > viewportHeight - triggerCollisionThreshold ||
+        Math.ceil(height) + 1 < Math.min(scrollHeight, minHeight);
+
+      const isPinchZoomed = (win.visualViewport?.scale ?? 1) !== 1 && platform.engine.webkit;
+
+      if (fallbackToAlignPopupToTrigger || isPinchZoomed) {
+        restorePositionerStyles(posEl);
+        popupEl.style.height = '';
+        positioner.setControlledAlignItemWithTrigger(false);
+        return;
+      }
+
+      if (isTopPositioned) {
+        const topOffset = Math.max(0, viewportHeight - idealHeight);
+        posEl.style.top = positionerRect.height >= maxHeight ? '0' : `${topOffset}px`;
+        posEl.style.bottom = '';
+        posEl.style.height = `${height}px`;
+        scroller.scrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      } else {
+        posEl.style.top = '';
+        posEl.style.bottom = '0';
+        scroller.scrollTop = scrollTop;
+      }
+
+      if (textRect && positionerRect.height > 0) {
+        const textCenterY = textRect.top + textRect.height / 2;
+        const clampedY = clamp(
+          ((textCenterY - positionerRect.top) / positionerRect.height) * 100,
+          0,
+          100,
+        );
+        popupEl.style.setProperty('--transform-origin', `50% ${clampedY}%`);
+      }
+    } finally {
+      restoreTransforms();
     }
   });
 

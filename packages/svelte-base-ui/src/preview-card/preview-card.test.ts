@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { PreviewCard } from './index.js';
@@ -23,5 +23,29 @@ describe('<PreviewCard />', () => {
     await fireEvent.keyDown(document, { key: 'Escape' });
     await tick();
     expect(queryByTestId('pc-popup')).toBeNull();
+  });
+
+  it('opens on hover, sets data-popup-open on trigger, and honors cancel()', async () => {
+    let shouldCancel = true;
+    const onOpenChange = vi.fn((_open: boolean, details: { cancel: () => void }) => {
+      if (shouldCancel) details.cancel();
+    });
+    const { getByTestId, queryByTestId } = render(Tier3Host, {
+      mode: 'preview-card',
+      delay: 0,
+      onOpenChange,
+    });
+    const trigger = getByTestId('pc-trigger');
+
+    await fireEvent.mouseEnter(trigger);
+    await tick();
+    expect(queryByTestId('pc-popup')).toBeNull();
+
+    shouldCancel = false;
+    await fireEvent.mouseLeave(trigger);
+    await fireEvent.mouseEnter(trigger);
+    await tick();
+    expect(trigger).toHaveAttribute('data-popup-open', '');
+    expect(getByTestId('pc-popup')).toBeInTheDocument();
   });
 });

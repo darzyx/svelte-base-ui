@@ -64,11 +64,12 @@
 
   function onmouseup(event: MouseEvent): void {
     if (disabled) return;
+    const isContextMenu = contextMenuCtx !== null || store.isContextMenu;
     if (contextMenuCtx) {
       const initialCursorPoint = contextMenuCtx.initialCursorPoint;
       contextMenuCtx.setInitialCursorPoint(null);
       if (
-        store.isContextMenu &&
+        isContextMenu &&
         initialCursorPoint &&
         Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
         Math.abs(event.clientY - initialCursorPoint.y) <= 1
@@ -78,7 +79,7 @@
 
       // On non-macOS platforms, this mouseup belongs to the right-click gesture
       // that opened the context menu, so it must not activate an item.
-      if (store.isContextMenu && !platform.os.mac && event.button === 2) {
+      if (isContextMenu && !platform.os.mac && event.button === 2) {
         return;
       }
     }
@@ -86,7 +87,7 @@
     if (
       itemElement &&
       store.allowMouseUpTrigger &&
-      (!store.isContextMenu || event.button === 2)
+      (!isContextMenu || event.button === 2)
     ) {
       store.allowMouseUpTrigger = false;
       dispatchClickWithModifiers(itemElement, event, {

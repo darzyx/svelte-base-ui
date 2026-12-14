@@ -26,6 +26,11 @@
     native: () => nativeButton,
   });
 
+  function onmousedown(event: MouseEvent): void {
+    // Keep focus inside Combobox.Input when removing a chip
+    event.preventDefault();
+  }
+
   function onclick(event: MouseEvent): void {
     if (disabled) return;
     chip.remove(event);
@@ -38,6 +43,7 @@
       type: nativeButton ? 'button' : undefined,
       tabindex: -1,
       'aria-label': 'Remove',
+      onmousedown,
       onclick,
     },
     restProps,

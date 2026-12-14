@@ -166,26 +166,6 @@
           commit: true,
         });
         break;
-      case 'PageUp':
-        event.preventDefault();
-        nf.allowInputSync = true;
-        nf.incrementValue(nf.largeStep, {
-          direction: 1,
-          reason: REASONS.keyboard,
-          event,
-          commit: true,
-        });
-        break;
-      case 'PageDown':
-        event.preventDefault();
-        nf.allowInputSync = true;
-        nf.incrementValue(nf.largeStep, {
-          direction: -1,
-          reason: REASONS.keyboard,
-          event,
-          commit: true,
-        });
-        break;
       case 'Home':
         if (nf.min !== undefined) {
           event.preventDefault();
@@ -211,10 +191,10 @@
 
   function onblur(event: FocusEvent): void {
     setFocused(false);
+    nf.markTouched();
     if (nf.readOnly) {
       return;
     }
-    nf.markTouched();
 
     const hadManualInput = !nf.allowInputSync;
     const hadPendingCommit = nf.hasPendingCommit;

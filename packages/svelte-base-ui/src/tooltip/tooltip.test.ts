@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { Tooltip } from './index.js';
@@ -23,5 +23,34 @@ describe('<Tooltip />', () => {
     await waitFor(() => {
       expect(queryByTestId('tooltip-popup')).toBeNull();
     });
+  });
+
+  it('links aria-describedby when open, closes on Escape, and respects cancel()', async () => {
+    let cancelOpen = true;
+    const onOpenChange = vi.fn((_open: boolean, details: { cancel: () => void }) => {
+      if (cancelOpen) details.cancel();
+    });
+    const { getByTestId, queryByTestId } = render(Tier3Host, {
+      mode: 'tooltip',
+      delay: 0,
+      onOpenChange,
+    });
+    const trigger = getByTestId('tooltip-trigger');
+
+    await fireEvent.focus(trigger);
+    await tick();
+    expect(queryByTestId('tooltip-popup')).toBeNull();
+
+    cancelOpen = false;
+    await fireEvent.blur(trigger);
+    await fireEvent.focus(trigger);
+    await tick();
+    const popup = getByTestId('tooltip-popup');
+    expect(popup).toHaveAttribute('role', 'tooltip');
+    expect(trigger).toHaveAttribute('aria-describedby', popup.id);
+
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    await tick();
+    expect(queryByTestId('tooltip-popup')).toBeNull();
   });
 });

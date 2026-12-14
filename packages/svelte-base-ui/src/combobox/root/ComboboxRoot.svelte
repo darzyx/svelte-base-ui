@@ -16,10 +16,12 @@
   import { visuallyHiddenInput } from '../../utils/visuallyHidden.js';
   import { serializeStyle } from '../../utils/style.js';
   import {
+    contains,
     createDismiss,
     createFloatingNodeId,
     FloatingNode,
     FloatingTree,
+    getTarget,
     useFloatingTree,
   } from '../../floating/index.js';
   import { ComboboxStore } from '../store/ComboboxStore.svelte.js';
@@ -226,6 +228,16 @@
   const dismiss = createDismiss(store.floatingRootContext, {
     enabled: () => !disabled && !inline,
     outsidePressEvent: () => ({ mouse: 'sloppy', touch: 'sloppy' }),
+    outsidePress: () => (event) => {
+      const target = getTarget(event) as Element | null;
+      return (
+        !contains(store.triggerElement, target) &&
+        !contains(store.clearElement, target) &&
+        !contains(store.inputGroupElement, target) &&
+        !contains(store.chipsElement, target) &&
+        !contains(store.inputElement, target)
+      );
+    },
     externalTree: existingTree ? undefined : store.floatingTreeRoot,
   });
 

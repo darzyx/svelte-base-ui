@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
@@ -26,10 +28,30 @@
     native: () => nativeButton,
   });
 
+  function onmousedown(event: MouseEvent): void {
+    // Keep focus inside Combobox.Input when clicking Clear
+    event.preventDefault();
+  }
+
   function onclick(event: MouseEvent): void {
     if (disabled) return;
     store.clear(event);
   }
+
+  const clearAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      store.setClearElement(node);
+    });
+    const cleanBtn = button.buttonAttachment(node);
+    return () => {
+      cleanBtn?.();
+      untrack(() => {
+        if (store.clearElement === node) {
+          store.setClearElement(null);
+        }
+      });
+    };
+  };
 
   const componentState = $derived<ComboboxClearState>({ disabled });
 
@@ -39,6 +61,7 @@
       tabindex: -1,
       'aria-label': 'Clear selection',
       hidden: keepMounted && !hasVal ? true : undefined,
+      onmousedown,
       onclick,
     },
     restProps,
@@ -54,7 +77,7 @@
     class={classProp}
     style={styleProp}
     bind:ref
-    attachment={button.buttonAttachment}
+    attachment={clearAttachment}
     props={renderProps}
   >
     {#if children}

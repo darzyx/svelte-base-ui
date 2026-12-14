@@ -55,18 +55,22 @@
 
   function ensureDisableScrollbarStyle(node: HTMLElement): void {
     if (csp.disableStyleElements) return;
-    const doc = ownerDocument(node);
-    const head = doc.head;
-    if (!head || head.querySelector('style[data-base-ui-disable-scrollbar]')) {
+    const rootNode = node.getRootNode();
+    const target: ShadowRoot | HTMLHeadElement | null =
+      typeof ShadowRoot !== 'undefined' && rootNode instanceof ShadowRoot
+        ? rootNode
+        : ownerDocument(node).head;
+    if (!target || target.querySelector('style[data-base-ui-disable-scrollbar]')) {
       return;
     }
+    const doc = ownerDocument(node);
     const styleEl = doc.createElement('style');
     styleEl.setAttribute('data-base-ui-disable-scrollbar', '');
     if (csp.nonce) {
       styleEl.nonce = csp.nonce;
     }
     styleEl.textContent = `.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}`;
-    head.appendChild(styleEl);
+    target.appendChild(styleEl);
   }
 
   const viewportAttachment: Attachment<HTMLElement> = (node) => {
@@ -98,6 +102,12 @@
     restProps,
   ]);
 </script>
+
+<svelte:head>
+  {#if !csp.disableStyleElements}
+    {@html `<style${csp.nonce ? ` nonce="${csp.nonce.replace(/"/g, '&quot;')}"` : ''} data-base-ui-disable-scrollbar>.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}</style>`}
+  {/if}
+</svelte:head>
 
 <Render
   defaultTagName="div"

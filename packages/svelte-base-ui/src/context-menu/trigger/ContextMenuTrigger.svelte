@@ -10,6 +10,7 @@
   import { REASONS } from '../../internals/reasons.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import { useMenuRootContext } from '../../menu/MenuContext.svelte.js';
+  import { findRootOwnerId } from '../../menu/utils/findRootOwnerId.js';
   import { useContextMenuRootContext } from '../ContextMenuContext.svelte.js';
   import type { ContextMenuTriggerProps, ContextMenuTriggerState } from '../types.js';
 
@@ -91,7 +92,11 @@
         allowMouseUp = false;
 
         const target = getTarget(mouseEvent) as Element | null;
-        if (contains(store.positionerElement, target) || contains(store.popupElement, target)) {
+        if (
+          contains(store.positionerElement, target) ||
+          contains(store.popupElement, target) ||
+          (target != null && findRootOwnerId(target) === store.rootId)
+        ) {
           return;
         }
         store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));

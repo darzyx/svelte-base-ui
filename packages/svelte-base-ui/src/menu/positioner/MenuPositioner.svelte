@@ -145,6 +145,7 @@
       role: 'presentation',
       hidden: !store.mounted,
       inert: inertValue(!store.open),
+      'data-rootownerid': store.rootId,
       style: {
         ...positioning.positionerStyles,
         pointerEvents: !store.open ? 'none' : undefined,

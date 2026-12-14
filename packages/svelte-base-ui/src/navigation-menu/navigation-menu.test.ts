@@ -20,9 +20,10 @@ describe('<NavigationMenu />', () => {
     await fireEvent.click(trigger);
 
     const popup = screen.getByTestId('nav-popup');
+    const viewport = screen.getByTestId('nav-viewport');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(trigger.getAttribute('aria-owns')).toBeNull();
-    const ownerSpan = container.querySelector(`span[aria-owns="${popup.id}"]`);
+    const ownerSpan = container.querySelector(`span[aria-owns="${viewport.id}"]`);
     expect(ownerSpan).not.toBeNull();
 
     await fireEvent.keyDown(popup, { key: 'Escape' });

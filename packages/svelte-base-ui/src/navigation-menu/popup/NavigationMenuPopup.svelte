@@ -3,9 +3,13 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
+  import { createAnimationsFinished } from '../../internals/createAnimationsFinished.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
   import { contains, FocusGuard } from '../../floating/index.js';
+  import { addEventListener } from '../../utils/addEventListener.js';
+  import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
   import { getCssDimensions } from '../../utils/getCssDimensions.js';
+  import { ownerWindow } from '../../utils/owner.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
     FOCUSABLE_POPUP_PROPS,
@@ -67,56 +71,156 @@
   }
 
   let isMeasuring = false;
+  let prevSize = { width: 0, height: 0 };
+  const sizeFrame = AnimationFrame.create();
+  const resizeFrame = AnimationFrame.create();
+  let autoResetAbort: AbortController | null = null;
+  const runOnceAnimationsFinish = createAnimationsFinished(() => popupElement);
 
-  function syncDimensions(node: HTMLElement): void {
-    if (isMeasuring) return;
+  function cancelAutoReset(): void {
+    autoResetAbort?.abort();
+    autoResetAbort = null;
+  }
+
+  function setSharedFixedSize(node: HTMLElement, width: number, height: number): void {
+    node.style.setProperty('--popup-width', `${width}px`);
+    node.style.setProperty('--popup-height', `${height}px`);
+    root.positionerElement?.style.setProperty('--positioner-width', `${width}px`);
+    root.positionerElement?.style.setProperty('--positioner-height', `${height}px`);
+  }
+
+  function measureNaturalSize(node: HTMLElement): { width: number; height: number } {
+    node.style.setProperty('--popup-width', 'auto');
+    node.style.setProperty('--popup-height', 'auto');
+    root.positionerElement?.style.setProperty('--positioner-width', 'auto');
+    root.positionerElement?.style.setProperty('--positioner-height', 'auto');
+    return getCssDimensions(node);
+  }
+
+  function scheduleAutoSizeReset(node: HTMLElement, measuredWidth: number, measuredHeight: number): void {
+    cancelAutoReset();
+    const controller = new AbortController();
+    autoResetAbort = controller;
+    runOnceAnimationsFinish(() => {
+      if (controller.signal.aborted || !root.open) return;
+      prevSize = { width: measuredWidth, height: measuredHeight };
+      setSharedFixedSize(node, measuredWidth, measuredHeight);
+    }, controller.signal);
+  }
+
+  function syncDimensions(node: HTMLElement, animate = true): void {
+    if (isMeasuring || !root.open) return;
     isMeasuring = true;
-    try {
-      // Temporarily resolve custom properties to `auto` so `width: var(--popup-width)`
-      // (with or without fallback) releases its previous fixed size before measuring.
-      node.style.setProperty('--popup-width', 'auto');
-      node.style.setProperty('--popup-height', 'auto');
-      root.positionerElement?.style.setProperty('--positioner-width', 'auto');
-      root.positionerElement?.style.setProperty('--positioner-height', 'auto');
+    sizeFrame.cancel();
+    cancelAutoReset();
 
-      const dims = getCssDimensions(node);
-      if (dims.width > 0) {
-        node.style.setProperty('--popup-width', `${dims.width}px`);
-        root.positionerElement?.style.setProperty('--positioner-width', `${dims.width}px`);
-      } else {
-        node.style.removeProperty('--popup-width');
-        root.positionerElement?.style.removeProperty('--positioner-width');
+    const prevTransition = node.style.transition;
+    try {
+      const currentWidth = node.offsetWidth || prevSize.width;
+      const currentHeight = node.offsetHeight || prevSize.height;
+      node.style.transition = 'none';
+      const measured = measureNaturalSize(node);
+
+      if (measured.width <= 0 || measured.height <= 0) {
+        if (currentWidth > 0 && currentHeight > 0) {
+          setSharedFixedSize(node, currentWidth, currentHeight);
+          void node.offsetWidth;
+        }
+        return;
       }
-      if (dims.height > 0) {
-        node.style.setProperty('--popup-height', `${dims.height}px`);
-        root.positionerElement?.style.setProperty('--positioner-height', `${dims.height}px`);
+
+      const nextW = measured.width || currentWidth;
+      const nextH = measured.height || currentHeight;
+
+      // Animate from live starting size -> measured size after committing before-change style
+      if (
+        animate &&
+        currentWidth > 0 &&
+        currentHeight > 0 &&
+        (currentWidth !== nextW || currentHeight !== nextH)
+      ) {
+        setSharedFixedSize(node, currentWidth, currentHeight);
+        // First flush commits the starting pixel size with transitions disabled
+        void node.offsetWidth;
+        node.style.transition = prevTransition;
+        // Second flush ensures the browser's before-change style has the real transition restored
+        void node.offsetWidth;
+        sizeFrame.request(() => {
+          if (!root.open || !popupElement) return;
+          setSharedFixedSize(node, nextW, nextH);
+          scheduleAutoSizeReset(node, nextW, nextH);
+        });
       } else {
-        node.style.removeProperty('--popup-height');
-        root.positionerElement?.style.removeProperty('--positioner-height');
+        setSharedFixedSize(node, nextW, nextH);
+        prevSize = { width: nextW, height: nextH };
       }
     } finally {
+      node.style.transition = prevTransition;
       isMeasuring = false;
     }
   }
 
+  // Stable observers for the open popup lifecycle (never torn down on value switches)
   $effect(() => {
-    void root.value;
+    if (!root.open) {
+      sizeFrame.cancel();
+      resizeFrame.cancel();
+      cancelAutoReset();
+      prevSize = { width: 0, height: 0 };
+      return undefined;
+    }
+
     const node = popupElement;
     const viewport = root.viewportElement;
-    if (!node || !root.open) return undefined;
+    if (!node) return undefined;
 
-    syncDimensions(node);
-
-    // Re-measure after NavigationMenu.Content moves its DOM node into the Viewport
+    // Observe content subtree inside Viewport for swaps & dynamic insertions (matching upstream)
     const observeTarget = viewport ?? node;
     let mo: MutationObserver | undefined;
     if (typeof MutationObserver !== 'undefined') {
-      mo = new MutationObserver(() => syncDimensions(node));
-      mo.observe(observeTarget, { childList: true });
+      mo = new MutationObserver(() => syncDimensions(node, prevSize.width > 0 || node.offsetWidth > 0));
+      mo.observe(observeTarget, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['hidden'],
+      });
     }
+
+    // Track live pixel size via ResizeObserver for smooth interrupted transitions
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        if (!isMeasuring && node.offsetWidth > 0 && node.offsetHeight > 0) {
+          prevSize = { width: node.offsetWidth, height: node.offsetHeight };
+        }
+      });
+      ro.observe(node);
+    }
+
+    // Re-measure on window resize
+    const win = ownerWindow(node);
+    const cleanupResize = addEventListener(win, 'resize', () => {
+      resizeFrame.cancel();
+      resizeFrame.request(() => syncDimensions(node, false));
+    });
+
     return () => {
       mo?.disconnect();
+      ro?.disconnect();
+      cleanupResize();
+      resizeFrame.cancel();
     };
+  });
+
+  // Trigger measurement when the active NavigationMenu item value changes
+  $effect(() => {
+    void root.value;
+    const node = popupElement;
+    if (node && root.open) {
+      syncDimensions(node, prevSize.width > 0);
+    }
   });
 
   const popupAttachment: Attachment<HTMLElement> = (node) => {
@@ -124,8 +228,11 @@
       popupElement = node;
       root.setPopupElement(node);
     });
-    syncDimensions(node);
+    syncDimensions(node, false);
     return () => {
+      sizeFrame.cancel();
+      resizeFrame.cancel();
+      cancelAutoReset();
       untrack(() => {
         if (popupElement === node) {
           popupElement = null;
