@@ -750,6 +750,8 @@ describe('<Select.Root /> browser', () => {
       const user = userEvent.setup();
       render(SelectRootBrowserHost, { mode: 'aligned-hover-edges' });
 
+      // Establish a prior real pointer coordinate so WebKit's first hover emits non-zero movement.
+      await browserUserEvent.hover(screen.getByTestId('trigger'));
       await user.click(screen.getByTestId('trigger'));
       await waitFor(() => {
         expect(screen.getByRole('option', { name: 'Item 15' })).toHaveFocus();

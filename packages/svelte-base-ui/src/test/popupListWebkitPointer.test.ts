@@ -22,8 +22,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openWithKeyboard(kind: 'menu' | 'select' | 'combobox'): Promise<void> {
-  if (kind === 'menu') {
+async function openWithKeyboard(
+  kind: 'menu' | 'menu-variants' | 'select' | 'combobox',
+): Promise<void> {
+  if (kind === 'menu' || kind === 'menu-variants') {
     const trigger = screen.getByRole('button', { name: 'Open' });
     trigger.focus();
     await fireEvent.keyDown(trigger, { key: 'ArrowDown' });
@@ -96,3 +98,27 @@ describe.each(['menu', 'select', 'combobox'] as const)(
     });
   },
 );
+
+describe('WebKit stationary pointer guard (#4002) — menu item variants', () => {
+  it.each(['checkbox-item', 'radio-item', 'link-item', 'submenu-trigger'] as const)(
+    'ignores stationary mousemove and allows real mousemove on %s',
+    async (testId) => {
+      render(PopupListWebkitPointerHost, { kind: 'menu-variants' });
+      await openWithKeyboard('menu-variants');
+
+      const item0 = screen.getByTestId('item-0');
+      const target = screen.getByTestId(testId);
+
+      await fireEvent.mouseMove(target, { movementX: 0, movementY: 0 });
+      await tick();
+      expect(item0).toHaveAttribute('data-highlighted');
+      expect(target).not.toHaveAttribute('data-highlighted');
+
+      await fireEvent.mouseMove(target, { movementX: 10, movementY: 10 });
+      await waitFor(() => {
+        expect(target).toHaveAttribute('data-highlighted');
+      });
+      expect(item0).not.toHaveAttribute('data-highlighted');
+    },
+  );
+});

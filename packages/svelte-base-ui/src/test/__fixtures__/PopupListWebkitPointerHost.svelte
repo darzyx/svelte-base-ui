@@ -3,7 +3,7 @@
   import { Menu } from '../../menu/index.js';
   import { Select } from '../../select/index.js';
 
-  let { kind }: { kind: 'menu' | 'select' | 'combobox' } = $props();
+  let { kind }: { kind: 'menu' | 'menu-variants' | 'select' | 'combobox' } = $props();
 </script>
 
 {#if kind === 'menu'}
@@ -15,6 +15,32 @@
           <Menu.Item data-testid="item-0">One</Menu.Item>
           <Menu.Item data-testid="item-1">Two</Menu.Item>
           <Menu.Item data-testid="item-2">Three</Menu.Item>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+{:else if kind === 'menu-variants'}
+  <Menu.Root>
+    <Menu.Trigger>Open</Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner>
+        <Menu.Popup data-testid="popup">
+          <Menu.Item data-testid="item-0">One</Menu.Item>
+          <Menu.CheckboxItem data-testid="checkbox-item">Check</Menu.CheckboxItem>
+          <Menu.RadioGroup>
+            <Menu.RadioItem value="a" data-testid="radio-item">Radio</Menu.RadioItem>
+          </Menu.RadioGroup>
+          <Menu.LinkItem href="#link" data-testid="link-item">Link</Menu.LinkItem>
+          <Menu.SubmenuRoot>
+            <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Nested</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.SubmenuRoot>
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>
