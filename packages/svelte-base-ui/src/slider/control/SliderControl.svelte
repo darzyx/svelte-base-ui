@@ -3,6 +3,9 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { clamp } from '../../utils/clamp.js';
+  import { ownerDocument } from '../../utils/owner.js';
+  import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
+  import { activeElement, contains } from '../../floating/utils/element.js';
   import {
     createChangeEventDetails,
     createGenericEventDetails,
@@ -31,28 +34,49 @@
 
   const slider = useSliderRootContext();
   const direction = useDirection();
+  const focusFrame = AnimationFrame.create();
 
   let controlEl = $state.raw<HTMLElement | null>(null);
   let activePointerId: number | null = null;
   let lastDragValue: number | number[] | null = null;
   let dragChanged = false;
 
-  function getPointerValue(event: PointerEvent): number | null {
+  $effect(() => () => {
+    focusFrame.cancel();
+  });
+
+  function getPointerValue(event: PointerEvent, thumbIndexForOffset?: number): number | null {
     const el = controlEl;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     const vertical = slider.orientation === 'vertical';
     const isRtl = direction.current === 'rtl';
 
+    const centerOffset = slider.pressedThumbCenterOffset ?? 0;
+    const clientCoord = vertical ? event.clientY - centerOffset : event.clientX - centerOffset;
+
+    let thumbSize = 0;
+    if (slider.inset) {
+      const thumbEl =
+        slider.thumbElements[thumbIndexForOffset ?? slider.pressedThumbIndex] ??
+        slider.thumbElements[0];
+      if (thumbEl) {
+        const thumbRect = thumbEl.getBoundingClientRect();
+        thumbSize = vertical ? thumbRect.height : thumbRect.width;
+      }
+    }
+
     let percent: number;
     if (vertical) {
-      if (rect.height <= 0) return null;
-      percent = (rect.bottom - event.clientY) / rect.height;
+      const travel = rect.height - thumbSize;
+      if (travel <= 0) return null;
+      percent = (rect.bottom - thumbSize / 2 - clientCoord) / travel;
     } else {
-      if (rect.width <= 0) return null;
+      const travel = rect.width - thumbSize;
+      if (travel <= 0) return null;
       percent = isRtl
-        ? (rect.right - event.clientX) / rect.width
-        : (event.clientX - rect.left) / rect.width;
+        ? (rect.right - thumbSize / 2 - clientCoord) / travel
+        : (clientCoord - (rect.left + thumbSize / 2)) / travel;
     }
 
     const clampedPercent = clamp(percent, 0, 1);
@@ -61,14 +85,28 @@
   }
 
   function onpointerdown(event: PointerEvent): void {
-    if (slider.disabled || event.button !== 0) {
+    if (slider.disabled || event.button !== 0 || event.defaultPrevented) {
       return;
     }
 
-    const nextVal = getPointerValue(event);
-    if (nextVal === null) {
+    const target = event.target as HTMLElement | null;
+    const thumbEl = target?.closest<HTMLElement>('[data-index]');
+    if (thumbEl?.hasAttribute('data-disabled')) {
+      slider.setPressedState(-1, null, null);
       return;
     }
+
+    const pressedOnAnyThumb = slider.pressedThumbCenterOffset != null;
+    const initialValues = slider.values.slice();
+    const preliminaryVal = getPointerValue(event);
+    if (preliminaryVal === null && !pressedOnAnyThumb) {
+      return;
+    }
+
+    const clickedIndex =
+      thumbEl?.dataset.index != null
+        ? Number(thumbEl.dataset.index)
+        : findClosestThumbIndex(slider.values, preliminaryVal ?? slider.min);
 
     const el = controlEl;
     if (el && typeof el.setPointerCapture === 'function') {
@@ -81,46 +119,53 @@
 
     activePointerId = event.pointerId;
     dragChanged = false;
-    const initialValues = slider.values.slice();
-    const target = event.target as HTMLElement | null;
-    const thumbEl = target?.closest<HTMLElement>('[data-index]');
-    const clickedIndex =
-      thumbEl?.dataset.index != null
-        ? Number(thumbEl.dataset.index)
-        : findClosestThumbIndex(slider.values, nextVal);
 
-    slider.setPressedState(clickedIndex, null, initialValues);
+    slider.setPressedState(clickedIndex, slider.pressedThumbCenterOffset, initialValues);
     slider.setActive(clickedIndex);
     slider.setDragging(true);
-    slider.focusThumb(clickedIndex);
 
-    const resolved = resolveThumbCollision(
-      slider.thumbCollisionBehavior,
-      slider.values,
-      slider.values,
-      initialValues,
-      clickedIndex,
-      nextVal,
-      slider.min,
-      slider.max,
-      slider.step,
-      slider.minStepsBetweenValues,
-    );
+    const activeEl = activeElement(ownerDocument(el));
+    const pressedOnFocusedThumb = contains(slider.thumbElements[clickedIndex] ?? null, activeEl);
+    if (pressedOnFocusedThumb) {
+      event.preventDefault();
+    } else {
+      focusFrame.request(() => {
+        slider.focusThumb(clickedIndex);
+      });
+    }
 
-    const applied = slider.setValue(
-      resolved.value,
-      createChangeEventDetails(REASONS.trackPress, event, undefined, {
-        activeThumbIndex: resolved.thumbIndex,
-      }),
-    );
+    if (!pressedOnAnyThumb && preliminaryVal !== null) {
+      const resolved = resolveThumbCollision(
+        slider.thumbCollisionBehavior,
+        slider.values,
+        slider.values,
+        initialValues,
+        clickedIndex,
+        preliminaryVal,
+        slider.min,
+        slider.max,
+        slider.step,
+        slider.minStepsBetweenValues,
+        slider.isArrayValue,
+      );
 
-    if (applied) {
-      dragChanged = true;
-      lastDragValue = resolved.value;
-      if (resolved.didSwap) {
-        slider.setPressedState(resolved.thumbIndex, null, initialValues);
-        slider.setActive(resolved.thumbIndex);
-        slider.focusThumb(resolved.thumbIndex);
+      const applied = slider.setValue(
+        resolved.value,
+        createChangeEventDetails(REASONS.trackPress, event, undefined, {
+          activeThumbIndex: resolved.thumbIndex,
+        }),
+      );
+
+      if (applied) {
+        dragChanged = true;
+        lastDragValue = resolved.value;
+        if (resolved.didSwap) {
+          slider.setPressedState(resolved.thumbIndex, slider.pressedThumbCenterOffset, initialValues);
+          slider.setActive(resolved.thumbIndex);
+          focusFrame.request(() => {
+            slider.focusThumb(resolved.thumbIndex);
+          });
+        }
       }
     }
     slider.markTouched();
@@ -131,7 +176,7 @@
       return;
     }
 
-    const nextVal = getPointerValue(event);
+    const nextVal = getPointerValue(event, slider.pressedThumbIndex);
     if (nextVal === null) {
       return;
     }
@@ -147,6 +192,7 @@
       slider.max,
       slider.step,
       slider.minStepsBetweenValues,
+      slider.isArrayValue,
     );
 
     const applied = slider.setValue(
@@ -160,7 +206,11 @@
       dragChanged = true;
       lastDragValue = resolved.value;
       if (resolved.didSwap) {
-        slider.setPressedState(resolved.thumbIndex, null, slider.pressedValues);
+        slider.setPressedState(
+          resolved.thumbIndex,
+          slider.pressedThumbCenterOffset,
+          slider.pressedValues,
+        );
         slider.setActive(resolved.thumbIndex);
         slider.focusThumb(resolved.thumbIndex);
       }
@@ -217,6 +267,7 @@
 
   const renderProps = $derived([
     {
+      'data-base-ui-slider-control': slider.renderBeforeHydration ? '' : undefined,
       onpointerdown,
       onpointermove,
       onpointerup: finishPointer,

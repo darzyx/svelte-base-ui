@@ -4,6 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { REASONS } from '../../internals/reasons.js';
   import { ownerDocument, ownerWindow } from '../../utils/owner.js';
+  import { platform } from '../../utils/platform/index.js';
   import { addEventListener } from '../../utils/addEventListener.js';
   import { mergeCleanups } from '../../utils/mergeCleanups.js';
   import {
@@ -74,11 +75,14 @@
     nf.setScrubCursorPosition({ x: cursorX, y: cursorY });
 
     const el = scrubEl;
-    if (el && typeof el.requestPointerLock === 'function') {
+    // WebKit causes significant layout shift with the native pointer-lock banner, so skip it.
+    if (el && !platform.engine.webkit && typeof el.requestPointerLock === 'function') {
       try {
-        el.requestPointerLock();
+        Promise.resolve(el.requestPointerLock()).catch(() => {
+          // Pointer lock denied or unsupported; fall back to client deltas
+        });
       } catch {
-        // Pointer lock may not be available in all environments; fall back to client deltas
+        // Pointer lock may throw synchronously in restricted environments
       }
     }
 

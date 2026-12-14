@@ -1,17 +1,19 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
+  import {
+    createPressAndHold,
+    isTouchLikePointerType,
+  } from '../../internals/createPressAndHold.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { Timeout } from '../../utils/timeout.svelte.js';
-  import { Interval } from '../../utils/interval.svelte.js';
   import {
     numberFieldStateAttributesMapping,
     useNumberFieldContext,
   } from '../NumberFieldContext.svelte.js';
+  import { parseNumber } from '../parse.js';
   import type { NumberFieldButtonProps } from '../types.js';
-
-  const INITIAL_DELAY = 400;
-  const REPEAT_INTERVAL = 60;
 
   let {
     nativeButton = true,
@@ -25,87 +27,103 @@
   }: NumberFieldButtonProps = $props();
 
   const nf = useNumberFieldContext();
-  const atMin = $derived(
-    !nf.allowOutOfRange && nf.min !== undefined && nf.value !== null && nf.value <= nf.min,
-  );
-  const disabled = $derived(nf.disabled || nf.readOnly || disabledProp || atMin);
+  const atMin = $derived(nf.min !== undefined && nf.value !== null && nf.value <= nf.min);
+  const disabled = $derived(nf.disabled || disabledProp || atMin);
+  const effectiveDisabled = $derived(disabled || nf.readOnly);
 
-  const delayTimeout = Timeout.create();
-  const repeatInterval = Interval.create();
-  let didStepOnPointerDown = false;
+  let buttonEl = $state.raw<HTMLElement | null>(null);
 
-  function stopRepeat(): void {
-    delayTimeout.clear();
-    repeatInterval.clear();
-  }
-
-  $effect(() => () => stopRepeat());
-
-  $effect.pre(() => {
-    if (disabled) {
-      stopRepeat();
-    }
-  });
-
-  function getStepAmount(event: MouseEvent | PointerEvent | KeyboardEvent): number {
-    if (event.shiftKey) return nf.largeStep;
-    if (event.altKey) return nf.smallStep;
+  function getStepAmount(event?: Event): number {
+    const e = event as (MouseEvent | PointerEvent | KeyboardEvent) | undefined;
+    if (e?.altKey) return nf.smallStep;
+    if (e?.shiftKey) return nf.largeStep;
     return nf.step;
   }
 
-  function stepOnce(event: MouseEvent | PointerEvent | KeyboardEvent, commit = false): void {
-    if (disabled) return;
+  function commitDirtyInput(event: Event): void {
+    const shouldCommitInput = !nf.allowInputSync;
+    nf.allowInputSync = true;
+    if (!shouldCommitInput) {
+      nf.lastChangedValue = nf.value;
+      return;
+    }
+    const parsed = parseNumber(nf.inputValue, nf.locale, nf.format);
+    if (parsed !== null) {
+      nf.setValue(parsed, { reason: REASONS.decrementPress, event, commit: false });
+    }
+  }
+
+  const pressAndHold = createPressAndHold({
+    disabled: () => effectiveDisabled,
+    getElement: () => nf.inputElement ?? buttonEl,
+    tick(triggerEvent) {
+      return nf.incrementValue(getStepAmount(triggerEvent), {
+        direction: -1,
+        reason: REASONS.decrementPress,
+        event: triggerEvent,
+        commit: false,
+      });
+    },
+    onStop(nativeEvent) {
+      nf.commitCurrentValue(REASONS.decrementPress, nativeEvent);
+    },
+  });
+
+  function onpointerdown(event: PointerEvent): void {
+    if (event.defaultPrevented || effectiveDisabled || event.button !== 0) return;
+    commitDirtyInput(event);
+    if (!isTouchLikePointerType(event.pointerType)) {
+      nf.focusInput();
+    }
+    pressAndHold.pointerHandlers.onpointerdown(event);
+  }
+
+  function onclick(event: MouseEvent): void {
+    if (effectiveDisabled || pressAndHold.shouldSkipClick(event)) {
+      return;
+    }
+    commitDirtyInput(event);
+    const prev = nf.value;
     nf.incrementValue(getStepAmount(event), {
       direction: -1,
       reason: REASONS.decrementPress,
       event,
-      commit,
+      commit: false,
     });
-  }
-
-  function onpointerdown(event: PointerEvent): void {
-    if (disabled || event.button !== 0) return;
-    event.preventDefault();
-    didStepOnPointerDown = true;
-    nf.inputElement?.focus();
-    stepOnce(event, false);
-
-    delayTimeout.start(INITIAL_DELAY, () => {
-      repeatInterval.start(REPEAT_INTERVAL, () => {
-        stepOnce(event, false);
-      });
-    });
-  }
-
-  function onpointerup(event: PointerEvent): void {
-    if (didStepOnPointerDown) {
-      stopRepeat();
+    if (nf.value !== prev) {
       nf.commitCurrentValue(REASONS.decrementPress, event);
     }
   }
 
-  function onclick(event: MouseEvent): void {
-    if (didStepOnPointerDown) {
-      didStepOnPointerDown = false;
-      return;
-    }
-    if (disabled) return;
-    stepOnce(event, true);
-  }
-
   const { getButtonProps, buttonAttachment } = createButton({
-    disabled: () => disabled,
+    disabled: () => effectiveDisabled,
     native: () => nativeButton,
+    focusableWhenDisabled: () => true,
   });
+
+  const combinedAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      buttonEl = node;
+    });
+    const clean = buttonAttachment(node);
+    return () => {
+      clean?.();
+      untrack(() => {
+        if (buttonEl === node) buttonEl = null;
+      });
+    };
+  };
+
+  const componentState = $derived({ ...nf.state, disabled });
 
   const renderProps = $derived([
     {
+      disabled,
       'aria-label': 'Decrease',
+      'aria-controls': nf.id,
       tabindex: -1,
+      ...pressAndHold.pointerHandlers,
       onpointerdown,
-      onpointerup,
-      onpointerleave: stopRepeat,
-      onpointercancel: stopRepeat,
       onclick,
       style: {
         userSelect: 'none',
@@ -120,12 +138,12 @@
 <Render
   defaultTagName="button"
   {render}
-  state={nf.state}
+  state={componentState}
   stateAttributesMapping={numberFieldStateAttributesMapping}
   class={classProp}
   style={styleProp}
   bind:ref
-  attachment={buttonAttachment}
+  attachment={combinedAttachment}
   props={renderProps}
 >
   {@render children?.()}

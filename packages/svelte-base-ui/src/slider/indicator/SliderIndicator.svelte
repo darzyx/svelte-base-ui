@@ -23,30 +23,43 @@
     const vertical = slider.orientation === 'vertical';
     const values = slider.values;
     const isRange = values.length > 1;
+    const inset = slider.inset;
 
-    const startPercent = isRange ? valueToPercent(values[0]!, slider.min, slider.max) : 0;
-    const endPercent = valueToPercent(values[values.length - 1]!, slider.min, slider.max);
-    const sizePercent = Math.max(0, endPercent - startPercent);
+    const start = inset
+      ? slider.indicatorPosition[0]
+      : valueToPercent(values[0]!, slider.min, slider.max);
+    const end = inset
+      ? slider.indicatorPosition[1]
+      : valueToPercent(values[values.length - 1]!, slider.min, slider.max);
 
-    if (vertical) {
-      return {
-        position: 'absolute',
-        bottom: `${startPercent}%`,
-        height: `${sizePercent}%`,
-        width: 'inherit',
-      };
+    const styles: StyleProperties = {
+      visibility:
+        inset && (start === undefined || (isRange && end === undefined)) ? 'hidden' : undefined,
+      position: vertical ? 'absolute' : 'relative',
+      [vertical ? 'width' : 'height']: 'inherit',
+    };
+
+    let startValue = `${start ?? 0}%`;
+    let sizeValue = `${Math.max(0, (end ?? 0) - (start ?? 0))}%`;
+
+    if (inset) {
+      styles['--start-position'] = startValue;
+      startValue = 'var(--start-position)';
+      if (isRange) {
+        styles['--relative-size'] = sizeValue;
+        sizeValue = 'var(--relative-size)';
+      }
     }
 
-    return {
-      position: 'absolute',
-      insetInlineStart: `${startPercent}%`,
-      width: `${sizePercent}%`,
-      height: 'inherit',
-    };
+    styles[vertical ? 'bottom' : 'insetInlineStart'] = isRange ? startValue : 0;
+    styles[vertical ? 'height' : 'width'] = isRange ? sizeValue : startValue;
+
+    return styles;
   });
 
   const renderProps = $derived([
     {
+      'data-base-ui-slider-indicator': slider.renderBeforeHydration ? '' : undefined,
       style: indicatorStyle,
     },
     restProps,

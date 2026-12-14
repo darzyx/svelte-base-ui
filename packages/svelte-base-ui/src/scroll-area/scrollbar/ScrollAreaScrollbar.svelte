@@ -3,6 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import { useDirection } from '../../direction-provider/index.js';
   import {
     setScrollAreaScrollbarContext,
     useScrollAreaRootContext,
@@ -33,6 +34,7 @@
   }: ScrollAreaScrollbarProps = $props();
 
   const area = useScrollAreaRootContext();
+  const direction = useDirection();
 
   setScrollAreaScrollbarContext({
     get orientation() {
@@ -78,9 +80,15 @@
       vp.scrollTop = ratio * (vp.scrollHeight - vp.clientHeight);
     } else {
       const ratio = (event.clientX - rect.left) / Math.max(1, rect.width);
-      vp.scrollLeft = ratio * (vp.scrollWidth - vp.clientWidth);
+      const maxScrollX = vp.scrollWidth - vp.clientWidth;
+      vp.scrollLeft =
+        direction.current === 'rtl' ? -(1 - ratio) * maxScrollX : ratio * maxScrollX;
     }
     area.handleScroll();
+  }
+
+  function onmousedown(event: MouseEvent): void {
+    event.preventDefault();
   }
 
   const componentState = $derived<ScrollAreaScrollbarState>({
@@ -94,6 +102,7 @@
       role: 'presentation',
       hidden: !hasOverflow && keepMounted,
       onpointerdown,
+      onmousedown,
       style: {
         position: 'absolute',
         ...(orientation === 'vertical'

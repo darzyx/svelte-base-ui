@@ -66,15 +66,24 @@ export interface SliderContextValue {
   readonly format: Intl.NumberFormatOptions | undefined;
   readonly locale: Intl.LocalesArgument | undefined;
   readonly thumbAlignment: ThumbAlignment;
+  readonly inset: boolean;
+  readonly renderBeforeHydration: boolean;
+  readonly indicatorPosition: readonly [number | undefined, number | undefined];
   readonly thumbCollisionBehavior: ThumbCollisionBehavior;
   readonly state: SliderRootState;
   readonly controlElement: HTMLElement | null;
+  readonly thumbElements: readonly HTMLElement[];
   readonly lastChangeReason: SliderRootChangeEventReason;
   readonly pressedThumbIndex: number;
   readonly pressedThumbCenterOffset: number | null;
   readonly pressedValues: readonly number[] | null;
   setLabelId(id: string | undefined): void;
   setControlElement(el: HTMLElement | null): void;
+  setIndicatorPosition(
+    updater: (
+      prev: readonly [number | undefined, number | undefined],
+    ) => [number | undefined, number | undefined],
+  ): void;
   setActive(index: number): void;
   setDragging(dragging: boolean): void;
   setPressedState(index: number, centerOffset: number | null, values: readonly number[] | null): void;

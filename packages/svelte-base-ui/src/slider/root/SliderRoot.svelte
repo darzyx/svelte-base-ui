@@ -116,8 +116,15 @@
   let pressedValues: readonly number[] | null = null;
 
   let registeredThumbs = $state.raw<HTMLElement[]>([]);
+  let indicatorPosition = $state.raw<[number | undefined, number | undefined]>([
+    undefined,
+    undefined,
+  ]);
   const thumbInputs = new Map<number, HTMLInputElement>();
   let thumbRenderCounter = 0;
+
+  const inset = $derived(thumbAlignment !== 'center');
+  const renderBeforeHydration = $derived(thumbAlignment === 'edge');
 
   function assignThumbRenderIndex(): number {
     return thumbRenderCounter++;
@@ -341,6 +348,15 @@
     get thumbAlignment() {
       return thumbAlignment;
     },
+    get inset() {
+      return inset;
+    },
+    get renderBeforeHydration() {
+      return renderBeforeHydration;
+    },
+    get indicatorPosition() {
+      return indicatorPosition;
+    },
     get thumbCollisionBehavior() {
       return thumbCollisionBehavior;
     },
@@ -349,6 +365,9 @@
     },
     get controlElement() {
       return controlElement;
+    },
+    get thumbElements() {
+      return registeredThumbs;
     },
     get lastChangeReason() {
       return lastChangeReason;
@@ -370,6 +389,14 @@
     setControlElement(el) {
       untrack(() => {
         controlElement = el;
+      });
+    },
+    setIndicatorPosition(updater) {
+      untrack(() => {
+        const next = updater(indicatorPosition);
+        if (next[0] !== indicatorPosition[0] || next[1] !== indicatorPosition[1]) {
+          indicatorPosition = next;
+        }
       });
     },
     setActive,

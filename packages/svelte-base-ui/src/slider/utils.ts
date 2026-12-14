@@ -129,13 +129,18 @@ export function resolveThumbCollision(
   max: number,
   step: number,
   minStepsBetweenValues: number,
+  isArrayValue = values.length > 1,
 ): ResolveThumbCollisionResult {
   const activeValues = currentValues ?? values;
   const baselineValues = initialValues ?? values;
   const range = activeValues.length > 1;
 
   if (!range) {
-    return { value: nextValue, thumbIndex: 0, didSwap: false };
+    return {
+      value: isArrayValue ? [nextValue] : nextValue,
+      thumbIndex: 0,
+      didSwap: false,
+    };
   }
 
   const minValueDifference = step * minStepsBetweenValues;

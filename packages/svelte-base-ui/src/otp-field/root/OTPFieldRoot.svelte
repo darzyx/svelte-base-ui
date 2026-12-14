@@ -152,6 +152,10 @@
   }
 
   function queueFocusInput(index: number, nextValue: string): void {
+    if (nextValue === normalizedValue) {
+      focusInput(index);
+      return;
+    }
     pendingFocus = { index, value: nextValue };
   }
 
@@ -223,7 +227,7 @@
       if (completeEventDetails != null) {
         completeValue(nextNormalized, completeEventDetails);
       }
-      return null;
+      return nextNormalized;
     }
 
     onValueChange?.(nextNormalized, details);

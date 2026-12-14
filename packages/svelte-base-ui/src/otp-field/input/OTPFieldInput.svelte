@@ -7,6 +7,7 @@
     createGenericEventDetails,
   } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { platform } from '../../utils/platform/index.js';
   import { useDirection } from '../../direction-provider/index.js';
   import {
     otpInputStateAttributesMapping,
@@ -40,7 +41,8 @@
   const chars = $derived(Array.from(otp.value));
   const slotValue = $derived(chars[index] ?? '');
   const ariaLabel = $derived(index === 0 ? undefined : externalAriaLabel);
-  const ariaLabelledBy = $derived(externalAriaLabelledBy ?? otp.inputAriaLabelledBy);
+  const inheritedLabel = $derived(externalAriaLabelledBy ?? otp.inputAriaLabelledBy);
+  const ariaLabelledBy = $derived(ariaLabel == null ? inheritedLabel : undefined);
 
   const inputAttachment: Attachment<HTMLElement> = (node) => {
     const reg = otp.registerInput(node as HTMLInputElement);
@@ -124,19 +126,31 @@
     commitValue(pasted, REASONS.inputPaste, event, event.currentTarget as HTMLInputElement);
   }
 
-  function oncompositionstart(event: CompositionEvent): void {
-    composingValue = (event.currentTarget as HTMLInputElement).value;
+  function onmousedown(event: MouseEvent): void {
+    if (event.defaultPrevented || otp.disabled) return;
+    event.preventDefault();
+    otp.focusInput(index);
+  }
+
+  function oncompositionstart(): void {
+    // Some Android keyboards report all text as always-composing, so Android keeps
+    // committing through `oninput`.
+    if (!platform.os.android) {
+      composingValue = slotValue;
+    }
   }
 
   function oncompositionend(event: CompositionEvent): void {
+    if (composingValue === null) return;
     const target = event.currentTarget as HTMLInputElement;
-    const raw = composingValue ?? target.value;
     composingValue = null;
-    commitValue(raw, REASONS.inputChange, event, target);
+    if (!otp.disabled && !otp.readOnly) {
+      commitValue(target.value, REASONS.inputChange, event, target);
+    }
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (otp.disabled) return;
+    if (event.defaultPrevented || otp.disabled || composingValue !== null) return;
     const isRtl = direction.current === 'rtl';
     const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
     const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
@@ -227,6 +241,7 @@
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledBy,
       'aria-invalid': otp.invalid ? 'true' : undefined,
+      onmousedown,
       oninput,
       onpaste,
       onkeydown,

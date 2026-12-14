@@ -43,6 +43,7 @@ export interface NumberFieldContextValue {
   readonly id: string;
   readonly value: number | null;
   readonly inputValue: string;
+  readonly inputMode: 'numeric' | 'decimal' | 'text';
   readonly min: number | undefined;
   readonly max: number | undefined;
   readonly step: number;
@@ -61,6 +62,10 @@ export interface NumberFieldContextValue {
   readonly inputElement: HTMLInputElement | null;
   readonly scrubCursorPosition: { x: number; y: number } | null;
   readonly scrubDirection: 'horizontal' | 'vertical';
+  allowInputSync: boolean;
+  lastChangedValue: number | null;
+  hasPendingCommit: boolean;
+  focusInput(): void;
   setInputElement(el: HTMLInputElement | null): void;
   setInputValue(val: string): void;
   setScrubbing(val: boolean): void;
@@ -74,7 +79,7 @@ export interface NumberFieldContextValue {
       event?: Event;
       commit?: boolean;
     },
-  ): number | null;
+  ): boolean;
   setValue(
     nextValue: number | null,
     options: {
@@ -83,7 +88,7 @@ export interface NumberFieldContextValue {
       direction?: 1 | -1;
       commit?: boolean;
     },
-  ): boolean;
+  ): { applied: boolean; canceled: boolean; value: number | null };
   commitCurrentValue(reason: NumberFieldChangeEventReason, event?: Event): void;
   syncInputFromValue(): void;
   markTouched(): void;
