@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 33 / 44 (0 spike)
+- **Public Exports Ported:** 37 / 44 (0 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -44,17 +44,17 @@
 | `./merge-props` | Ported | 1 (29 cases, 0 browser) | 1 (14 cases, 0 browser) | 48% | No |
 | `./meter` | Ported | 5 (22 cases, 1 browser) | 1 (1 cases, 0 browser) | 5% | Yes |
 | `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./number-field` | Pending | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./otp-field` | Pending | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./number-field` | Ported | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./otp-field` | Ported | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (18 cases, 1 browser) | 12% | Yes |
 | `./preview-card` | Ported | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./progress` | Ported | 5 (20 cases, 1 browser) | 1 (2 cases, 0 browser) | 10% | Yes |
 | `./radio` | Ported | 3 (15 cases, 1 browser) | 1 (3 cases, 0 browser) | 20% | Yes |
 | `./radio-group` | Ported | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
-| `./scroll-area` | Pending | 6 (96 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./scroll-area` | Ported | 6 (96 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./select` | Pending | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./separator` | Ported | 1 (1 cases, 0 browser) | 1 (2 cases, 0 browser) | 200% | Yes |
-| `./slider` | Pending | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./slider` | Ported | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | 28% | Yes |
 | `./tabs` | Ported | 5 (139 cases, 4 browser) | 2 (4 cases, 1 browser) | 3% | Yes |
 | `./toast` | Ported | 18 (191 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | Yes |

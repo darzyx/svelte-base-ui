@@ -1,0 +1,43 @@
+<script lang="ts">
+  import { Render } from '../../use-render/index.js';
+  import {
+    sliderStateAttributesMapping,
+    useSliderRootContext,
+  } from '../SliderContext.svelte.js';
+  import { formatSliderNumber } from '../utils.js';
+  import type { SliderValueProps } from '../types.js';
+
+  let {
+    class: classProp,
+    style: styleProp,
+    render,
+    ref = $bindable<HTMLOutputElement | null | undefined>(),
+    children,
+    ...restProps
+  }: SliderValueProps = $props();
+
+  const slider = useSliderRootContext();
+
+  const formattedValues = $derived(
+    slider.values.map((v) => formatSliderNumber(v, slider.locale, slider.format)),
+  );
+
+  const defaultOutput = $derived(formattedValues.join(' – '));
+</script>
+
+<Render
+  defaultTagName="output"
+  {render}
+  state={slider.state}
+  stateAttributesMapping={sliderStateAttributesMapping}
+  class={classProp}
+  style={styleProp}
+  bind:ref
+  props={[{ 'aria-live': 'off' }, restProps]}
+>
+  {#if children}
+    {@render (children as any)(formattedValues, slider.values)}
+  {:else}
+    {defaultOutput}
+  {/if}
+</Render>

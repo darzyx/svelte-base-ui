@@ -1,0 +1,480 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { Render } from '../../use-render/index.js';
+  import { serializeStyle } from '../../utils/style.js';
+  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { ownerDocument } from '../../utils/owner.js';
+  import { contains } from '../../floating/utils/element.js';
+  import { createControllableState } from '../../internals/createControllableState.svelte.js';
+  import {
+    createChangeEventDetails,
+    createGenericEventDetails,
+  } from '../../internals/createBaseUIEventDetails.js';
+  import { REASONS } from '../../internals/reasons.js';
+  import {
+    createRegisterFieldControl,
+    useFieldRootContext,
+  } from '../../internals/field-root-context/index.js';
+  import { useFormContext } from '../../internals/form-context/index.js';
+  import {
+    createLabelableId,
+    useLabelableContext,
+  } from '../../internals/labelable-provider/index.js';
+  import {
+    otpRootStateAttributesMapping,
+    setOTPFieldContext,
+  } from '../OTPFieldContext.svelte.js';
+  import {
+    getOTPValidationConfig,
+    normalizeOTPValue,
+    normalizeOTPValueWithDetails,
+  } from '../otp.js';
+  import type {
+    OTPFieldRootChangeEventDetails,
+    OTPFieldRootCompleteEventDetails,
+    OTPFieldRootInvalidEventDetails,
+    OTPFieldRootProps,
+    OTPFieldRootState,
+  } from '../types.js';
+
+  let {
+    id: idProp,
+    'aria-describedby': ariaDescribedByProp,
+    'aria-labelledby': ariaLabelledByProp,
+    autoComplete = 'one-time-code',
+    value = $bindable<string | undefined>(),
+    defaultValue = '',
+    onValueChange,
+    onValueComplete,
+    onValueInvalid,
+    form,
+    length,
+    autoSubmit = false,
+    mask = false,
+    inputMode: inputModeProp,
+    validationType = 'numeric',
+    normalizeValue,
+    disabled: disabledProp = false,
+    readOnly = false,
+    required = false,
+    name: nameProp,
+    class: classProp,
+    style: styleProp,
+    render,
+    ref = $bindable<HTMLElement | null | undefined>(),
+    children,
+    ...restProps
+  }: OTPFieldRootProps = $props();
+
+  const field = useFieldRootContext();
+  const formCtx = useFormContext();
+  const labelable = useLabelableContext();
+
+  const generatedId = $props.id();
+  const getId = createLabelableId({ id: () => idProp, defaultId: generatedId });
+
+  const disabled = $derived(field.disabled || disabledProp);
+  const name = $derived(field.name ?? nameProp);
+
+  const valueState = createControllableState<string>({
+    prop: () => value,
+    onPropWrite: (next) => {
+      value = next;
+    },
+    defaultValue: () => defaultValue,
+    name: 'OTPField',
+    state: 'value',
+  });
+
+  const validationConfig = $derived(getOTPValidationConfig(validationType));
+  const pattern = $derived(validationConfig?.slotPattern);
+  const hiddenInputPattern = $derived(validationConfig?.getRootPattern(length));
+  const inputMode = $derived(inputModeProp ?? validationConfig?.inputMode);
+  const hasValidLength = $derived(Number.isInteger(length) && length > 0);
+
+  const normalizedValue = $derived(
+    normalizeOTPValue(valueState.current, length, validationType, normalizeValue),
+  );
+  const filled = $derived(normalizedValue !== '');
+
+  let rootEl = $state.raw<HTMLElement | null>(null);
+  let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
+  const fieldControlRef: { current: HTMLElement | null } = { current: null };
+  const registeredInputs = $state<HTMLInputElement[]>([]);
+  let renderSlotCounter = 0;
+
+  function assignRenderIndex(): number {
+    return renderSlotCounter++;
+  }
+
+  let focusedIndex = $state(untrack(() => Math.min(normalizedValue.length, Math.max(length - 1, 0))));
+  let focused = $state(false);
+  let pendingFocus: { index: number; value: string } | null = null;
+  let pendingComplete: { value: string; eventDetails: OTPFieldRootCompleteEventDetails } | null =
+    null;
+
+  const activeIndex = $derived(
+    focused
+      ? Math.min(focusedIndex, Math.max(length - 1, 0))
+      : Math.min(normalizedValue.length, Math.max(length - 1, 0)),
+  );
+
+  const ariaLabelledBy = $derived(ariaLabelledByProp ?? labelable.labelId);
+  const inputAriaLabelledBy = $derived(ariaLabelledByProp == null ? ariaLabelledBy : undefined);
+  const fieldDescProps = $derived(labelable.getDescriptionProps({}));
+  const ariaDescribedBy = $derived(
+    [ariaDescribedByProp, fieldDescProps['aria-describedby']].filter(Boolean).join(' ') || undefined,
+  );
+
+  $effect.pre(() => {
+    field.setFilled(filled);
+  });
+
+  createRegisterFieldControl({
+    controlRef: fieldControlRef,
+    id: getId,
+    value: () => normalizedValue,
+    getFormValue: () => normalizedValue,
+    enabled: () => !disabled,
+    name: () => nameProp,
+  });
+
+  $effect.pre(() => {
+    fieldControlRef.current = hiddenInputEl ?? registeredInputs[0] ?? rootEl;
+  });
+
+  function focusInput(index: number): void {
+    const targetIndex = Math.min(Math.max(index, 0), Math.max(registeredInputs.length - 1, 0));
+    const target = registeredInputs[targetIndex];
+    target?.focus();
+    target?.select();
+  }
+
+  function queueFocusInput(index: number, nextValue: string): void {
+    pendingFocus = { index, value: nextValue };
+  }
+
+  function requestSubmit(): void {
+    let formElement = hiddenInputEl?.form ?? registeredInputs[0]?.form ?? null;
+    if (form) {
+      const associated = ownerDocument(rootEl).getElementById(form);
+      if (associated?.tagName === 'FORM') {
+        formElement = associated as HTMLFormElement;
+      }
+    }
+    if (formElement && typeof formElement.requestSubmit === 'function') {
+      formElement.requestSubmit();
+    }
+  }
+
+  function completeValue(
+    completedValue: string,
+    eventDetails: OTPFieldRootCompleteEventDetails,
+  ): void {
+    onValueComplete?.(completedValue, eventDetails);
+    if (autoSubmit) {
+      requestSubmit();
+    }
+  }
+
+  let prevValue = untrack(() => normalizedValue);
+  $effect.pre(() => {
+    const current = normalizedValue;
+    if (current === prevValue) return;
+    prevValue = current;
+
+    formCtx.clearErrors(name);
+    field.setDirty(current !== field.validityData.initialValue);
+    field.validation.change(current);
+
+    if (pendingFocus != null) {
+      const pf = pendingFocus;
+      pendingFocus = null;
+      if (pf.value === current) {
+        focusInput(pf.index);
+      }
+    }
+
+    if (pendingComplete != null) {
+      const pc = pendingComplete;
+      pendingComplete = null;
+      if (pc.value === current) {
+        completeValue(current, pc.eventDetails);
+      }
+    }
+  });
+
+  function setValue(
+    nextValue: string,
+    details: OTPFieldRootChangeEventDetails,
+  ): string | null {
+    const nextNormalized = normalizeOTPValue(nextValue, length, validationType, normalizeValue);
+    const canComplete =
+      details.reason === REASONS.inputChange || details.reason === REASONS.inputPaste;
+    const completeEventDetails =
+      canComplete &&
+      nextNormalized.length === length &&
+      (normalizedValue.length !== length || details.reason === REASONS.inputPaste)
+        ? createGenericEventDetails(details.reason, details.event)
+        : null;
+
+    if (nextNormalized === normalizedValue) {
+      if (completeEventDetails != null) {
+        completeValue(nextNormalized, completeEventDetails);
+      }
+      return null;
+    }
+
+    onValueChange?.(nextNormalized, details);
+    if (details.isCanceled) {
+      return null;
+    }
+
+    if (completeEventDetails != null) {
+      pendingComplete = { value: nextNormalized, eventDetails: completeEventDetails };
+    } else if (nextNormalized.length !== length) {
+      pendingComplete = null;
+    }
+
+    valueState.set(nextNormalized);
+    return nextNormalized;
+  }
+
+  function reportValueInvalid(
+    invalidValue: string,
+    details: OTPFieldRootInvalidEventDetails,
+  ): void {
+    onValueInvalid?.(invalidValue, details);
+  }
+
+  function handleInputFocus(index: number, event: FocusEvent): void {
+    if (index > normalizedValue.length) {
+      focusInput(Math.min(normalizedValue.length, Math.max(length - 1, 0)));
+      return;
+    }
+    focusedIndex = index;
+    focused = true;
+    field.setFocused(true);
+    (event.currentTarget as HTMLInputElement).select();
+  }
+
+  function handleInputBlur(event: FocusEvent): void {
+    if (contains(rootEl, event.relatedTarget as Element | null)) {
+      return;
+    }
+    field.setTouched(true);
+    focused = false;
+    field.setFocused(false);
+    if (field.validationMode === 'onBlur') {
+      field.validation.commit(normalizedValue);
+    }
+  }
+
+  function getInputId(index: number): string | undefined {
+    const baseId = getId();
+    if (!baseId) return undefined;
+    return index === 0 ? baseId : `${baseId}-${index + 1}`;
+  }
+
+  function sortInputs(): void {
+    registeredInputs.sort((a, b) => {
+      if (a === b) return 0;
+      const pos = a.compareDocumentPosition(b);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+  }
+
+  function registerInput(element: HTMLInputElement) {
+    untrack(() => {
+      if (!registeredInputs.includes(element)) {
+        registeredInputs.push(element);
+        sortInputs();
+      }
+    });
+    return {
+      getIndex: () => {
+        const idx = registeredInputs.indexOf(element);
+        return idx === -1 ? 0 : idx;
+      },
+      unregister: () => {
+        untrack(() => {
+          const idx = registeredInputs.indexOf(element);
+          if (idx !== -1) {
+            registeredInputs.splice(idx, 1);
+          }
+        });
+      },
+    };
+  }
+
+  const componentState = $derived<OTPFieldRootState>({
+    ...field.state,
+    complete: normalizedValue.length === length,
+    disabled,
+    filled,
+    focused,
+    length,
+    readOnly,
+    required,
+    value: normalizedValue,
+  });
+
+  setOTPFieldContext({
+    get autoComplete() {
+      return autoComplete;
+    },
+    get activeIndex() {
+      return activeIndex;
+    },
+    get disabled() {
+      return disabled;
+    },
+    get form() {
+      return form;
+    },
+    get inputMode() {
+      return inputMode;
+    },
+    get inputAriaLabelledBy() {
+      return inputAriaLabelledBy;
+    },
+    get invalid() {
+      return Boolean(field.invalid);
+    },
+    get length() {
+      return length;
+    },
+    get mask() {
+      return mask;
+    },
+    get pattern() {
+      return pattern;
+    },
+    get readOnly() {
+      return readOnly;
+    },
+    get required() {
+      return required;
+    },
+    get normalizeValue() {
+      return normalizeValue;
+    },
+    get validationType() {
+      return validationType;
+    },
+    get value() {
+      return normalizedValue;
+    },
+    get state() {
+      return componentState;
+    },
+    getInputId,
+    assignRenderIndex,
+    registerInput,
+    focusInput,
+    queueFocusInput,
+    handleInputFocus,
+    handleInputBlur,
+    setValue,
+    reportValueInvalid,
+    setFocused(val) {
+      focused = val;
+    },
+  });
+
+  const rootAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      rootEl = node;
+    });
+    return () => {
+      untrack(() => {
+        if (rootEl === node) {
+          rootEl = null;
+        }
+      });
+    };
+  };
+
+  const hiddenInputAttachment: Attachment<HTMLInputElement> = (node) => {
+    untrack(() => {
+      hiddenInputEl = node;
+    });
+    return () => {
+      untrack(() => {
+        if (hiddenInputEl === node) {
+          hiddenInputEl = null;
+        }
+      });
+    };
+  };
+
+  function handleHiddenInputChange(event: Event): void {
+    if (event.defaultPrevented || disabled || readOnly) return;
+    const target = event.currentTarget as HTMLInputElement;
+    const rawValue = target.value;
+    const [nextNorm, didReject] = normalizeOTPValueWithDetails(
+      rawValue,
+      length,
+      validationType,
+      normalizeValue,
+    );
+    if (didReject) {
+      reportValueInvalid(rawValue, createGenericEventDetails(REASONS.inputChange, event));
+    }
+    const committed = setValue(nextNorm, createChangeEventDetails(REASONS.inputChange, event));
+    if (committed != null && committed !== '') {
+      queueFocusInput(committed.length - 1, committed);
+    }
+    target.value = normalizedValue;
+  }
+
+  const renderProps = $derived([
+    {
+      role: 'group',
+      'aria-describedby': ariaDescribedBy,
+      'aria-labelledby': ariaLabelledBy,
+    },
+    restProps,
+  ]);
+</script>
+
+<Render
+  defaultTagName="div"
+  {render}
+  state={componentState}
+  stateAttributesMapping={otpRootStateAttributesMapping}
+  class={classProp}
+  style={styleProp}
+  bind:ref
+  attachment={rootAttachment}
+  props={renderProps}
+>
+  {@render children?.()}
+</Render>
+{#if hasValidLength}
+  <input
+    {@attach hiddenInputAttachment}
+    type="text"
+    id={getId() && name == null ? `${getId()}-hidden-input` : undefined}
+    {form}
+    {name}
+    value={normalizedValue}
+    autocomplete={autoComplete as any}
+    inputmode={inputMode}
+    minlength={length}
+    maxlength={length}
+    pattern={hiddenInputPattern}
+    {disabled}
+    readonly={readOnly}
+    {required}
+    aria-hidden="true"
+    tabindex={-1}
+    onfocus={() => focusInput(0)}
+    oninput={handleHiddenInputChange}
+    onchange={handleHiddenInputChange}
+    style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
+  />
+{/if}
