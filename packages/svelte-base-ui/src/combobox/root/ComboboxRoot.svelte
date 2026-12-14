@@ -227,7 +227,7 @@
 
   const dismiss = createDismiss(store.floatingRootContext, {
     enabled: () => !disabled && !inline,
-    outsidePressEvent: () => ({ mouse: 'sloppy', touch: 'sloppy' }),
+    outsidePressEvent: () => ({ mouse: 'sloppy', touch: 'intentional' }),
     outsidePress: () => (event) => {
       const target = getTarget(event) as Element | null;
       return (

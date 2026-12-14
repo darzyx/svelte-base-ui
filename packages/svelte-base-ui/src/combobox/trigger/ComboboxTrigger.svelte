@@ -28,18 +28,30 @@
     native: () => nativeButton,
   });
 
+  let lastPointerType = '';
+
+  function onpointerdown(event: PointerEvent): void {
+    lastPointerType = event.pointerType;
+  }
+
   function onmousedown(event: MouseEvent): void {
-    // Prevent blurring Combobox.Input when clicking the trigger
-    event.preventDefault();
+    // Prevent blurring Combobox.Input on mouse clicks; skip on touch so iOS doesn't pop the virtual keyboard
+    if (lastPointerType !== 'touch') {
+      event.preventDefault();
+    }
   }
 
   function onclick(event: MouseEvent): void {
     if (disabled || store.readOnly) return;
+    const isTouch = lastPointerType === 'touch';
+    lastPointerType = '';
     store.setOpen(
       !store.open,
       createChangeEventDetails(REASONS.triggerPress, event, event.currentTarget as HTMLElement),
     );
-    store.inputElement?.focus();
+    if (!isTouch) {
+      store.inputElement?.focus();
+    }
   }
 
   const triggerAttachment: Attachment<HTMLElement> = (node) => {
@@ -69,6 +81,7 @@
       'aria-haspopup': 'listbox' as const,
       'aria-expanded': store.open ? 'true' : 'false',
       'aria-controls': store.mounted ? store.floatingId : undefined,
+      onpointerdown,
       onmousedown,
       onclick,
     },

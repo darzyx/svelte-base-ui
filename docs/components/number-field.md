@@ -11,7 +11,7 @@ import { NumberField } from 'svelte-base-ui/number-field';
 ## Anatomy
 
 ```svelte
-<NumberField.Root defaultValue={10} min={0} max={100}>
+<NumberField.Root id="qty" defaultValue={10} min={0} max={100}>
   <NumberField.ScrubArea>
     <label for="qty">Quantity</label>
     <NumberField.ScrubAreaCursor />

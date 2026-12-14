@@ -97,14 +97,22 @@
     return getCssDimensions(node);
   }
 
+  function setPopupAutoSizes(node: HTMLElement): void {
+    node.style.setProperty('--popup-width', 'auto');
+    node.style.setProperty('--popup-height', 'auto');
+  }
+
   function scheduleAutoSizeReset(node: HTMLElement, measuredWidth: number, measuredHeight: number): void {
     cancelAutoReset();
     const controller = new AbortController();
     autoResetAbort = controller;
     runOnceAnimationsFinish(() => {
       if (controller.signal.aborted || !root.open) return;
-      prevSize = { width: measuredWidth, height: measuredHeight };
-      setSharedFixedSize(node, measuredWidth, measuredHeight);
+      setPopupAutoSizes(node);
+      prevSize = {
+        width: node.offsetWidth || measuredWidth,
+        height: node.offsetHeight || measuredHeight,
+      };
     }, controller.signal);
   }
 

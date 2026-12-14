@@ -38,9 +38,13 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     await expect.element(popup).toBeVisible();
     await expect.element(link).toBeVisible();
 
+    const pos = screen.getByTestId('nav-pos');
     await expect
-      .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
+      .poll(() => parseFloat(pos.element().style.getPropertyValue('--positioner-width') || '0'))
       .toBeGreaterThan(0);
+    await expect
+      .poll(() => popup.element().style.getPropertyValue('--popup-width'))
+      .toBeTruthy();
 
     await userEvent.keyboard('{Tab}');
     await expect.element(link).toHaveFocus();
@@ -100,7 +104,7 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     let narrowWidth = 0;
     await expect
       .poll(() => {
-        narrowWidth = parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0');
+        narrowWidth = popup.element().getBoundingClientRect().width;
         return narrowWidth;
       })
       .toBeGreaterThanOrEqual(100);
@@ -123,16 +127,21 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
       .poll(() => popup.element().getBoundingClientRect().width)
       .toBeGreaterThanOrEqual(355);
 
+    // Once the morph animation completes, --popup-width resets back to 'auto' so late-loading content never clips
+    await expect
+      .poll(() => popup.element().style.getPropertyValue('--popup-width'))
+      .toBe('auto');
+
     // Switch back to narrow, then dynamically insert a 400px block inside the open panel
     await narrowTrigger.click();
     await expect
-      .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
+      .poll(() => popup.element().getBoundingClientRect().width)
       .toBeLessThanOrEqual(150);
 
     await screen.getByTestId('nav-add-dynamic').click();
     await expect.element(screen.getByTestId('nav-dynamic-wide')).toBeVisible();
     await expect
-      .poll(() => parseFloat(popup.element().style.getPropertyValue('--popup-width') || '0'))
+      .poll(() => popup.element().getBoundingClientRect().width)
       .toBeGreaterThanOrEqual(390);
   });
 
