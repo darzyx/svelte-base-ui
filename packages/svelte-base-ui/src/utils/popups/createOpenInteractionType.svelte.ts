@@ -54,7 +54,7 @@ export function createOpenInteractionType(
         const clickPointerType =
           'pointerType' in event ? ((event as PointerEvent).pointerType as InteractionType) : '';
         let interactionType: InteractionType;
-        if (event.detail === 0 && !lastPointerType && !clickPointerType) {
+        if (event.detail === 0) {
           interactionType = 'keyboard';
         } else {
           interactionType = lastPointerType || clickPointerType || '';

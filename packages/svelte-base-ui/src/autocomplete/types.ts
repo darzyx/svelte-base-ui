@@ -62,6 +62,8 @@ export interface AutocompleteRootProps<Item = any> {
   autoHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
   openOnInputClick?: boolean | undefined;
+  /** Whether keyboard navigation loops around list boundaries. @default true */
+  loopFocus?: boolean | undefined;
   /**
    * Controls how autocomplete filters and completes suggestions:
    * - `'list'`: filters the popup list as you type (default).

@@ -42,7 +42,8 @@ export interface ComboboxStoreOptions {
   transitionStatus: () => TransitionStatus;
   multiple: () => boolean;
   freeSolo: () => boolean;
-  autoComplete?: () => 'list' | 'both' | 'inline' | 'none';
+  ariaAutoCompleteMode?: () => 'list' | 'both' | 'inline' | 'none';
+  loopFocus?: () => boolean;
   inline: () => boolean;
   autoHighlight: () => boolean;
   highlightItemOnHover: () => boolean;
@@ -127,7 +128,11 @@ export class ComboboxStore {
   }
 
   get autoComplete(): 'list' | 'both' | 'inline' | 'none' {
-    return this.#options.autoComplete?.() ?? 'list';
+    return this.#options.ariaAutoCompleteMode?.() ?? 'list';
+  }
+
+  get loopFocus(): boolean {
+    return this.#options.loopFocus?.() ?? true;
   }
 
   get enableInlineCompletion(): boolean {
@@ -754,9 +759,12 @@ export class ComboboxStore {
       nextIdx = delta > 0 ? 0 : enabled.length - 1;
     } else {
       const rawNext = currentIdx + delta;
-      // Match upstream AriaCombobox `allowEscape: loopFocus && !autoHighlight`:
-      // moving past first/last item clears highlight back to the input before wrapping on next press.
       if (rawNext < 0 || rawNext >= enabled.length) {
+        if (!this.loopFocus) {
+          return;
+        }
+        // Match upstream AriaCombobox `allowEscape: loopFocus && !autoHighlight`:
+        // moving past first/last item clears highlight back to the input before wrapping on next press.
         if (!this.autoHighlight) {
           this.setHighlightedEntry(null, 'keyboard');
           return;

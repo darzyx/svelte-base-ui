@@ -6,6 +6,8 @@
     multiple = false,
     defaultValue,
     autoHighlight = false,
+    autoComplete,
+    loopFocus = true,
     limit,
     disabled = false,
     readOnly = false,
@@ -17,6 +19,8 @@
     multiple?: boolean;
     defaultValue?: any;
     autoHighlight?: boolean;
+    autoComplete?: string;
+    loopFocus?: boolean;
     limit?: number;
     disabled?: boolean;
     readOnly?: boolean;
@@ -38,6 +42,8 @@
       {defaultValue}
       bind:value
       {autoHighlight}
+      {autoComplete}
+      {loopFocus}
       {limit}
       {disabled}
       {readOnly}

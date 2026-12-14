@@ -309,5 +309,26 @@ describe('<Combobox />', () => {
       await fireEvent.keyDown(disChip, { key: 'Delete' });
       expect(dis.getByTestId('cb-chip-Apple')).toBeTruthy();
     });
+
+    it('forwards browser autofill autoComplete string to hidden input (keeping aria-autocomplete="list") and honors loopFocus=false', async () => {
+      const { container } = render(ComboboxDeepHost, {
+        autoComplete: 'off',
+        loopFocus: false,
+        inForm: true,
+      });
+
+      const input = screen.getByTestId('cb-input') as HTMLInputElement;
+      const hidden = container.querySelector('input[name="fruits"]') as HTMLInputElement;
+      expect(input).toHaveAttribute('aria-autocomplete', 'list');
+      expect(hidden).toHaveAttribute('autocomplete', 'off');
+
+      await fireEvent.click(input);
+      await fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByTestId('cb-opt-Apple')).toHaveAttribute('data-highlighted');
+
+      // loopFocus=false stops at first item on ArrowUp instead of escaping/wrapping
+      await fireEvent.keyDown(input, { key: 'ArrowUp' });
+      expect(screen.getByTestId('cb-opt-Apple')).toHaveAttribute('data-highlighted');
+    });
   });
 });

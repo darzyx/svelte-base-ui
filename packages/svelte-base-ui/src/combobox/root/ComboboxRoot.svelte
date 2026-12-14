@@ -43,15 +43,17 @@
     onOpenChange: onOpenChangeProp,
     onOpenChangeComplete,
     multiple = false as Multiple,
+    autoComplete,
     isItemEqualToValue,
     itemToStringLabel,
     itemToStringValue,
     autoHighlight = false,
     highlightItemOnHover = true,
     openOnInputClick = true,
+    loopFocus = true,
     inline = false,
     freeSolo = false,
-    autoComplete = 'list',
+    ariaAutoCompleteMode = 'list',
     name: nameProp,
     id: idProp,
     disabled: disabledProp = false,
@@ -131,7 +133,8 @@
     transitionStatus: () => unmountLifecycle.transitionStatus,
     multiple: () => multiple,
     freeSolo: () => freeSolo,
-    autoComplete: () => autoComplete,
+    ariaAutoCompleteMode: () => ariaAutoCompleteMode,
+    loopFocus: () => loopFocus,
     inline: () => inline,
     autoHighlight: () => autoHighlight,
     highlightItemOnHover: () => highlightItemOnHover,
@@ -303,6 +306,12 @@
     return [store.getSerializedValue(val)];
   });
 
+  // Clear inline completion preview whenever controlled/external value changes
+  $effect.pre(() => {
+    void valueState.current;
+    store.clearInlineInputValue();
+  });
+
   export function close(): void {
     store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction));
   }
@@ -330,6 +339,7 @@
       {@attach i === 0 ? hiddenInputAttachment : undefined}
       type="text"
       {name}
+      autocomplete={autoComplete as any}
       value={serialized}
       {disabled}
       required={i === 0 ? required : undefined}

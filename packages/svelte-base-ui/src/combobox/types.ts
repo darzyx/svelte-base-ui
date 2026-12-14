@@ -71,17 +71,21 @@ export interface ComboboxRootProps<Item = any, Multiple extends boolean = false>
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   multiple?: Multiple | undefined;
+  /** Provides a hint to the browser for autofill on the hidden form input. */
+  autoComplete?: string | undefined;
   isItemEqualToValue?: ((itemValue: any, value: any) => boolean) | undefined;
   itemToStringLabel?: ((itemValue: any) => string) | undefined;
   itemToStringValue?: ((itemValue: any) => string) | undefined;
   autoHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
   openOnInputClick?: boolean | undefined;
+  /** Whether keyboard navigation loops around list boundaries. @default true */
+  loopFocus?: boolean | undefined;
   inline?: boolean | undefined;
   /** Internal mode flag used by Autocomplete to sync free-text string value with inputValue. */
   freeSolo?: boolean | undefined;
-  /** Controls `aria-autocomplete` and inline completion preview (`'list' | 'both' | 'inline' | 'none'`). */
-  autoComplete?: 'list' | 'both' | 'inline' | 'none' | undefined;
+  /** Internal ARIA autocomplete mode passed by Autocomplete (`'list' | 'both' | 'inline' | 'none'`). */
+  ariaAutoCompleteMode?: 'list' | 'both' | 'inline' | 'none' | undefined;
   name?: string | undefined;
   id?: string | undefined;
   disabled?: boolean | undefined;

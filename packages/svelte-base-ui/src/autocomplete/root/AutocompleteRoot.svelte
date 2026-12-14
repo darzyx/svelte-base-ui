@@ -17,6 +17,7 @@
     autoHighlight = false,
     highlightItemOnHover = true,
     openOnInputClick = false,
+    loopFocus = true,
     mode = 'list',
     inline = false,
     name,
@@ -59,9 +60,10 @@
   {autoHighlight}
   {highlightItemOnHover}
   {openOnInputClick}
+  {loopFocus}
   {inline}
   freeSolo={true}
-  autoComplete={mode}
+  ariaAutoCompleteMode={mode}
   {name}
   {id}
   {disabled}
