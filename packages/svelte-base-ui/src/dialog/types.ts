@@ -31,6 +31,8 @@ export interface DialogRootProps<Payload = unknown> {
   modal?: boolean | 'trap-focus' | undefined;
   disablePointerDismissal?: boolean | undefined;
   role?: 'dialog' | 'alertdialog' | undefined;
+  /** @internal */
+  isDrawer?: boolean | undefined;
   handle?: DialogHandle<Payload> | undefined;
   triggerId?: string | null | undefined;
   defaultTriggerId?: string | null | undefined;
@@ -102,7 +104,11 @@ export interface DialogDescriptionProps extends BaseUIComponentProps<'p', Record
   children?: Snippet | undefined;
 }
 
-export interface DialogCloseProps extends BaseUIComponentProps<'button', Record<string, never>> {
+export interface DialogCloseState {
+  disabled: boolean;
+}
+
+export interface DialogCloseProps extends BaseUIComponentProps<'button', DialogCloseState> {
   nativeButton?: boolean | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;

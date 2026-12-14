@@ -1,6 +1,7 @@
 import { flushSync, untrack } from 'svelte';
 import type { Middleware } from '@floating-ui/dom';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import { REASONS } from '../../internals/reasons.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
@@ -40,10 +41,13 @@ export class TooltipStore<Payload = unknown> {
   #options: TooltipStoreOptions<Payload>;
   #activeTriggerId = $state<string | null>(null);
   #activeTriggerElement = $state.raw<Element | null>(null);
+  #resolvedActiveTriggerId: string | null = null;
   #payload = $state.raw<Payload | undefined>(undefined);
   #lastOpenChangeReason = $state<TooltipRootChangeEventReason | null>(null);
   #instantType = $state<TooltipInstantType>(undefined);
-  #closeDelay = $state(0);
+  #isInstantPhase = $state(false);
+  #closeOnClick = $state(true);
+  #closeDelay: number | (() => number) = 0;
   #popupElement = $state.raw<HTMLElement | null>(null);
   #positionerElement = $state.raw<HTMLElement | null>(null);
   #adaptiveOrigin = $state.raw<Middleware | undefined>(undefined);
@@ -137,14 +141,32 @@ export class TooltipStore<Payload = unknown> {
     });
   }
 
-  get closeDelay(): number {
-    return this.#closeDelay;
+  get isInstantPhase(): boolean {
+    return this.#isInstantPhase;
   }
 
-  setCloseDelay(val: number): void {
+  setIsInstantPhase(val: boolean): void {
     untrack(() => {
-      this.#closeDelay = val;
+      this.#isInstantPhase = val;
     });
+  }
+
+  get closeOnClick(): boolean {
+    return this.#closeOnClick;
+  }
+
+  setCloseOnClick(val: boolean): void {
+    untrack(() => {
+      this.#closeOnClick = val;
+    });
+  }
+
+  get closeDelay(): number {
+    return typeof this.#closeDelay === 'function' ? this.#closeDelay() : this.#closeDelay;
+  }
+
+  setCloseDelay(val: number | (() => number)): void {
+    this.#closeDelay = val;
   }
 
   get popupElement(): HTMLElement | null {
@@ -212,22 +234,59 @@ export class TooltipStore<Payload = unknown> {
     this.context.payloads.set(id, payload);
 
     untrack(() => {
-      if (
-        this.#activeTriggerId === id ||
-        (!this.#activeTriggerElement && this.context.triggerElements.size === 1)
-      ) {
+      if (this.#activeTriggerId === id) {
+        this.#resolvedActiveTriggerId = id;
         this.#activeTriggerElement = element;
         this.floatingRootContext.setDomReferenceElement(element);
-        if (this.#activeTriggerId === id) {
-          this.#payload = payload;
-        }
+        this.#payload = payload;
+      } else if (
+        this.#activeTriggerId == null &&
+        this.open &&
+        this.context.triggerElements.size === 1
+      ) {
+        this.#activeTriggerId = id;
+        this.#resolvedActiveTriggerId = id;
+        this.#activeTriggerElement = element;
+        this.floatingRootContext.setDomReferenceElement(element);
+        this.#payload = payload;
+      } else if (!this.#activeTriggerElement && this.context.triggerElements.size === 1) {
+        this.#activeTriggerElement = element;
+        this.floatingRootContext.setDomReferenceElement(element);
       }
     });
 
     return () => {
-      this.context.triggerElements.delete(id);
-      this.context.payloads.delete(id);
+      if (this.context.triggerElements.getById(id) === element) {
+        this.context.triggerElements.delete(id);
+        this.context.payloads.delete(id);
+      }
+
       untrack(() => {
+        const wasResolvedActive =
+          this.open && this.#activeTriggerId === id && this.#resolvedActiveTriggerId === id;
+
+        if (wasResolvedActive) {
+          queueMicrotask(() => {
+            if (
+              this.open &&
+              this.#activeTriggerId === id &&
+              !this.context.triggerElements.getById(id)
+            ) {
+              const details = createChangeEventDetails(REASONS.none);
+              this.setOpen(false, details);
+              if (!details.isCanceled) {
+                untrack(() => {
+                  this.#activeTriggerId = null;
+                  this.#activeTriggerElement = null;
+                  this.#resolvedActiveTriggerId = null;
+                  this.floatingRootContext.setDomReferenceElement(null);
+                });
+              }
+            }
+          });
+          return;
+        }
+
         if (this.#activeTriggerElement === element) {
           this.#activeTriggerElement = null;
           this.floatingRootContext.setDomReferenceElement(null);
@@ -245,17 +304,56 @@ export class TooltipStore<Payload = unknown> {
     }
   }
 
+  syncImplicitActiveTrigger(): void {
+    untrack(() => {
+      if (!this.open) {
+        this.#resolvedActiveTriggerId = null;
+        return;
+      }
+
+      if (this.#activeTriggerId != null) {
+        const el = this.context.triggerElements.getById(this.#activeTriggerId);
+        if (el) {
+          this.#resolvedActiveTriggerId = this.#activeTriggerId;
+          if (this.#activeTriggerElement !== el) {
+            this.#activeTriggerElement = el;
+            this.floatingRootContext.setDomReferenceElement(el);
+          }
+        }
+        return;
+      }
+
+      if (this.context.triggerElements.size === 1) {
+        const only = this.context.triggerElements.entries().next();
+        if (!only.done) {
+          const [onlyId, onlyEl] = only.value;
+          this.#activeTriggerId = onlyId;
+          this.#resolvedActiveTriggerId = onlyId;
+          this.#activeTriggerElement = onlyEl;
+          this.floatingRootContext.setDomReferenceElement(onlyEl);
+          this.#payload = this.context.payloads.get(onlyId);
+        }
+      } else {
+        this.#payload = undefined;
+      }
+    });
+  }
+
   setActiveTriggerById(id: string | null): void {
     untrack(() => {
       this.#activeTriggerId = id;
       if (id == null) {
+        this.#resolvedActiveTriggerId = null;
         this.#payload = undefined;
         return;
       }
       const el = this.context.triggerElements.getById(id) ?? null;
       if (el) {
+        this.#resolvedActiveTriggerId = id;
         this.#activeTriggerElement = el;
         this.floatingRootContext.setDomReferenceElement(el);
+      } else {
+        this.#resolvedActiveTriggerId = null;
       }
       this.#payload = this.context.payloads.get(id);
     });
@@ -265,15 +363,24 @@ export class TooltipStore<Payload = unknown> {
     untrack(() => {
       this.#preventUnmountingOnClose = false;
       this.#activeTriggerId = null;
+      this.#resolvedActiveTriggerId = null;
       if (this.context.triggerElements.size === 1) {
         const only = this.context.triggerElements.entries().next();
         if (!only.done) {
           this.#activeTriggerElement = only.value[1];
+          this.floatingRootContext.setDomReferenceElement(only.value[1]);
         }
       } else {
         this.#activeTriggerElement = null;
       }
     });
+  }
+
+  cancelPendingOpen(event: MouseEvent | PointerEvent): void {
+    this.floatingRootContext.dispatchOpenChange(
+      false,
+      createChangeEventDetails(REASONS.triggerPress, event),
+    );
   }
 
   setOpen = (
@@ -286,12 +393,33 @@ export class TooltipStore<Payload = unknown> {
       return;
     }
 
+    const reason = eventDetails.reason;
+    const isHover = reason === REASONS.triggerHover;
+    const isFocusOpen = nextOpen && reason === REASONS.triggerFocus;
+    const isDismissClose =
+      !nextOpen && (reason === REASONS.triggerPress || reason === REASONS.escapeKey);
+
+    const wasOpen = this.open;
     const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
     const details = eventDetails as TooltipRootChangeEventDetails;
 
     this.#options.onOpenChange(nextOpen, details);
     if (details.isCanceled) {
       return;
+    }
+
+    // Apply `preventUnmountOnClose` before `flushSync` so a controlled `open = false` set
+    // inside `onOpenChange` does not flush and unmount before `changeState` runs.
+    if (nextOpen) {
+      this.#preventUnmountingOnClose = false;
+    } else if (shouldPreventUnmountOnClose()) {
+      this.#preventUnmountingOnClose = true;
+    }
+
+    // In Svelte 5, a controlled `open = true` set inside `onOpenChange` updates `this.open`
+    // synchronously before `dispatchOpenChange` runs, so ensure `openEvent` is recorded on open.
+    if (nextOpen && !wasOpen && details.event) {
+      this.floatingRootContext.context.dataRef.current.openEvent = details.event;
     }
 
     // Dispatch BEFORE updating `open` so `syncOpenEvent` sees the old open state.
@@ -309,12 +437,16 @@ export class TooltipStore<Payload = unknown> {
     }
 
     const changeState = () => {
-      if (nextOpen) {
-        this.#preventUnmountingOnClose = false;
-      } else if (shouldPreventUnmountOnClose()) {
-        this.#preventUnmountingOnClose = true;
-      }
       this.#lastOpenChangeReason = details.reason;
+
+      if (isFocusOpen) {
+        this.#instantType = 'focus';
+      } else if (isDismissClose) {
+        this.#instantType = 'dismiss';
+      } else if (isHover) {
+        this.#instantType = undefined;
+      }
+
       if (triggerEl || nextOpen) {
         if (triggerEl) {
           this.#activeTriggerElement = triggerEl;
@@ -322,6 +454,9 @@ export class TooltipStore<Payload = unknown> {
         }
         if (resolvedTriggerId !== null) {
           this.#activeTriggerId = resolvedTriggerId;
+          this.#resolvedActiveTriggerId = this.context.triggerElements.getById(resolvedTriggerId)
+            ? resolvedTriggerId
+            : null;
           this.#payload = this.context.payloads.get(resolvedTriggerId);
           this.#options.onActiveTriggerChange?.(resolvedTriggerId);
         }
@@ -329,18 +464,10 @@ export class TooltipStore<Payload = unknown> {
       this.#options.commitOpen(nextOpen);
     };
 
-    if (details.reason === REASONS.triggerHover) {
+    if (isHover) {
       flushSync(changeState);
     } else {
       changeState();
-    }
-
-    if (details.reason === REASONS.triggerFocus) {
-      this.#instantType = 'focus';
-    } else if (!nextOpen && details.reason === REASONS.escapeKey) {
-      this.#instantType = 'dismiss';
-    } else if (this.#instantType !== 'delay') {
-      this.#instantType = undefined;
     }
   };
 
@@ -350,7 +477,7 @@ export class TooltipStore<Payload = unknown> {
 }
 
 export function createNullTooltipStore<Payload = unknown>(): TooltipStore<Payload> {
-  return new TooltipStore<Payload>({
+  const store = new TooltipStore<Payload>({
     open: () => false,
     mounted: () => false,
     transitionStatus: () => undefined,
@@ -362,4 +489,7 @@ export function createNullTooltipStore<Payload = unknown>(): TooltipStore<Payloa
     commitOpen: () => {},
     onForceUnmount: () => {},
   });
+  store.setOpen = () => {};
+  store.cancelPendingOpen = () => {};
+  return store;
 }

@@ -30,7 +30,6 @@
   const toolbarContext = useToolbarRootContext(true);
   const toolbarGroupContext = useToolbarGroupContext();
 
-  const isValueInitialized = $derived(value !== undefined || defaultValueProp !== undefined);
   const disabled = $derived(
     Boolean(toolbarContext?.disabled) || Boolean(toolbarGroupContext?.disabled) || disabledProp,
   );
@@ -44,6 +43,8 @@
     name: 'ToggleGroup',
     state: 'value',
   });
+
+  const isValueInitialized = $derived(valueState.isControlled || defaultValueProp !== undefined);
 
   function setGroupValue(
     newValue: Value,

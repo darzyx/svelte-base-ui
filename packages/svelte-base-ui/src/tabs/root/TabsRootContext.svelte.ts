@@ -29,7 +29,12 @@ export function setTabsRootContext(value: TabsRootContextValue): void {
 }
 
 export function useTabsRootContext(): TabsRootContextValue {
-  const ctx = getTabsRootInternal();
+  let ctx: TabsRootContextValue | undefined;
+  try {
+    ctx = getTabsRootInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
     throw new Error(
       'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',

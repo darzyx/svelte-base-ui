@@ -1,13 +1,12 @@
 <script lang="ts" generics="Payload = unknown">
-  import { untrack } from 'svelte';
   import DialogRoot from '../../dialog/root/DialogRoot.svelte';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     setDrawerRootContext,
-    useDrawerProviderContext,
     useDrawerRootContext,
+    type DrawerNestedSwipeProgressStore,
   } from '../DrawerContext.svelte.js';
   import type {
     DrawerRootChangeEventDetails,
@@ -15,6 +14,37 @@
     DrawerSnapPoint,
     DrawerSnapPointChangeEventDetails,
   } from '../types.js';
+  import DrawerProviderReporter from './DrawerProviderReporter.svelte';
+
+  interface NestedSwipeProgressStore extends DrawerNestedSwipeProgressStore {
+    set: (progress: number) => void;
+  }
+
+  function createNestedSwipeProgressStore(): NestedSwipeProgressStore {
+    let progress = 0;
+    const listeners = new Set<() => void>();
+
+    return {
+      getSnapshot: () => progress,
+      set(nextProgress) {
+        const resolved = Number.isFinite(nextProgress) ? nextProgress : 0;
+        if (resolved === progress) {
+          return;
+        }
+
+        progress = resolved;
+        listeners.forEach((listener) => {
+          listener();
+        });
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  }
 
   let {
     open = $bindable<boolean | undefined>(),
@@ -32,11 +62,21 @@
     snapPoint = $bindable<DrawerSnapPoint | null | undefined>(),
     defaultSnapPoint,
     onSnapPointChange,
-    children,
+    children: childrenProp,
   }: DrawerRootProps<Payload> = $props();
 
-  const providerContext = useDrawerProviderContext();
-  const parentDrawer = useDrawerRootContext(true);
+  const parentDrawerRootContext = useDrawerRootContext(true);
+
+  const notifyParentSwipeProgressChange = parentDrawerRootContext?.onNestedSwipeProgressChange;
+  const notifyParentFrontmostHeight = parentDrawerRootContext?.onNestedFrontmostHeightChange;
+  const notifyParentSwipingChange = parentDrawerRootContext?.onNestedSwipingChange;
+  const notifyParentHasNestedDrawer = parentDrawerRootContext?.onNestedDrawerPresenceChange;
+
+  let popupHeight = $state(0);
+  let frontmostHeight = $state(0);
+  let hasNestedDrawer = $state(false);
+  let nestedSwiping = $state(false);
+  const nestedSwipeProgressStore = createNestedSwipeProgressStore();
 
   const resolvedDefaultSnapPoint = $derived<DrawerSnapPoint | null>(
     defaultSnapPoint !== undefined ? defaultSnapPoint : (snapPoints?.[0] ?? null),
@@ -52,62 +92,93 @@
     state: 'snapPoint',
   });
 
-  let swiping = $state(false);
-  let swipeProgress = $state(0);
-  let popupHeight = $state(0);
-  let frontmostHeight = $state(0);
-  let hasNestedDrawer = $state(false);
   let isNestedDrawerOpen = false;
-  let internalOpen = $state(untrack(() => open ?? defaultOpen));
-
-  $effect.pre(() => {
-    if (open !== undefined) {
-      internalOpen = open;
-    }
-  });
-
-  $effect.pre(() => {
-    if (!internalOpen) {
-      return undefined;
-    }
-    const cleanups: Array<() => void> = [];
-    if (providerContext) {
-      cleanups.push(providerContext.registerActiveDrawer());
-    }
-    if (parentDrawer) {
-      parentDrawer.onNestedDrawerPresenceChange(true);
-      cleanups.push(() => {
-        parentDrawer.onNestedDrawerPresenceChange(false);
-        parentDrawer.onNestedFrontmostHeightChange(0);
-      });
-    }
-    return () => {
-      for (const c of cleanups) {
-        c();
-      }
-    };
-  });
+  const swipeAreaActiveRef = { current: false };
 
   function setActiveSnapPoint(
-    next: DrawerSnapPoint | null,
+    nextSnapPoint: DrawerSnapPoint | null,
     eventDetails?: DrawerSnapPointChangeEventDetails,
   ): void {
-    const resolved = eventDetails ?? createChangeEventDetails(REASONS.none);
-    onSnapPointChange?.(next, resolved);
-    if (resolved.isCanceled) {
+    const resolvedEventDetails = eventDetails ?? createChangeEventDetails(REASONS.none);
+
+    onSnapPointChange?.(nextSnapPoint, resolvedEventDetails);
+
+    if (resolvedEventDetails.isCanceled) {
       return;
     }
-    snapPointState.set(next);
+
+    snapPointState.set(nextSnapPoint);
+  }
+
+  const resolvedActiveSnapPoint = $derived.by<DrawerSnapPoint | null>(() => {
+    const active = snapPointState.current;
+    if (snapPointState.isControlled) {
+      return active;
+    }
+
+    if (!snapPoints || snapPoints.length === 0) {
+      return active;
+    }
+
+    if (active === null || !snapPoints.some((point) => Object.is(point, active))) {
+      return resolvedDefaultSnapPoint;
+    }
+
+    return active;
+  });
+
+  function onPopupHeightChange(height: number): void {
+    popupHeight = height;
+
+    if (!isNestedDrawerOpen && height > 0) {
+      frontmostHeight = height;
+    }
+  }
+
+  function onNestedFrontmostHeightChange(height: number): void {
+    if (height > 0) {
+      isNestedDrawerOpen = true;
+      frontmostHeight = height;
+      return;
+    }
+
+    isNestedDrawerOpen = false;
+    if (popupHeight > 0) {
+      frontmostHeight = popupHeight;
+    }
+  }
+
+  function onNestedDrawerPresenceChange(present: boolean): void {
+    hasNestedDrawer = present;
+  }
+
+  function onNestedSwipeProgressChange(progress: number): void {
+    nestedSwipeProgressStore.set(progress);
+    notifyParentSwipeProgressChange?.(progress);
+  }
+
+  function onNestedSwipingChange(swiping: boolean): void {
+    nestedSwiping = swiping;
+    notifyParentSwipingChange?.(swiping);
   }
 
   function handleOpenChange(nextOpen: boolean, details: any): void {
-    onOpenChangeProp?.(nextOpen, details as DrawerRootChangeEventDetails);
-    if (details.isCanceled) {
+    const eventDetails = details as DrawerRootChangeEventDetails;
+    onOpenChangeProp?.(nextOpen, eventDetails);
+
+    if (eventDetails.isCanceled) {
       return;
     }
-    internalOpen = nextOpen;
+
     if (!nextOpen && snapPoints && snapPoints.length > 0) {
-      setActiveSnapPoint(resolvedDefaultSnapPoint);
+      setActiveSnapPoint(
+        resolvedDefaultSnapPoint,
+        createChangeEventDetails(
+          eventDetails.reason,
+          eventDetails.event,
+          eventDetails.trigger as HTMLElement | undefined,
+        ),
+      );
     }
   }
 
@@ -115,63 +186,39 @@
     get swipeDirection() {
       return swipeDirection;
     },
-    get swiping() {
-      return swiping;
-    },
-    get swipeProgress() {
-      return swipeProgress;
+    swipeAreaActiveRef,
+    get snapToSequentialPoints() {
+      return snapToSequentialPoints;
     },
     get snapPoints() {
       return snapPoints;
     },
     get activeSnapPoint() {
-      return snapPointState.current;
+      return resolvedActiveSnapPoint;
     },
-    get snapToSequentialPoints() {
-      return snapToSequentialPoints;
+    setActiveSnapPoint,
+    get frontmostHeight() {
+      return frontmostHeight;
     },
     get popupHeight() {
       return popupHeight;
     },
-    get frontmostHeight() {
-      return frontmostHeight;
-    },
     get hasNestedDrawer() {
       return hasNestedDrawer;
     },
-    setSwiping(val) {
-      swiping = val;
+    get nestedSwiping() {
+      return nestedSwiping;
     },
-    setSwipeProgress(progress) {
-      swipeProgress = progress;
-      providerContext?.setSwipeProgress(progress);
-      parentDrawer?.onNestedSwipeProgressChange(progress);
-    },
-    setActiveSnapPoint,
-    onPopupHeightChange(height) {
-      popupHeight = height;
-      if (!isNestedDrawerOpen && height > 0) {
-        frontmostHeight = height;
-        parentDrawer?.onNestedFrontmostHeightChange(height);
-      }
-    },
-    onNestedFrontmostHeightChange(height) {
-      if (height > 0) {
-        isNestedDrawerOpen = true;
-        frontmostHeight = height;
-        return;
-      }
-      isNestedDrawerOpen = false;
-      if (popupHeight > 0) {
-        frontmostHeight = popupHeight;
-      }
-    },
-    onNestedDrawerPresenceChange(present) {
-      hasNestedDrawer = present;
-    },
-    onNestedSwipeProgressChange(progress) {
-      swipeProgress = progress;
-    },
+    nestedSwipeProgressStore,
+    onNestedDrawerPresenceChange,
+    onPopupHeightChange,
+    onNestedFrontmostHeightChange,
+    onNestedSwipingChange,
+    onNestedSwipeProgressChange,
+    notifyParentFrontmostHeight,
+    notifyParentSwipingChange,
+    notifyParentSwipeProgressChange,
+    notifyParentHasNestedDrawer,
   });
 
   let dialogRef: { close: () => void; unmount: () => void } | undefined;
@@ -196,5 +243,10 @@
   {handle}
   bind:triggerId
   {defaultTriggerId}
-  {children}
-/>
+  isDrawer={true}
+>
+  {#snippet children(arg)}
+    <DrawerProviderReporter />
+    {@render childrenProp?.(arg)}
+  {/snippet}
+</DialogRoot>

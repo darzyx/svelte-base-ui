@@ -18,6 +18,7 @@
   } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import {
+    createAriaLabelledBy,
     createLabelableId,
     useLabelableContext,
   } from '../../internals/labelable-provider/index.js';
@@ -72,6 +73,7 @@
   const labelable = useLabelableContext();
 
   const generatedId = $props.id();
+  const labelBaseId = `${generatedId}-lbl`;
   const getId = createLabelableId({ id: () => idProp, defaultId: generatedId });
 
   const disabled = $derived(field.disabled || disabledProp);
@@ -100,8 +102,12 @@
 
   let rootEl = $state.raw<HTMLElement | null>(null);
   let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
-  const fieldControlRef: { current: HTMLElement | null } = { current: null };
   let registeredInputs = $state.raw<HTMLInputElement[]>([]);
+  const fieldControlRef: { current: HTMLElement | null } = {
+    get current() {
+      return registeredInputs[0] ?? null;
+    },
+  };
   let renderSlotCounter = 0;
 
   function assignRenderIndex(): number {
@@ -120,7 +126,17 @@
       : Math.min(normalizedValue.length, Math.max(length - 1, 0)),
   );
 
-  const ariaLabelledBy = $derived(ariaLabelledByProp ?? labelable.labelId);
+  const getAriaLabelledBy = createAriaLabelledBy({
+    explicitAriaLabelledBy: () => ariaLabelledByProp ?? undefined,
+    labelId: () => labelable.labelId,
+    getLabelSource: () => registeredInputs[0] ?? null,
+    enableFallback: () => true,
+    labelSourceId: getId,
+    ariaLabel: () => restProps['aria-label'] as string | undefined,
+    baseId: labelBaseId,
+  });
+
+  const ariaLabelledBy = $derived(getAriaLabelledBy());
   const inputAriaLabelledBy = $derived(ariaLabelledByProp == null ? ariaLabelledBy : undefined);
   const fieldDescProps = $derived(labelable.getDescriptionProps({}));
   const ariaDescribedBy = $derived(
@@ -129,6 +145,30 @@
 
   $effect.pre(() => {
     field.setFilled(filled);
+  });
+
+  // Dev warnings for invalid `length` or slot count mismatch
+  let hasWarnedInvalidLength = false;
+  let hasWarnedCountMismatch = false;
+  $effect(() => {
+    const currentLength = length;
+    const count = registeredInputs.length;
+    if (!Number.isInteger(currentLength) || currentLength <= 0) {
+      if (!hasWarnedInvalidLength) {
+        hasWarnedInvalidLength = true;
+        console.warn(
+          `Base UI: <OTPField.Root> \`length\` must be a positive integer. Received \`length={${String(currentLength)}}\`.`,
+        );
+      }
+      return;
+    }
+    if (count > 0 && count !== currentLength && !hasWarnedCountMismatch) {
+      hasWarnedCountMismatch = true;
+      const inputWord = count === 1 ? 'input' : 'inputs';
+      console.warn(
+        `Base UI: <OTPField.Root> \`length\` must match the number of rendered <OTPField.Input /> parts. Received \`length={${currentLength}}\` but rendered ${count} ${inputWord}.`,
+      );
+    }
   });
 
   createRegisterFieldControl({
@@ -140,10 +180,6 @@
     name: () => nameProp,
   });
 
-  $effect.pre(() => {
-    fieldControlRef.current = hiddenInputEl ?? registeredInputs[0] ?? rootEl;
-  });
-
   function focusInput(index: number): void {
     const targetIndex = Math.min(Math.max(index, 0), Math.max(registeredInputs.length - 1, 0));
     const target = registeredInputs[targetIndex];
@@ -152,10 +188,6 @@
   }
 
   function queueFocusInput(index: number, nextValue: string): void {
-    if (nextValue === normalizedValue) {
-      focusInput(index);
-      return;
-    }
     pendingFocus = { index, value: nextValue };
   }
 
@@ -165,6 +197,8 @@
       const associated = ownerDocument(rootEl).getElementById(form);
       if (associated?.tagName === 'FORM') {
         formElement = associated as HTMLFormElement;
+      } else {
+        formElement = null;
       }
     }
     if (formElement && typeof formElement.requestSubmit === 'function') {
@@ -183,7 +217,7 @@
   }
 
   let prevValue = untrack(() => normalizedValue);
-  $effect.pre(() => {
+  $effect(() => {
     const current = normalizedValue;
     if (current === prevValue) return;
     prevValue = current;
@@ -227,7 +261,7 @@
       if (completeEventDetails != null) {
         completeValue(nextNormalized, completeEventDetails);
       }
-      return nextNormalized;
+      return null;
     }
 
     onValueChange?.(nextNormalized, details);
@@ -271,7 +305,7 @@
     focused = false;
     field.setFocused(false);
     if (field.validationMode === 'onBlur') {
-      field.validation.commit(normalizedValue);
+      void field.validation.commit(normalizedValue);
     }
   }
 
@@ -401,18 +435,43 @@
   const hiddenInputAttachment: Attachment<HTMLInputElement> = (node) => {
     untrack(() => {
       hiddenInputEl = node;
+      field.validation.inputRef.current = node;
+    });
+    const unregisterInput = field.validation.registerInput(node, {
+      controlRef: fieldControlRef,
+      value: undefined,
     });
     return () => {
+      unregisterInput();
       untrack(() => {
         if (hiddenInputEl === node) {
           hiddenInputEl = null;
+        }
+        if (field.validation.inputRef.current === node) {
+          field.validation.inputRef.current = null;
         }
       });
     };
   };
 
-  function handleHiddenInputChange(event: Event): void {
-    if (event.defaultPrevented || disabled || readOnly) return;
+  let handledHiddenByInput = false;
+
+  function handleHiddenInputValue(event: Event, source: 'input' | 'change'): void {
+    if (source === 'input') {
+      handledHiddenByInput = true;
+      queueMicrotask(() => {
+        handledHiddenByInput = false;
+      });
+    } else if (handledHiddenByInput) {
+      return;
+    }
+
+    if (event.defaultPrevented || disabled || readOnly) {
+      if (disabled || readOnly) {
+        (event.currentTarget as HTMLInputElement).value = normalizedValue;
+      }
+      return;
+    }
     const target = event.currentTarget as HTMLInputElement;
     const rawValue = target.value;
     const [nextNorm, didReject] = normalizeOTPValueWithDetails(
@@ -431,6 +490,8 @@
     target.value = normalizedValue;
   }
 
+  const hiddenValidationProps = $derived(field.validation.getValidationProps(disabled, {}));
+
   const renderProps = $derived([
     {
       role: 'group',
@@ -438,7 +499,6 @@
       'aria-labelledby': ariaLabelledBy,
     },
     restProps,
-    (props: Record<string, any>) => field.validation.getValidationProps(disabled, props),
   ]);
 </script>
 
@@ -458,6 +518,7 @@
 {#if hasValidLength}
   <input
     {@attach hiddenInputAttachment}
+    {...(hiddenValidationProps as Record<string, any>)}
     type="text"
     id={getId() && name == null ? `${getId()}-hidden-input` : undefined}
     {form}
@@ -474,8 +535,8 @@
     aria-hidden="true"
     tabindex={-1}
     onfocus={() => focusInput(0)}
-    oninput={handleHiddenInputChange}
-    onchange={handleHiddenInputChange}
+    oninput={(e) => handleHiddenInputValue(e, 'input')}
+    onchange={(e) => handleHiddenInputValue(e, 'change')}
     style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
   />
 {/if}

@@ -6,6 +6,7 @@ import type { MenuStore } from './store/MenuStore.svelte.js';
 
 const MENU_ROOT_KEY = Symbol('BaseUIMenuRootContext');
 const MENU_PARENT_KEY = Symbol('BaseUIMenuParentContext');
+const MENU_SUBMENU_KEY = Symbol('BaseUIMenuSubmenuContext');
 
 export function setMenuParentContext(store: MenuStore<any> | null): void {
   setContext(MENU_PARENT_KEY, store);
@@ -13,6 +14,21 @@ export function setMenuParentContext(store: MenuStore<any> | null): void {
 
 export function useMenuParentContext(): MenuStore<any> | null {
   return getContext<MenuStore<any> | null | undefined>(MENU_PARENT_KEY) ?? null;
+}
+
+export interface MenuSubmenuRootContextValue {
+  readonly isSubmenuRoot: true;
+  getReturnElement?: (() => HTMLElement | null) | undefined;
+  onTriggerKeyDown?: ((event: KeyboardEvent) => void) | undefined;
+  onPopupKeyDown?: ((event: KeyboardEvent) => void) | undefined;
+}
+
+export function setMenuSubmenuRootContext(value: MenuSubmenuRootContextValue | null): void {
+  setContext(MENU_SUBMENU_KEY, value);
+}
+
+export function useMenuSubmenuRootContext(): MenuSubmenuRootContextValue | null {
+  return getContext<MenuSubmenuRootContextValue | null | undefined>(MENU_SUBMENU_KEY) ?? null;
 }
 const MENU_POSITIONER_KEY = Symbol('BaseUIMenuPositionerContext');
 const MENU_GROUP_KEY = Symbol('BaseUIMenuGroupContext');
@@ -32,7 +48,9 @@ export function useMenuRootContext<Payload = unknown>(
 ): MenuStore<Payload> | null {
   const ctx = getContext<MenuStore<Payload> | undefined>(MENU_ROOT_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: Menu parts must be rendered inside <Menu.Root>.');
+    throw new Error(
+      'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
+    );
   }
   return ctx;
 }
@@ -52,13 +70,16 @@ export function setMenuPositionerContext(value: MenuPositionerContextValue): voi
 export function useMenuPositionerContext(): MenuPositionerContextValue {
   const ctx = getContext<MenuPositionerContextValue | undefined>(MENU_POSITIONER_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Menu.Popup> / <Menu.Arrow> must be rendered inside <Menu.Positioner>.');
+    throw new Error(
+      'Base UI: MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
+    );
   }
   return ctx;
 }
 
 export interface MenuGroupContextValue {
   setLabelId(id: string | undefined): void;
+  clearLabelId?(id: string): void;
 }
 
 export function setMenuGroupContext(value: MenuGroupContextValue): void {
@@ -68,7 +89,9 @@ export function setMenuGroupContext(value: MenuGroupContextValue): void {
 export function useMenuGroupContext(): MenuGroupContextValue {
   const ctx = getContext<MenuGroupContextValue | undefined>(MENU_GROUP_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Menu.GroupLabel> must be rendered inside <Menu.Group>.');
+    throw new Error(
+      'Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.',
+    );
   }
   return ctx;
 }
@@ -87,7 +110,9 @@ export function setMenuCheckboxItemContext(value: MenuIndicatorContextValue): vo
 export function useMenuCheckboxItemContext(): MenuIndicatorContextValue {
   const ctx = getContext<MenuIndicatorContextValue | undefined>(MENU_CHECKBOX_ITEM_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Menu.CheckboxItemIndicator> must be rendered inside <Menu.CheckboxItem>.');
+    throw new Error(
+      'Base UI: MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.',
+    );
   }
   return ctx;
 }
@@ -105,7 +130,9 @@ export function setMenuRadioGroupContext(value: MenuRadioGroupContextValue): voi
 export function useMenuRadioGroupContext(): MenuRadioGroupContextValue {
   const ctx = getContext<MenuRadioGroupContextValue | undefined>(MENU_RADIO_GROUP_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Menu.RadioItem> must be rendered inside <Menu.RadioGroup>.');
+    throw new Error(
+      'Base UI: MenuRadioGroupContext is missing. MenuRadioGroup parts must be placed within <Menu.RadioGroup>.',
+    );
   }
   return ctx;
 }
@@ -117,7 +144,9 @@ export function setMenuRadioItemContext(value: MenuIndicatorContextValue): void 
 export function useMenuRadioItemContext(): MenuIndicatorContextValue {
   const ctx = getContext<MenuIndicatorContextValue | undefined>(MENU_RADIO_ITEM_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Menu.RadioItemIndicator> must be rendered inside <Menu.RadioItem>.');
+    throw new Error(
+      'Base UI: MenuRadioItemContext is missing. MenuRadioItem parts must be placed within <Menu.RadioItem>.',
+    );
   }
   return ctx;
 }

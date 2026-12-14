@@ -3,7 +3,9 @@ import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
 import type { InteractionType } from '../../floating/types.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
+import { Timeout } from '../../utils/timeout.svelte.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
 import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
 import type { DialogRootChangeEventDetails } from '../types.js';
@@ -16,6 +18,7 @@ export interface DialogStoreOptions<Payload = unknown> {
   disablePointerDismissal: () => boolean;
   role: () => 'dialog' | 'alertdialog';
   nested: () => boolean;
+  parentStore?: DialogStore<any> | null;
   floatingId: () => string;
   onOpenChange: (open: boolean, eventDetails: DialogRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
@@ -32,22 +35,32 @@ export class DialogStore<Payload = unknown> {
     readonly payloads: Map<string, Payload | undefined>;
     readonly onOpenChangeComplete?: ((open: boolean) => void) | undefined;
     readonly floatingTreeRoot: FloatingTreeStore;
+    onNestedDialogOpen?: ((dialogCount: number, drawerCount: number) => void) | undefined;
   };
 
   readonly floatingRootContext: FloatingRootStore;
+  outsidePressEnabled = true;
 
   #options: DialogStoreOptions<Payload>;
   #activeTriggerId = $state<string | null>(null);
   #activeTriggerElement = $state.raw<Element | null>(null);
+  #openedWithoutTrigger = $state(false);
+  #triggerCount = $state(0);
   #payload = $state.raw<Payload | undefined>(undefined);
   #openMethod = $state<InteractionType | null>(null);
   #titleElementId = $state<string | undefined>(undefined);
   #descriptionElementId = $state<string | undefined>(undefined);
   #popupElement = $state.raw<HTMLElement | null>(null);
+  #viewportElement = $state.raw<HTMLElement | null>(null);
+  #backdropElement = $state.raw<HTMLDivElement | null>(null);
+  #internalBackdropElement = $state.raw<HTMLDivElement | null>(null);
   #nestedOpenDialogCount = $state(0);
+  #nestedOpenDrawerCount = $state(0);
   #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
+  #triggerInteractionProps = $state.raw<Record<string, any>>({});
   #customPopupId = $state<string | undefined>(undefined);
+  #clearInsideTreeTimeout = new Timeout();
 
   constructor(options: DialogStoreOptions<Payload>) {
     this.#options = options;
@@ -59,6 +72,9 @@ export class DialogStore<Payload = unknown> {
       payloads: new Map(),
       onOpenChangeComplete: options.onOpenChangeComplete,
       floatingTreeRoot: new FloatingTreeStore(),
+      onNestedDialogOpen: (dialogCount: number, drawerCount: number) => {
+        this.handleNestedDialogOpen(dialogCount, drawerCount);
+      },
     };
 
     this.floatingRootContext = new FloatingRootStore({
@@ -102,21 +118,35 @@ export class DialogStore<Payload = unknown> {
     return this.#options.nested();
   }
 
+  markInsideTree(): void {
+    const dataRef = this.floatingRootContext.context.dataRef;
+    dataRef.current.insideReactTree = true;
+    this.#clearInsideTreeTimeout.start(0, () => {
+      dataRef.current.insideReactTree = false;
+    });
+    this.#options.parentStore?.markInsideTree();
+  }
+
+  markAncestorsInsideTree(): void {
+    this.#options.parentStore?.markInsideTree();
+  }
+
   get floatingId(): string {
     return this.#customPopupId ?? this.#options.floatingId();
   }
 
   setPopupId(id: string | undefined): void {
     untrack(() => {
-      this.#customPopupId = id;
+      if (this.#customPopupId !== id) {
+        this.#customPopupId = id;
+      }
     });
   }
 
-  setPayload(payload: Payload | undefined): void {
-    untrack(() => {
-      this.#activeTriggerId = null;
-      this.#activeTriggerElement = null;
-      this.#payload = payload;
+  openWithPayload(payload: Payload): void {
+    this.setOpen(true, createChangeEventDetails(REASONS.imperativeAction), {
+      explicitPayload: payload,
+      hasExplicitPayload: true,
     });
   }
 
@@ -126,6 +156,14 @@ export class DialogStore<Payload = unknown> {
 
   get activeTriggerElement(): Element | null {
     return this.#activeTriggerElement;
+  }
+
+  get openedWithoutTrigger(): boolean {
+    return this.#openedWithoutTrigger;
+  }
+
+  get triggerCount(): number {
+    return this.#triggerCount;
   }
 
   get payload(): Payload | undefined {
@@ -138,7 +176,9 @@ export class DialogStore<Payload = unknown> {
 
   set openMethod(val: InteractionType | null) {
     untrack(() => {
-      this.#openMethod = val;
+      if (this.#openMethod !== val) {
+        this.#openMethod = val;
+      }
     });
   }
 
@@ -169,17 +209,72 @@ export class DialogStore<Payload = unknown> {
     });
   }
 
+  get viewportElement(): HTMLElement | null {
+    return this.#viewportElement;
+  }
+
+  setViewportElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#viewportElement = el;
+    });
+  }
+
+  get backdropElement(): HTMLDivElement | null {
+    return this.#backdropElement;
+  }
+
+  setBackdropElement(el: HTMLDivElement | null): void {
+    untrack(() => {
+      this.#backdropElement = el;
+    });
+  }
+
+  get internalBackdropElement(): HTMLDivElement | null {
+    return this.#internalBackdropElement;
+  }
+
+  setInternalBackdropElement(el: HTMLDivElement | null): void {
+    untrack(() => {
+      this.#internalBackdropElement = el;
+    });
+  }
+
   get nestedOpenDialogCount(): number {
     return this.#nestedOpenDialogCount;
+  }
+
+  get nestedOpenDrawerCount(): number {
+    return this.#nestedOpenDrawerCount;
   }
 
   get nestedDialogOpen(): boolean {
     return this.#nestedOpenDialogCount > 0;
   }
 
-  incrementNestedOpenCount(delta: number): void {
+  get isTopmost(): boolean {
+    return this.#nestedOpenDialogCount === 0;
+  }
+
+  handleNestedDialogOpen(dialogCount: number, drawerCount: number): void {
     untrack(() => {
-      this.#nestedOpenDialogCount = Math.max(0, this.#nestedOpenDialogCount + delta);
+      // Ignore nested open notifications while this dialog is closed and unmounted so stale
+      // counts do not leak into the next open session.
+      if (!this.open && !this.mounted) {
+        return;
+      }
+      this.#nestedOpenDialogCount = Math.max(0, dialogCount);
+      this.#nestedOpenDrawerCount = Math.max(0, drawerCount);
+    });
+  }
+
+  resetNestedCounts(): void {
+    untrack(() => {
+      if (this.#nestedOpenDialogCount !== 0) {
+        this.#nestedOpenDialogCount = 0;
+      }
+      if (this.#nestedOpenDrawerCount !== 0) {
+        this.#nestedOpenDrawerCount = 0;
+      }
     });
   }
 
@@ -199,8 +294,42 @@ export class DialogStore<Payload = unknown> {
 
   setFloatingInteractionProps(props: Record<string, any>): void {
     untrack(() => {
-      this.#floatingInteractionProps = props;
+      if (this.#floatingInteractionProps !== props) {
+        this.#floatingInteractionProps = props;
+      }
     });
+  }
+
+  get triggerInteractionProps(): Record<string, any> {
+    return this.#triggerInteractionProps;
+  }
+
+  setTriggerInteractionProps(props: Record<string, any>): void {
+    untrack(() => {
+      if (this.#triggerInteractionProps !== props) {
+        this.#triggerInteractionProps = props;
+      }
+    });
+  }
+
+  isOpenedByTrigger(id: string | undefined): boolean {
+    return id !== undefined && this.open && this.#activeTriggerId === id;
+  }
+
+  getTriggerPopupId(id: string | undefined): string | undefined {
+    if (this.isOpenedByTrigger(id)) {
+      return this.floatingId || undefined;
+    }
+    if (
+      id !== undefined &&
+      this.open &&
+      this.#activeTriggerId == null &&
+      !this.#openedWithoutTrigger &&
+      this.#triggerCount === 1
+    ) {
+      return this.floatingId || undefined;
+    }
+    return undefined;
   }
 
   registerTrigger(id: string, element: Element, payload: Payload | undefined): () => void {
@@ -208,22 +337,34 @@ export class DialogStore<Payload = unknown> {
     this.context.payloads.set(id, payload);
 
     untrack(() => {
-      if (
-        this.#activeTriggerId === id ||
-        (!this.#activeTriggerElement && this.context.triggerElements.size === 1)
-      ) {
+      if (this.open && this.#triggerCount !== this.context.triggerElements.size) {
+        this.#triggerCount = this.context.triggerElements.size;
+      }
+
+      if (this.#activeTriggerId === id) {
         this.#activeTriggerElement = element;
         this.floatingRootContext.setDomReferenceElement(element);
-        if (this.#activeTriggerId === id) {
+        if (this.open) {
           this.#payload = payload;
         }
+      } else if (this.#activeTriggerId == null && this.open && !this.#openedWithoutTrigger) {
+        this.#activeTriggerId = id;
+        this.#activeTriggerElement = element;
+        this.floatingRootContext.setDomReferenceElement(element);
+        this.#payload = payload;
+        this.#options.onActiveTriggerChange?.(id);
       }
     });
 
     return () => {
-      this.context.triggerElements.delete(id);
-      this.context.payloads.delete(id);
+      if (this.context.triggerElements.getById(id) === element) {
+        this.context.triggerElements.delete(id);
+        this.context.payloads.delete(id);
+      }
       untrack(() => {
+        if (this.open && this.#triggerCount !== this.context.triggerElements.size) {
+          this.#triggerCount = this.context.triggerElements.size;
+        }
         if (this.#activeTriggerElement === element) {
           this.#activeTriggerElement = null;
           this.floatingRootContext.setDomReferenceElement(null);
@@ -234,7 +375,7 @@ export class DialogStore<Payload = unknown> {
 
   updateTriggerPayload(id: string, payload: Payload | undefined): void {
     this.context.payloads.set(id, payload);
-    if (this.#activeTriggerId === id) {
+    if (this.#activeTriggerId === id && this.mounted) {
       untrack(() => {
         this.#payload = payload;
       });
@@ -245,15 +386,72 @@ export class DialogStore<Payload = unknown> {
     untrack(() => {
       this.#activeTriggerId = id;
       if (id == null) {
-        this.#payload = undefined;
+        this.#activeTriggerElement = null;
+        this.floatingRootContext.setDomReferenceElement(null);
+        if (!this.#openedWithoutTrigger) {
+          this.#payload = undefined;
+        }
         return;
       }
       const el = this.context.triggerElements.getById(id) ?? null;
-      if (el) {
-        this.#activeTriggerElement = el;
-        this.floatingRootContext.setDomReferenceElement(el);
+      this.#activeTriggerElement = el;
+      this.floatingRootContext.setDomReferenceElement(el);
+      if (this.context.payloads.has(id)) {
+        this.#payload = this.context.payloads.get(id);
       }
-      this.#payload = this.context.payloads.get(id);
+    });
+  }
+
+  reconcileImplicitActiveTrigger(): void {
+    const isOpen = this.open;
+    untrack(() => {
+      if (!isOpen) {
+        if (this.#triggerCount !== 0) {
+          this.#triggerCount = 0;
+        }
+        if (this.#openedWithoutTrigger) {
+          this.#openedWithoutTrigger = false;
+        }
+        return;
+      }
+
+      const count = this.context.triggerElements.size;
+      if (this.#triggerCount !== count) {
+        this.#triggerCount = count;
+      }
+
+      if (this.#activeTriggerId != null) {
+        const el = this.context.triggerElements.getById(this.#activeTriggerId);
+        if (el) {
+          if (this.#activeTriggerElement !== el) {
+            this.#activeTriggerElement = el;
+            this.floatingRootContext.setDomReferenceElement(el);
+          }
+          if (this.context.payloads.has(this.#activeTriggerId)) {
+            this.#payload = this.context.payloads.get(this.#activeTriggerId);
+          }
+        } else if (this.#activeTriggerElement != null) {
+          for (const [tid, tel] of this.context.triggerElements.entries()) {
+            if (tel === this.#activeTriggerElement) {
+              this.#activeTriggerId = tid;
+              this.#payload = this.context.payloads.get(tid);
+              break;
+            }
+          }
+        }
+        return;
+      }
+
+      if (!this.#openedWithoutTrigger && count === 1) {
+        const only = this.context.triggerElements.entries().next();
+        if (!only.done) {
+          const [implicitId, implicitEl] = only.value;
+          this.#activeTriggerId = implicitId;
+          this.#activeTriggerElement = implicitEl;
+          this.floatingRootContext.setDomReferenceElement(implicitEl);
+          this.#payload = this.context.payloads.get(implicitId);
+        }
+      }
     });
   }
 
@@ -261,14 +459,8 @@ export class DialogStore<Payload = unknown> {
     untrack(() => {
       this.#preventUnmountingOnClose = false;
       this.#activeTriggerId = null;
-      if (this.context.triggerElements.size === 1) {
-        const only = this.context.triggerElements.entries().next();
-        if (!only.done) {
-          this.#activeTriggerElement = only.value[1];
-        }
-      } else {
-        this.#activeTriggerElement = null;
-      }
+      this.#activeTriggerElement = null;
+      this.floatingRootContext.setDomReferenceElement(null);
     });
   }
 
@@ -277,18 +469,17 @@ export class DialogStore<Payload = unknown> {
     eventDetails: Omit<DialogRootChangeEventDetails, 'preventUnmountOnClose'> & {
       preventUnmountOnClose?: () => void;
     },
+    internalOptions?: {
+      explicitPayload?: Payload | undefined;
+      hasExplicitPayload?: boolean;
+    },
   ): void => {
     const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
 
-    if (
-      !nextOpen &&
-      eventDetails.reason === REASONS.closePress &&
-      eventDetails.trigger == null &&
-      this.#activeTriggerId != null
-    ) {
+    if (!nextOpen && eventDetails.trigger == null && this.#activeTriggerId != null) {
       eventDetails.trigger =
-        this.context.triggerElements.getById(this.#activeTriggerId) ??
         this.#activeTriggerElement ??
+        this.context.triggerElements.getById(this.#activeTriggerId) ??
         undefined;
     }
 
@@ -301,7 +492,7 @@ export class DialogStore<Payload = unknown> {
     this.floatingRootContext.dispatchOpenChange(nextOpen, details);
 
     const triggerEl = details.trigger;
-    let resolvedTriggerId: string | null = triggerEl?.id ?? null;
+    let resolvedTriggerId: string | null = triggerEl?.id || null;
     if (triggerEl) {
       for (const [id, el] of this.context.triggerElements.entries()) {
         if (el === triggerEl) {
@@ -313,20 +504,31 @@ export class DialogStore<Payload = unknown> {
 
     if (nextOpen) {
       this.#preventUnmountingOnClose = false;
-    } else if (shouldPreventUnmountOnClose()) {
-      this.#preventUnmountingOnClose = true;
-    }
+      this.#openedWithoutTrigger = triggerEl == null;
 
-    if (triggerEl || nextOpen) {
-      if (triggerEl) {
+      if (internalOptions?.hasExplicitPayload) {
+        this.#activeTriggerId = null;
+        this.#activeTriggerElement = null;
+        this.floatingRootContext.setDomReferenceElement(null);
+        this.#payload = internalOptions.explicitPayload;
+        this.#options.onActiveTriggerChange?.(null);
+      } else if (triggerEl) {
         this.#activeTriggerElement = triggerEl;
         this.floatingRootContext.setDomReferenceElement(triggerEl);
-      }
-      if (resolvedTriggerId !== null) {
         this.#activeTriggerId = resolvedTriggerId;
-        this.#payload = this.context.payloads.get(resolvedTriggerId);
+        if (resolvedTriggerId !== null && this.context.payloads.has(resolvedTriggerId)) {
+          this.#payload = this.context.payloads.get(resolvedTriggerId);
+        }
         this.#options.onActiveTriggerChange?.(resolvedTriggerId);
+      } else {
+        this.#activeTriggerId = null;
+        this.#activeTriggerElement = null;
+        this.floatingRootContext.setDomReferenceElement(null);
+        this.#payload = undefined;
+        this.#options.onActiveTriggerChange?.(null);
       }
+    } else if (shouldPreventUnmountOnClose()) {
+      this.#preventUnmountingOnClose = true;
     }
 
     this.#options.commitOpen(nextOpen);

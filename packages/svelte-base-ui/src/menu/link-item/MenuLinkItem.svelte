@@ -5,10 +5,13 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { useFloatingTree } from '../../floating/index.js';
-  import { useMenuFilterContext, useMenuRootContext } from '../MenuContext.svelte.js';
+  import { useMenuRootContext } from '../MenuContext.svelte.js';
+  import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
+  import { createFilterItem } from '../filter/createFilterItem.svelte.js';
   import type { MenuItemState, MenuLinkItemProps } from '../types.js';
 
   let {
+    id: idProp,
     label: labelProp,
     closeOnClick = true,
     class: classProp,
@@ -20,21 +23,23 @@
   }: MenuLinkItemProps = $props();
 
   const generatedId = $props.id();
+  const id = $derived(idProp ?? generatedId);
   const store = useMenuRootContext();
   const floatingTree = useFloatingTree();
-  const filterCtx = useMenuFilterContext(true);
+
+  const runtime = useMenuFilterRuntime(true);
+  const itemFilterRuntime =
+    runtime && store.virtualFocus && runtime.store === store ? runtime : null;
+  const filterItem = createFilterItem({
+    runtime: itemFilterRuntime,
+    getLabel: () => labelProp,
+  });
 
   let itemElement = $state.raw<HTMLElement | null>(null);
 
   const disabled = $derived(store.disabled);
   const highlighted = $derived(store.isHighlighted(itemElement));
-  const resolvedLabel = $derived(labelProp ?? itemElement?.textContent?.trim() ?? '');
-  const visible = $derived(filterCtx ? filterCtx.matchesLabel(resolvedLabel) : true);
-
-  $effect(() => {
-    if (!filterCtx) return undefined;
-    return filterCtx.registerMatch(generatedId, visible);
-  });
+  const ariaSelected = $derived(store.getWebkitAriaSelected(highlighted));
 
   function onclick(event: MouseEvent): void {
     if (disabled) {
@@ -50,29 +55,45 @@
     }
   }
 
-  function onkeydown(event: KeyboardEvent): void {
-    if (event.key === ' ' && itemElement) {
+  function onmousedown(event: MouseEvent): void {
+    if (store.virtualFocus) {
       event.preventDefault();
-      itemElement.click();
     }
   }
 
-  function onmousemove(): void {
-    if (!disabled && store.highlightItemOnHover && itemElement) {
-      if (store.highlightedElement !== itemElement) {
-        store.setHighlightedElement(itemElement, true);
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key === ' ' && itemElement) {
+      event.preventDefault();
+      if (!store.isTyping) {
+        itemElement.click();
       }
     }
   }
 
-  function onmouseleave(): void {
+  function onmousemove(event: MouseEvent): void {
+    if (!disabled && store.highlightItemOnHover && itemElement) {
+      store.pointerModality = true;
+      if (store.highlightedElement !== itemElement) {
+        store.setHighlightedElement(
+          itemElement,
+          !store.virtualFocus,
+          false,
+          REASONS.pointer,
+          event,
+        );
+      }
+    }
+  }
+
+  function onmouseleave(event: MouseEvent): void {
+    if (!store.resetOnPointerLeave || !store.pointerModality) return;
     if (itemElement && store.highlightedElement === itemElement) {
-      store.setHighlightedElement(null, false);
+      store.setHighlightedElement(null, false, false, REASONS.pointer, event);
     }
   }
 
   function onfocus(): void {
-    if (!disabled && itemElement) {
+    if (!disabled && itemElement && store.highlightedElement !== itemElement) {
       store.setHighlightedElement(itemElement, false);
     }
   }
@@ -81,12 +102,14 @@
     untrack(() => {
       itemElement = node;
     });
+    const unregisterFilter = filterItem.trackElement(node);
     const unregister = store.registerItem({
       element: node,
       getLabel: () => labelProp ?? node.textContent?.trim() ?? '',
-      isDisabled: () => disabled || !visible,
+      isDisabled: () => disabled,
     });
     return () => {
+      unregisterFilter();
       unregister();
       untrack(() => {
         if (itemElement === node) {
@@ -103,10 +126,12 @@
 
   const renderProps = $derived([
     {
+      id,
       role: 'menuitem',
-      tabindex: highlighted ? 0 : -1,
-      hidden: !visible ? true : undefined,
+      tabindex: !store.virtualFocus && store.open && highlighted ? 0 : -1,
+      'aria-selected': ariaSelected,
       onclick,
+      onmousedown,
       onkeydown,
       onmousemove,
       onmouseleave,
@@ -116,15 +141,17 @@
   ]);
 </script>
 
-<Render
-  defaultTagName="a"
-  {render}
-  state={componentState}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={itemAttachment}
-  props={renderProps}
->
-  {@render children?.()}
-</Render>
+{#if filterItem.visible}
+  <Render
+    defaultTagName="a"
+    {render}
+    state={componentState}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={itemAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+{/if}

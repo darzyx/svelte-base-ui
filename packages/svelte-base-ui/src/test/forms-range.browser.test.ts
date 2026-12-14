@@ -104,6 +104,8 @@ describe('Forms & Range Controls — Real Browser Parity', () => {
         bubbles: true,
         cancelable: true,
         button: 0,
+        buttons: 1,
+        pointerType: 'mouse',
         pointerId: 3,
         clientX: rect.left + 10,
         clientY: rect.top + 5,
@@ -115,9 +117,13 @@ describe('Forms & Range Controls — Real Browser Parity', () => {
         new PointerEvent('pointermove', {
           bubbles: true,
           cancelable: true,
+          buttons: 1,
+          pointerType: 'mouse',
           pointerId: 3,
           clientX: rect.left + 10 + dx * 12,
           clientY: rect.top + 5,
+          movementX: 12,
+          movementY: 0,
         }),
       );
     }
@@ -126,6 +132,9 @@ describe('Forms & Range Controls — Real Browser Parity', () => {
       new PointerEvent('pointerup', {
         bubbles: true,
         cancelable: true,
+        button: 0,
+        buttons: 0,
+        pointerType: 'mouse',
         pointerId: 3,
       }),
     );

@@ -85,18 +85,28 @@
     doc.addEventListener(
       'mouseup',
       (mouseEvent) => {
-        store.allowMouseUpTrigger = false;
         allowMouseUpTimeout.clear();
+
+        const target = getTarget(mouseEvent) as Element | null;
+        const isInsideMenu =
+          contains(store.positionerElement, target) ||
+          contains(store.popupElement, target) ||
+          (target != null && findRootOwnerId(target) === store.rootId);
+
+        if (isInsideMenu) {
+          // Defer clearing so Svelte's delegated document mouseup listener on Menu.Item
+          // (which may have been registered after this listener) can read allowMouseUpTrigger.
+          queueMicrotask(() => {
+            store.allowMouseUpTrigger = false;
+          });
+        } else {
+          store.allowMouseUpTrigger = false;
+        }
 
         if (!allowMouseUp) return;
         allowMouseUp = false;
 
-        const target = getTarget(mouseEvent) as Element | null;
-        if (
-          contains(store.positionerElement, target) ||
-          contains(store.popupElement, target) ||
-          (target != null && findRootOwnerId(target) === store.rootId)
-        ) {
+        if (isInsideMenu) {
           return;
         }
         store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
@@ -160,7 +170,8 @@
       const target = getTarget(event) as Element | null;
       if (
         contains(node, target) ||
-        (target instanceof Element && target.hasAttribute('data-base-ui-inert'))
+        contains(ctx.internalBackdropElement, target) ||
+        contains(ctx.backdropElement, target)
       ) {
         event.preventDefault();
       }

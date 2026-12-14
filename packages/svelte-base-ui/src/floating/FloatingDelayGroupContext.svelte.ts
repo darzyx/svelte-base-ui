@@ -12,7 +12,7 @@ export interface DelayGroupContextValue {
   readonly delayRef: { current: Delay };
   readonly initialDelayRef: { current: Delay };
   readonly timeout: Timeout;
-  readonly currentIdRef: { current: string | null | undefined };
+  readonly currentIdRef: { current: string | symbol | null | undefined };
   readonly currentContextRef: {
     current: {
       onOpenChange: (open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void;
@@ -46,7 +46,7 @@ export interface CreateDelayGroupOptions {
 }
 
 export interface CreateDelayGroupReturn {
-  readonly activeIdRef: { current: string | null | undefined };
+  readonly activeIdRef: { current: string | symbol | null | undefined };
   readonly delayRef: { current: Delay };
   readonly isInstantPhase: boolean;
   readonly hasProvider: boolean;
@@ -67,6 +67,7 @@ export function createDelayGroup(
     timeout,
   } = groupContext;
 
+  const fallbackId = Symbol('delay-group-item');
   let isInstantPhase = $state(false);
   const setIsInstantPhase = (val: boolean) => {
     isInstantPhase = val;
@@ -75,7 +76,7 @@ export function createDelayGroup(
   $effect.pre(() => {
     const store = getStore();
     const open = options.open();
-    const floatingId = store.floatingId;
+    const floatingId = store.floatingId ?? fallbackId;
     const timeoutMs = groupContext.timeoutMs;
 
     function unset(): void {
@@ -120,7 +121,7 @@ export function createDelayGroup(
   $effect.pre(() => {
     const store = getStore();
     const open = options.open();
-    const floatingId = store.floatingId;
+    const floatingId = store.floatingId ?? fallbackId;
     if (!open) {
       return;
     }
@@ -147,7 +148,7 @@ export function createDelayGroup(
   });
 
   $effect.pre(() => {
-    const floatingId = getStore().floatingId;
+    const floatingId = getStore().floatingId ?? fallbackId;
     return () => {
       if (currentIdRef.current === floatingId) {
         currentContextRef.current = null;

@@ -30,6 +30,8 @@ describe('<Drawer />', () => {
 
   it('tracks swipe movement CSS variables, dismisses past threshold, and ignores small slow drags', async () => {
     vi.useFakeTimers();
+    const heightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    const originalElementFromPoint = document.elementFromPoint;
     try {
       const onOpenChange = vi.fn();
       const { getByTestId, queryByTestId } = render(Tier3Host, {
@@ -40,13 +42,21 @@ describe('<Drawer />', () => {
       await tick();
 
       const popup = getByTestId('drawer-popup');
+      document.elementFromPoint = () => popup;
       expect(popup).toHaveAttribute('aria-labelledby', getByTestId('drawer-title').id);
       expect(popup).toHaveAttribute('aria-describedby', getByTestId('drawer-desc').id);
 
       // Slow small drag below distance & velocity thresholds does NOT dismiss
-      await fireEvent.pointerDown(popup, { button: 0, pointerId: 1, clientX: 50, clientY: 100 });
+      await fireEvent.pointerDown(popup, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 50,
+        clientY: 100,
+      });
+      await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 50, clientY: 100 });
       vi.advanceTimersByTime(250);
-      await fireEvent.pointerMove(popup, { pointerId: 1, clientX: 50, clientY: 112 });
+      await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 50, clientY: 112 });
       expect(popup).toHaveAttribute('data-swiping', '');
       expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('12px');
       await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 50, clientY: 112 });
@@ -54,9 +64,16 @@ describe('<Drawer />', () => {
       expect(getByTestId('drawer-popup')).toBeInTheDocument();
 
       // Drag past threshold dismisses with swipe reason
-      await fireEvent.pointerDown(popup, { button: 0, pointerId: 2, clientX: 50, clientY: 100 });
-      await fireEvent.pointerMove(popup, { pointerId: 2, clientX: 50, clientY: 200 });
-      await fireEvent.pointerUp(popup, { pointerId: 2, clientX: 50, clientY: 200 });
+      await fireEvent.pointerDown(popup, {
+        button: 0,
+        buttons: 1,
+        pointerId: 2,
+        clientX: 50,
+        clientY: 100,
+      });
+      await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 2, clientX: 50, clientY: 100 });
+      await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 2, clientX: 50, clientY: 220 });
+      await fireEvent.pointerUp(popup, { pointerId: 2, clientX: 50, clientY: 220 });
       await tick();
       expect(queryByTestId('drawer-popup')).toBeNull();
       expect(onOpenChange).toHaveBeenLastCalledWith(
@@ -64,6 +81,8 @@ describe('<Drawer />', () => {
         expect.objectContaining({ reason: 'swipe' }),
       );
     } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      heightSpy.mockRestore();
       vi.useRealTimers();
     }
   });
@@ -78,13 +97,26 @@ describe('<Drawer />', () => {
       await tick();
 
       const popup = getByTestId('drawer-popup');
-      expect(popup).toHaveAttribute('data-swipe-direction', 'right');
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => popup;
+      try {
+        expect(popup).toHaveAttribute('data-swipe-direction', 'right');
 
-      await fireEvent.pointerDown(popup, { button: 0, pointerId: 1, clientX: 50, clientY: 100 });
-      await fireEvent.pointerMove(popup, { pointerId: 1, clientX: 200, clientY: 100 });
-      expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBeTruthy();
-      await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 200, clientY: 100 });
-      await tick();
+        await fireEvent.pointerDown(popup, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          clientX: 50,
+          clientY: 100,
+        });
+        await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 50, clientY: 100 });
+        await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 200, clientY: 100 });
+        expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBeTruthy();
+        await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 200, clientY: 100 });
+        await tick();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
 
       expect(queryByTestId('drawer-popup')).toBeNull();
       expect(onOpenChange).toHaveBeenLastCalledWith(

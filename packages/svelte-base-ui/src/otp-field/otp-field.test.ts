@@ -12,6 +12,7 @@ afterEach(() => {
 describe('<OTPField />', () => {
   describeConformance(OTPField.Root, () => ({
     refInstanceof: HTMLDivElement,
+    componentProps: { length: 1 },
   }));
 
   it('does not override per-slot aria-label with aria-labelledby', () => {

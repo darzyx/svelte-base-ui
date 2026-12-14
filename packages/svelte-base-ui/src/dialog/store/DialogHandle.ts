@@ -1,5 +1,3 @@
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
-import { REASONS } from '../../internals/reasons.js';
 import { isDev } from '../../utils/env.js';
 import { BasePopupHandle } from '../../utils/popups/popupHandle.js';
 import { createNullDialogStore, type DialogStore } from './DialogStore.svelte.js';
@@ -27,8 +25,7 @@ export class DialogHandle<Payload = unknown> extends BasePopupHandle<
       }
       return;
     }
-    attachedStore.setPayload(payload);
-    attachedStore.setOpen(true, createChangeEventDetails(REASONS.imperativeAction));
+    attachedStore.openWithPayload(payload);
   }
 
   close(): void {

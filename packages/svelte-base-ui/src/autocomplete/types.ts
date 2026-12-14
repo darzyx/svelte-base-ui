@@ -11,6 +11,7 @@ import type {
   ComboboxEmptyProps,
   ComboboxGroupLabelProps,
   ComboboxGroupProps,
+  ComboboxHighlightEventDetails,
   ComboboxIconProps,
   ComboboxIconState,
   ComboboxInputGroupProps,
@@ -36,6 +37,7 @@ import type {
 
 export type AutocompleteRootChangeEventReason = ComboboxRootChangeEventReason;
 export type AutocompleteRootChangeEventDetails = ComboboxRootChangeEventDetails;
+export type AutocompleteHighlightEventDetails = ComboboxHighlightEventDetails;
 
 export interface AutocompleteRootProps<Item = any> {
   items?: ComboboxItemsSource<Item> | undefined;
@@ -58,8 +60,12 @@ export interface AutocompleteRootProps<Item = any> {
     | ((open: boolean, eventDetails: AutocompleteRootChangeEventDetails) => void)
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
+  onItemHighlighted?:
+    | ((itemValue: any, eventDetails: AutocompleteHighlightEventDetails) => void)
+    | undefined;
   itemToStringValue?: ((itemValue: Item) => string) | undefined;
-  autoHighlight?: boolean | undefined;
+  autoHighlight?: boolean | 'always' | undefined;
+  keepHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
   openOnInputClick?: boolean | undefined;
   /** Whether keyboard navigation loops around list boundaries. @default true */
@@ -74,6 +80,11 @@ export interface AutocompleteRootProps<Item = any> {
    */
   mode?: 'list' | 'both' | 'inline' | 'none' | undefined;
   inline?: boolean | undefined;
+  grid?: boolean | undefined;
+  virtualized?: boolean | undefined;
+  locale?: Intl.LocalesArgument | undefined;
+  form?: string | undefined;
+  submitOnItemClick?: boolean | undefined;
   name?: string | undefined;
   id?: string | undefined;
   disabled?: boolean | undefined;

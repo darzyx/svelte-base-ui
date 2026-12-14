@@ -19,7 +19,9 @@ export function useTooltipRootContext<Payload = unknown>(
 ): TooltipStore<Payload> | null {
   const ctx = getContext<TooltipStore<Payload> | undefined>(TOOLTIP_ROOT_KEY);
   if (!ctx && !optional) {
-    throw new Error('Base UI: Tooltip parts must be placed within <Tooltip.Root>.');
+    throw new Error(
+      'Base UI: TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>.',
+    );
   }
   return ctx ?? null;
 }
@@ -39,7 +41,9 @@ export function setTooltipPositionerContext(value: TooltipPositionerContextValue
 export function useTooltipPositionerContext(): TooltipPositionerContextValue {
   const ctx = getContext<TooltipPositionerContextValue | undefined>(TOOLTIP_POSITIONER_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Tooltip.Popup / Tooltip.Arrow must be placed within <Tooltip.Positioner>.');
+    throw new Error(
+      'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
+    );
   }
   return ctx;
 }

@@ -8,11 +8,15 @@ export function setRadioRootContext(getState: () => RadioRootState): void {
 }
 
 export function useRadioRootContext(): () => RadioRootState {
-  const ctx = getRadioRootInternal();
-  if (!ctx) {
-    throw new Error(
-      'Base UI: RadioRootContext is missing. Radio parts must be placed within <Radio.Root>.',
-    );
+  try {
+    const ctx = getRadioRootInternal();
+    if (ctx) {
+      return ctx;
+    }
+  } catch {
+    // Svelte's createContext getter throws when the context is absent.
   }
-  return ctx;
+  throw new Error(
+    'Base UI: RadioRootContext is missing. Radio parts must be placed within <Radio.Root>.',
+  );
 }

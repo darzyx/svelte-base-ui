@@ -10,7 +10,9 @@
   const store = useComboboxRootContext();
   const group = useComboboxGroupContext(true);
 
-  const items = $derived<readonly Item[]>((group?.items ?? store.filteredItems) as readonly Item[]);
+  const items = $derived<readonly Item[]>(
+    (group ? (group.items ?? []) : store.filteredItems) as readonly Item[],
+  );
   const renderer = $derived(itemSnippet ?? children);
 </script>
 

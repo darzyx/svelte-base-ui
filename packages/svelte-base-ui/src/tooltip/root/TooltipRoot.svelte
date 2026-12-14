@@ -6,7 +6,6 @@
   import { REASONS } from '../../internals/reasons.js';
   import {
     createClientPoint,
-    createDelayGroup,
     createDismiss,
     createFloatingNodeId,
     FloatingNode,
@@ -120,9 +119,15 @@
 
   $effect.pre(() => {
     const currentId = triggerIdState.current;
-    if (currentId !== store.activeTriggerId) {
+    if (currentId !== untrack(() => store.activeTriggerId)) {
       store.setActiveTriggerById(currentId);
     }
+  });
+
+  $effect.pre(() => {
+    void effectiveOpen;
+    void store.activeTriggerId;
+    store.syncImplicitActiveTrigger();
   });
 
   $effect.pre(() => {
@@ -133,17 +138,14 @@
     return h.attachStore(store);
   });
 
-  const delayGroup = createDelayGroup(store.floatingRootContext, {
-    open: () => effectiveOpen,
-  });
-
   let previousInstantType: TooltipInstantType | null = null;
   $effect.pre(() => {
     const ts = unmountLifecycle.transitionStatus;
     const reason = store.lastOpenChangeReason;
+    const isInstantPhase = store.isInstantPhase;
     if (
       (ts === 'ending' && reason === REASONS.none) ||
-      (ts !== 'ending' && delayGroup.isInstantPhase)
+      (ts !== 'ending' && isInstantPhase)
     ) {
       if (store.instantType !== 'delay') {
         previousInstantType = store.instantType;
@@ -157,7 +159,7 @@
 
   const dismiss = createDismiss(store.floatingRootContext, {
     enabled: () => !disabled,
-    referencePress: () => true,
+    referencePress: () => store.closeOnClick,
   });
 
   const clientPoint = createClientPoint(store.floatingRootContext, {
@@ -167,7 +169,7 @@
 
   $effect.pre(() => {
     store.setTriggerInteractionProps(
-      mergePropsN([dismiss().reference, clientPoint().reference]),
+      mergePropsN([clientPoint().reference, dismiss().reference]),
     );
     store.setFloatingInteractionProps(dismiss().floating ?? {});
   });

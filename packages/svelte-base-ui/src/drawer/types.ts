@@ -14,6 +14,7 @@ import type {
   DialogTitleProps,
   DialogTriggerProps,
   DialogViewportProps,
+  DialogViewportState,
 } from '../dialog/types.js';
 import type { BaseUIComponentProps } from '../types/index.js';
 import type { DrawerHandle } from './handle.js';
@@ -23,12 +24,17 @@ export type DrawerSnapPoint = number | string;
 
 export type DrawerRootChangeEventReason =
   | DialogRootChangeEventReason
+  | typeof REASONS.closeWatcher
   | typeof REASONS.swipe;
 
-export type DrawerRootChangeEventDetails = BaseUIChangeEventDetails<DrawerRootChangeEventReason>;
-export type DrawerSnapPointChangeEventDetails = BaseUIChangeEventDetails<
-  typeof REASONS.swipe | typeof REASONS.none
->;
+export type DrawerRootChangeEventDetails =
+  BaseUIChangeEventDetails<DrawerRootChangeEventReason> & {
+    preventUnmountOnClose: () => void;
+  };
+
+export type DrawerSnapPointChangeEventReason = DrawerRootChangeEventReason;
+export type DrawerSnapPointChangeEventDetails =
+  BaseUIChangeEventDetails<DrawerSnapPointChangeEventReason>;
 
 export interface DrawerProviderProps {
   children?: Snippet | undefined;
@@ -40,7 +46,7 @@ export interface DrawerVirtualKeyboardProviderProps {
 
 export interface DrawerRootProps<Payload = unknown> extends Omit<
   DialogRootProps<Payload>,
-  'handle' | 'onOpenChange' | 'role'
+  'handle' | 'onOpenChange' | 'role' | 'isDrawer'
 > {
   handle?: DrawerHandle<Payload> | undefined;
   onOpenChange?: ((open: boolean, eventDetails: DrawerRootChangeEventDetails) => void) | undefined;
@@ -64,22 +70,26 @@ export type DrawerPortalProps = DialogPortalProps;
 
 export interface DrawerBackdropState {
   open: boolean;
-  swiping: boolean;
   transitionStatus: TransitionStatus;
 }
 
-export interface DrawerBackdropProps extends Omit<DialogBackdropProps, 'class' | 'style' | 'render'> {
+export interface DrawerBackdropProps extends Omit<
+  DialogBackdropProps,
+  'class' | 'style' | 'render'
+> {
   class?: BaseUIComponentProps<'div', DrawerBackdropState>['class'];
   style?: BaseUIComponentProps<'div', DrawerBackdropState>['style'];
   render?: BaseUIComponentProps<'div', DrawerBackdropState>['render'];
 }
 
+export type DrawerViewportState = DialogViewportState;
 export type DrawerViewportProps = DialogViewportProps;
 
 export interface DrawerPopupState {
   open: boolean;
   nested: boolean;
   nestedDrawerOpen: boolean;
+  nestedDrawerSwiping: boolean;
   swiping: boolean;
   expanded: boolean;
   swipeDirection: DrawerSwipeDirection;
@@ -101,8 +111,10 @@ export type DrawerDescriptionProps = DialogDescriptionProps;
 export type DrawerCloseProps = DialogCloseProps;
 
 export interface DrawerSwipeAreaState {
+  open: boolean;
   swiping: boolean;
   swipeDirection: DrawerSwipeDirection;
+  disabled: boolean;
 }
 
 export interface DrawerSwipeAreaProps extends BaseUIComponentProps<'div', DrawerSwipeAreaState> {

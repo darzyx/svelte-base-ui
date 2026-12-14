@@ -9,11 +9,15 @@ export function setCheckboxRootContext(getState: () => CheckboxRootState): void 
 }
 
 export function useCheckboxRootContext(): () => CheckboxRootState {
-  const ctx = getCheckboxRootInternal();
-  if (!ctx) {
-    throw new Error(
-      'Base UI: CheckboxRootContext is missing. Checkbox parts must be placed within <Checkbox.Root>.',
-    );
+  try {
+    const ctx = getCheckboxRootInternal();
+    if (ctx) {
+      return ctx;
+    }
+  } catch {
+    // Svelte's createContext getter throws when the context is absent.
   }
-  return ctx;
+  throw new Error(
+    'Base UI: CheckboxRootContext is missing. Checkbox parts must be placed within <Checkbox.Root>.',
+  );
 }

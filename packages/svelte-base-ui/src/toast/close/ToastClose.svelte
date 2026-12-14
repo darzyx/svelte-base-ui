@@ -5,7 +5,7 @@
     useToastProviderContext,
     useToastRootContext,
   } from '../ToastContext.svelte.js';
-  import type { ToastCloseProps } from '../types.js';
+  import type { ToastCloseProps, ToastCloseState } from '../types.js';
 
   let {
     nativeButton = true,
@@ -21,18 +21,27 @@
   const store = useToastProviderContext();
   const root = useToastRootContext();
 
+  let hasFocus = $state(false);
+
   const { getButtonProps, buttonAttachment } = createButton({
     disabled: () => disabled,
     native: () => nativeButton,
   });
 
-  const componentState = $derived({ type: root.toast.type });
+  const componentState = $derived<ToastCloseState>({ type: root.toast.type });
 
   const renderProps = $derived([
     {
+      'aria-hidden': !root.expanded && !hasFocus,
       onclick() {
         if (disabled) return;
-        store.close(root.toast.id);
+        store.closeToast(root.toast.id);
+      },
+      onfocus() {
+        hasFocus = true;
+      },
+      onblur() {
+        hasFocus = false;
       },
     },
     restProps,

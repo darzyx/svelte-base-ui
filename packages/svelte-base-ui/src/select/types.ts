@@ -2,6 +2,7 @@ import type { Snippet } from 'svelte';
 import type { Padding } from '@floating-ui/dom';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
+import type { Group } from '../internals/resolveValueLabel.js';
 import type { REASONS } from '../internals/reasons.js';
 import type {
   Align,
@@ -23,6 +24,7 @@ export type SelectRootChangeEventReason =
   | typeof REASONS.itemPress
   | typeof REASONS.focusOut
   | typeof REASONS.listNavigation
+  | typeof REASONS.cancelOpen
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
@@ -31,14 +33,17 @@ export type SelectRootChangeEventDetails =
     preventUnmountOnClose: () => void;
   };
 
+export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails;
+
 export type SelectItemsProp<Value = any> =
-  | Record<string, string>
-  | ReadonlyArray<{ label: string; value: Value }>
+  | Record<string, unknown>
+  | ReadonlyArray<{ label: unknown; value: Value }>
+  | ReadonlyArray<Group<any>>
   | ReadonlyArray<Value>;
 
 export interface SelectRootProps<Value = any, Multiple extends boolean = false> {
-  value?: (Multiple extends true ? Value[] : Value | null) | undefined;
-  defaultValue?: (Multiple extends true ? Value[] : Value | null) | undefined;
+  value?: (Multiple extends true ? readonly Value[] | null : Value | null) | undefined;
+  defaultValue?: (Multiple extends true ? readonly Value[] | null : Value | null) | undefined;
   onValueChange?:
     | ((
         value: Multiple extends true ? Value[] : Value | null,
@@ -55,6 +60,9 @@ export interface SelectRootProps<Value = any, Multiple extends boolean = false> 
   itemToStringLabel?: ((itemValue: Value) => string) | undefined;
   itemToStringValue?: ((itemValue: Value) => string) | undefined;
   name?: string | undefined;
+  form?: string | undefined;
+  autoComplete?: string | undefined;
+  inputRef?: HTMLInputElement | null | undefined;
   id?: string | undefined;
   disabled?: boolean | undefined;
   readOnly?: boolean | undefined;
@@ -64,7 +72,10 @@ export interface SelectRootProps<Value = any, Multiple extends boolean = false> 
   children?: Snippet | undefined;
 }
 
-export interface SelectLabelProps extends BaseUIComponentProps<'div', FieldRootState> {
+export interface SelectLabelProps extends Omit<
+  BaseUIComponentProps<'div', FieldRootState>,
+  'id'
+> {
   children?: Snippet | undefined;
 }
 
@@ -72,6 +83,8 @@ export interface SelectTriggerState extends FieldRootState {
   open: boolean;
   disabled: boolean;
   readOnly: boolean;
+  popupSide: Side | null;
+  value: any;
   placeholder: boolean;
 }
 
@@ -88,9 +101,9 @@ export interface SelectValueState {
 
 export interface SelectValueProps extends Omit<
   BaseUIComponentProps<'span', SelectValueState>,
-  'children'
+  'children' | 'placeholder'
 > {
-  placeholder?: string | undefined;
+  placeholder?: string | Snippet | undefined;
   children?: Snippet<[value: any]> | Snippet | undefined;
 }
 
@@ -164,13 +177,14 @@ export interface SelectItemState {
 }
 
 export interface SelectItemProps<Value = any> extends BaseUIComponentProps<'div', SelectItemState> {
-  value: Value;
+  value?: Value;
   label?: string | undefined;
   disabled?: boolean | undefined;
+  nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
-export interface SelectItemTextProps extends BaseUIComponentProps<'span', Record<string, never>> {
+export interface SelectItemTextProps extends BaseUIComponentProps<'div', Record<string, never>> {
   children?: Snippet | undefined;
 }
 
@@ -204,6 +218,7 @@ export interface SelectScrollArrowState {
   direction: 'up' | 'down';
   visible: boolean;
   side: Side | 'none';
+  transitionStatus: TransitionStatus;
 }
 
 export interface SelectScrollArrowProps extends BaseUIComponentProps<

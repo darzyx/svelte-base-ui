@@ -49,17 +49,21 @@
 
   // Keep highlighted index synced when active value changes externally
   $effect.pre(() => {
+    const isActive = active;
+    const idx = compositeItem.index;
+    const highlightedIndex = compositeRoot.highlightedIndex;
+    const isDisabled = disabled;
+    const listEl = list.tabsListElement;
+
     if (isNavigating) {
       isNavigating = false;
       return;
     }
 
-    const idx = compositeItem.index;
-    if (!(active && idx > -1 && compositeRoot.highlightedIndex !== idx)) {
+    if (!(isActive && idx > -1 && highlightedIndex !== idx)) {
       return;
     }
 
-    const listEl = list.tabsListElement;
     if (listEl != null) {
       const activeEl = activeElement(ownerDocument(listEl));
       if (activeEl && contains(listEl, activeEl)) {
@@ -67,7 +71,7 @@
       }
     }
 
-    if (!disabled) {
+    if (!isDisabled) {
       compositeRoot.onHighlightedIndexChange(idx);
     }
   });
@@ -97,7 +101,7 @@
   }
 
   function handleClick(event: BaseUIEvent<MouseEvent>): void {
-    if (active || disabled) return;
+    if (active || disabled || event.button !== 0) return;
     activate(event);
   }
 

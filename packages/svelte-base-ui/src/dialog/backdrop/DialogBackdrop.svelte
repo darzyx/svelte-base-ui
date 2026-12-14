@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { inertValue } from '../../utils/inertValue.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
@@ -18,6 +20,20 @@
   const store = useDialogRootContext();
 
   const enabled = $derived(forceRender || !store.nested);
+
+  const backdropAttachment: Attachment<HTMLElement> = (node) => {
+    const divNode = node as HTMLDivElement;
+    untrack(() => {
+      store.setBackdropElement(divNode);
+    });
+    return () => {
+      untrack(() => {
+        if (store.backdropElement === divNode) {
+          store.setBackdropElement(null);
+        }
+      });
+    };
+  };
 
   const componentState = $derived<DialogBackdropState>({
     open: store.open,
@@ -47,6 +63,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={backdropAttachment}
   props={renderProps}
 >
   {@render children?.()}

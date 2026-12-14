@@ -63,6 +63,10 @@ export function isElementVisible(
     return (element as Element & { checkVisibility: () => boolean }).checkVisibility();
   }
 
+  if (element.hasAttribute('hidden') || element.closest('[hidden]')) {
+    return false;
+  }
+
   return styles.display !== 'none' && styles.display !== 'contents';
 }
 
@@ -517,11 +521,20 @@ export function getGridNavigatedIndex(
   return nextIndex;
 }
 
-export function isNativeInput(element: EventTarget): element is HTMLInputElement {
-  return (
-    element instanceof HTMLInputElement ||
-    element instanceof HTMLTextAreaElement
-  );
+function isInputElement(element: EventTarget): element is HTMLInputElement {
+  return element instanceof HTMLElement && element.tagName === 'INPUT';
+}
+
+export function isNativeInput(
+  element: EventTarget,
+): element is HTMLElement & (HTMLInputElement | HTMLTextAreaElement) {
+  if (isInputElement(element) && element.selectionStart != null) {
+    return true;
+  }
+  if (element instanceof HTMLElement && element.tagName === 'TEXTAREA') {
+    return true;
+  }
+  return false;
 }
 
 export function scrollIntoViewIfNeeded(
@@ -542,34 +555,82 @@ export function scrollIntoViewIfNeeded(
 
   if (isOverflowingX && orientation !== 'vertical') {
     const elementOffsetLeft = getOffset(scrollContainer, element, 'left');
+    const containerStyles = getScrollStyles(scrollContainer);
+    const elementStyles = getScrollStyles(element);
+
     if (direction === 'ltr') {
-      if (elementOffsetLeft + element.offsetWidth > scrollContainer.scrollLeft + scrollContainer.clientWidth) {
-        targetX = elementOffsetLeft + element.offsetWidth - scrollContainer.clientWidth;
-      } else if (elementOffsetLeft < scrollContainer.scrollLeft) {
-        targetX = elementOffsetLeft;
+      if (
+        elementOffsetLeft + element.offsetWidth + elementStyles.scrollMarginRight >
+        scrollContainer.scrollLeft +
+          scrollContainer.clientWidth -
+          containerStyles.scrollPaddingRight
+      ) {
+        targetX =
+          elementOffsetLeft +
+          element.offsetWidth +
+          elementStyles.scrollMarginRight -
+          scrollContainer.clientWidth +
+          containerStyles.scrollPaddingRight;
+      } else if (
+        elementOffsetLeft - elementStyles.scrollMarginLeft <
+        scrollContainer.scrollLeft + containerStyles.scrollPaddingLeft
+      ) {
+        targetX =
+          elementOffsetLeft - elementStyles.scrollMarginLeft - containerStyles.scrollPaddingLeft;
       }
-    } else {
-      const elementOffsetRight = elementOffsetLeft + element.offsetWidth;
-      if (elementOffsetLeft < scrollContainer.scrollLeft) {
-        targetX = elementOffsetLeft;
-      } else if (elementOffsetRight > scrollContainer.scrollLeft + scrollContainer.clientWidth) {
-        targetX = elementOffsetRight - scrollContainer.clientWidth;
+    }
+
+    if (direction === 'rtl') {
+      if (
+        elementOffsetLeft - elementStyles.scrollMarginLeft <
+        scrollContainer.scrollLeft + containerStyles.scrollPaddingLeft
+      ) {
+        targetX =
+          elementOffsetLeft - elementStyles.scrollMarginLeft - containerStyles.scrollPaddingLeft;
+      } else if (
+        elementOffsetLeft + element.offsetWidth + elementStyles.scrollMarginRight >
+        scrollContainer.scrollLeft +
+          scrollContainer.clientWidth -
+          containerStyles.scrollPaddingRight
+      ) {
+        targetX =
+          elementOffsetLeft +
+          element.offsetWidth +
+          elementStyles.scrollMarginRight -
+          scrollContainer.clientWidth +
+          containerStyles.scrollPaddingRight;
       }
     }
   }
 
   if (isOverflowingY && orientation !== 'horizontal') {
     const elementOffsetTop = getOffset(scrollContainer, element, 'top');
-    if (elementOffsetTop + element.offsetHeight > scrollContainer.scrollTop + scrollContainer.clientHeight) {
-      targetY = elementOffsetTop + element.offsetHeight - scrollContainer.clientHeight;
-    } else if (elementOffsetTop < scrollContainer.scrollTop) {
-      targetY = elementOffsetTop;
+    const containerStyles = getScrollStyles(scrollContainer);
+    const elementStyles = getScrollStyles(element);
+
+    if (
+      elementOffsetTop - elementStyles.scrollMarginTop <
+      scrollContainer.scrollTop + containerStyles.scrollPaddingTop
+    ) {
+      targetY = elementOffsetTop - elementStyles.scrollMarginTop - containerStyles.scrollPaddingTop;
+    } else if (
+      elementOffsetTop + element.offsetHeight + elementStyles.scrollMarginBottom >
+      scrollContainer.scrollTop + scrollContainer.clientHeight - containerStyles.scrollPaddingBottom
+    ) {
+      targetY =
+        elementOffsetTop +
+        element.offsetHeight +
+        elementStyles.scrollMarginBottom -
+        scrollContainer.clientHeight +
+        containerStyles.scrollPaddingBottom;
     }
   }
 
-  if (targetX !== scrollContainer.scrollLeft || targetY !== scrollContainer.scrollTop) {
-    scrollContainer.scrollTo({ left: targetX, top: targetY });
-  }
+  scrollContainer.scrollTo({
+    left: targetX,
+    top: targetY,
+    behavior: 'auto',
+  });
 }
 
 function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top'): number {
@@ -581,4 +642,18 @@ function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | '
     current = current.offsetParent as HTMLElement | null;
   }
   return result;
+}
+
+function getScrollStyles(element: HTMLElement) {
+  const styles = getComputedStyle(element);
+  return {
+    scrollMarginTop: parseFloat(styles.scrollMarginTop) || 0,
+    scrollMarginRight: parseFloat(styles.scrollMarginRight) || 0,
+    scrollMarginBottom: parseFloat(styles.scrollMarginBottom) || 0,
+    scrollMarginLeft: parseFloat(styles.scrollMarginLeft) || 0,
+    scrollPaddingTop: parseFloat(styles.scrollPaddingTop) || 0,
+    scrollPaddingRight: parseFloat(styles.scrollPaddingRight) || 0,
+    scrollPaddingBottom: parseFloat(styles.scrollPaddingBottom) || 0,
+    scrollPaddingLeft: parseFloat(styles.scrollPaddingLeft) || 0,
+  };
 }

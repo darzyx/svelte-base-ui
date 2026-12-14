@@ -81,7 +81,8 @@ describe('<NavigationMenu />', () => {
         render(NavMenuDeepHost, { delay: 150, closeDelay: 100 });
         const tDocs = screen.getByTestId('nm-t-docs');
 
-        await fireEvent.pointerEnter(tDocs, { pointerType: 'mouse' });
+        await fireEvent.mouseEnter(tDocs);
+        await fireEvent.mouseMove(tDocs);
         await vi.advanceTimersByTimeAsync(80);
         expect(tDocs).toHaveAttribute('aria-expanded', 'false');
 
@@ -89,7 +90,7 @@ describe('<NavigationMenu />', () => {
         await tick();
         expect(tDocs).toHaveAttribute('aria-expanded', 'true');
 
-        await fireEvent.pointerLeave(tDocs, { pointerType: 'mouse' });
+        await fireEvent.mouseLeave(tDocs);
         await vi.advanceTimersByTimeAsync(150);
         await tick();
         expect(tDocs).toHaveAttribute('aria-expanded', 'false');

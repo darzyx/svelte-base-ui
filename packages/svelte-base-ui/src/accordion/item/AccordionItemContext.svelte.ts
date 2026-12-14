@@ -17,10 +17,15 @@ export function setAccordionItemContext(value: AccordionItemContextValue): void 
 }
 
 export function useAccordionItemContext(): AccordionItemContextValue {
-  const ctx = getAccordionItemInternal();
+  let ctx: AccordionItemContextValue | undefined;
+  try {
+    ctx = getAccordionItemInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
     throw new Error(
-      'Base UI: AccordionItemContext is missing. Accordion item parts must be placed within <Accordion.Item>.',
+      'Base UI: AccordionItemContext is missing. Accordion parts must be placed within <Accordion.Item>.',
     );
   }
   return ctx;

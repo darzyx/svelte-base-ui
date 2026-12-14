@@ -64,6 +64,12 @@ export interface HydrateComponentOptions {
    * `ConformanceHost`) are automatically loaded in SSR mode via their dev `[FILENAME]` symbol.
    */
   props?: Record<string, any>;
+  /**
+   * When `true`, skips asserting that every SSR element `id` persists identically after
+   * post-hydration effects run (e.g. popup-only Autocomplete hidden inputs whose `name`/`id`
+   * intentionally transition once client mount confirms no outside `<Input>` exists).
+   */
+  allowPostHydrationIdChange?: boolean;
 }
 
 export interface HydrateResult {
@@ -156,8 +162,10 @@ export async function renderAndHydrate(options: HydrateComponentOptions): Promis
       new Set(hydratedIds).size,
       `Duplicate id attributes after hydration: ${hydratedIds.join(', ')}`,
     ).toBe(hydratedIds.length);
-    for (const id of ssrIds) {
-      expect(hydratedIds).toContain(id);
+    if (!options.allowPostHydrationIdChange) {
+      for (const id of ssrIds) {
+        expect(hydratedIds).toContain(id);
+      }
     }
   } catch (err) {
     if (instance) {

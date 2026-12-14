@@ -9,6 +9,7 @@
     setMenuRadioGroupContext,
     useMenuRootContext,
   } from '../MenuContext.svelte.js';
+  import { createFilterGroup } from '../filter/createFilterGroup.svelte.js';
   import type { MenuRadioGroupProps } from '../types.js';
 
   let {
@@ -16,6 +17,7 @@
     defaultValue,
     onValueChange,
     disabled: disabledProp = false,
+    hidden: hiddenProp,
     class: classProp,
     style: styleProp,
     render,
@@ -24,7 +26,8 @@
     ...restProps
   }: MenuRadioGroupProps = $props();
 
-  const store = useMenuRootContext();
+  const store = useMenuRootContext(true);
+  const filterGroup = createFilterGroup(store);
 
   const valueState = createControllableState<any>({
     prop: () => value,
@@ -36,13 +39,20 @@
     state: 'value',
   });
 
-  const disabled = $derived(disabledProp || store.disabled);
+  const disabled = $derived(disabledProp || (store?.disabled ?? false));
   let labelId = $state<string | undefined>(undefined);
 
   setMenuGroupContext({
     setLabelId(id) {
       untrack(() => {
         labelId = id;
+      });
+    },
+    clearLabelId(id) {
+      untrack(() => {
+        if (labelId === id) {
+          labelId = undefined;
+        }
       });
     },
   });
@@ -74,6 +84,7 @@
       role: 'group',
       'aria-labelledby': labelId,
       'aria-disabled': disabled ? 'true' : undefined,
+      hidden: filterGroup.hidden || hiddenProp || undefined,
     },
     restProps,
   ]);

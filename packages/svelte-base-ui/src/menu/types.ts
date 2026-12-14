@@ -1,6 +1,9 @@
 import type { Snippet } from 'svelte';
 import type { Padding } from '@floating-ui/dom';
-import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
+} from '../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { REASONS } from '../internals/reasons.js';
 import type {
@@ -34,6 +37,18 @@ export type MenuRootChangeEventDetails = BaseUIChangeEventDetails<MenuRootChange
   preventUnmountOnClose: () => void;
 };
 
+export type MenuRootHighlightEventReason =
+  | typeof REASONS.keyboard
+  | typeof REASONS.pointer
+  | typeof REASONS.none;
+
+export type MenuRootHighlightEventDetails = BaseUIHighlightEventDetails<
+  MenuRootHighlightEventReason,
+  {
+    label: string | undefined;
+  }
+>;
+
 export type MenuInstantType = 'dismiss' | 'click' | 'group' | 'trigger-change' | undefined;
 
 export interface MenuRootProps<Payload = unknown> {
@@ -41,6 +56,12 @@ export interface MenuRootProps<Payload = unknown> {
   defaultOpen?: boolean | undefined;
   onOpenChange?: ((open: boolean, eventDetails: MenuRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
+  onItemHighlighted?:
+    | ((
+        highlightedItem: HTMLElement | undefined,
+        eventDetails: MenuRootHighlightEventDetails,
+      ) => void)
+    | undefined;
   modal?: boolean | undefined;
   disabled?: boolean | undefined;
   orientation?: Orientation | undefined;
@@ -281,30 +302,83 @@ export interface MenuRadioItemIndicatorProps extends BaseUIComponentProps<
   children?: Snippet | undefined;
 }
 
-export interface MenuFilterProviderProps<Item = any> {
-  items?: readonly Item[] | undefined;
-  value?: string | undefined;
+export type MenuOrientation = Orientation;
+
+export type MenuFilterProviderChangeEventReason =
+  | typeof REASONS.inputChange
+  | typeof REASONS.inputClear
+  | typeof REASONS.clearPress
+  | typeof REASONS.popupClose;
+
+export type MenuFilterProviderChangeEventDetails =
+  BaseUIChangeEventDetails<MenuFilterProviderChangeEventReason>;
+
+export interface MenuFilterProviderState {}
+
+export interface MenuFilterProviderOptions {
+  /**
+   * Filter function used to match items against the query. Pass `null` when rendering filtered
+   * items yourself.
+   */
+  filter?: ((text: string, query: string) => boolean) | null | undefined;
+  /**
+   * Whether filtering highlights the first matching item automatically.
+   * - `true`: highlight while the query is not empty.
+   * - `'always'`: highlight even when the query is empty.
+   * @default false
+   */
+  autoHighlight?: boolean | 'always' | undefined;
+  /**
+   * The locale the default `filter` uses for string comparison.
+   */
+  locale?: Intl.LocalesArgument | undefined;
+  /**
+   * The uncontrolled filter query when initially rendered.
+   */
   defaultValue?: string | undefined;
-  onValueChange?: ((value: string) => void) | undefined;
-  filter?: ((item: Item, query: string) => boolean) | undefined;
-  itemToStringLabel?: ((item: Item) => string) | undefined;
+  /**
+   * The controlled filter query.
+   */
+  value?: string | undefined;
+  /**
+   * Event handler called when the filter query changes.
+   */
+  onValueChange?:
+    | ((value: string, eventDetails: MenuFilterProviderChangeEventDetails) => void)
+    | undefined;
+}
+
+export interface MenuFilterProviderProps extends MenuFilterProviderOptions {
   children?: Snippet | undefined;
 }
 
+export interface MenuInputState {
+  highlighted: boolean;
+}
+
 export interface MenuInputProps extends Omit<
-  BaseUIComponentProps<'input', Record<string, never>>,
+  BaseUIComponentProps<'input', MenuInputState>,
   'value' | 'defaultValue'
-> {}
+> {
+  disabled?: boolean | undefined;
+}
 
 export interface MenuListProps extends BaseUIComponentProps<'div', Record<string, never>> {
   children?: Snippet | undefined;
 }
 
-export interface MenuClearProps extends BaseUIComponentProps<'button', Record<string, never>> {
+export interface MenuClearState {
+  disabled: boolean;
+}
+
+export interface MenuClearProps extends BaseUIComponentProps<'button', MenuClearState> {
+  disabled?: boolean | undefined;
   nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
-export interface MenuEmptyProps extends BaseUIComponentProps<'div', Record<string, never>> {
+export interface MenuEmptyState {}
+
+export interface MenuEmptyProps extends BaseUIComponentProps<'div', MenuEmptyState> {
   children?: Snippet | undefined;
 }

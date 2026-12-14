@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
+  import { createInitialLiveRegionTextMutation } from '../utils/createInitialLiveRegionTextMutation.svelte.js';
   import type { ComboboxStatusProps } from '../types.js';
 
   let {
@@ -10,6 +11,8 @@
     children,
     ...restProps
   }: ComboboxStatusProps = $props();
+
+  const liveRegionAttachment = createInitialLiveRegionTextMutation(() => true);
 
   const componentState: Record<string, never> = {};
   const renderProps = $derived([
@@ -29,6 +32,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={liveRegionAttachment}
   props={renderProps}
 >
   {@render children?.()}

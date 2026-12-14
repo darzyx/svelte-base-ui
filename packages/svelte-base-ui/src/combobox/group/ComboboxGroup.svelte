@@ -1,7 +1,10 @@
 <script lang="ts" generics="Item = any">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
-  import { setComboboxGroupContext } from '../ComboboxContext.svelte.js';
+  import {
+    setComboboxGroupContext,
+    useComboboxRootContext,
+  } from '../ComboboxContext.svelte.js';
   import type { ComboboxGroupProps } from '../types.js';
 
   let {
@@ -14,6 +17,7 @@
     ...restProps
   }: ComboboxGroupProps<Item> = $props();
 
+  const store = useComboboxRootContext(true);
   let labelId = $state<string | undefined>(undefined);
 
   setComboboxGroupContext({
@@ -25,12 +29,19 @@
         labelId = id;
       });
     },
+    clearLabelId(id) {
+      untrack(() => {
+        if (labelId === id) {
+          labelId = undefined;
+        }
+      });
+    },
   });
 
   const componentState: Record<string, never> = {};
   const renderProps = $derived([
     {
-      role: 'group',
+      role: store?.grid ? 'rowgroup' : 'group',
       'aria-labelledby': labelId,
     },
     restProps,

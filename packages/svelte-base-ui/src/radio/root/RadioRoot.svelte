@@ -104,11 +104,13 @@
     }
   });
 
-  $effect.pre(() => {
+  $effect(() => {
+    const isDisabled = disabled;
+    const isChecked = checked;
     if (!hiddenInputEl || !groupContext) {
       return;
     }
-    if (disabled && checked) {
+    if (isDisabled && isChecked) {
       groupContext.registerInputRef(null);
       return;
     }

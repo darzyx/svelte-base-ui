@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
@@ -10,13 +11,15 @@
   import { useFloatingTree } from '../../floating/index.js';
   import {
     setMenuRadioItemContext,
-    useMenuFilterContext,
     useMenuRadioGroupContext,
     useMenuRootContext,
   } from '../MenuContext.svelte.js';
+  import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
+  import { createFilterItem } from '../filter/createFilterItem.svelte.js';
   import type { MenuRadioItemProps, MenuRadioItemState } from '../types.js';
 
   let {
+    id: idProp,
     value,
     label: labelProp,
     disabled: disabledProp = false,
@@ -31,25 +34,27 @@
   }: MenuRadioItemProps = $props();
 
   const generatedId = $props.id();
+  const id = $derived(idProp ?? generatedId);
   const store = useMenuRootContext();
   const radioGroup = useMenuRadioGroupContext();
   const floatingTree = useFloatingTree();
-  const filterCtx = useMenuFilterContext(true);
+
+  const runtime = useMenuFilterRuntime(true);
+  const itemFilterRuntime =
+    runtime && store.virtualFocus && runtime.store === store ? runtime : null;
+  const filterItem = createFilterItem({
+    runtime: itemFilterRuntime,
+    getLabel: () => labelProp,
+  });
 
   let itemElement = $state.raw<HTMLElement | null>(null);
 
   const checked = $derived(defaultItemEquality(value, radioGroup.value));
   const disabled = $derived(disabledProp || radioGroup.disabled || store.disabled);
   const highlighted = $derived(store.isHighlighted(itemElement));
-  const resolvedLabel = $derived(labelProp ?? itemElement?.textContent?.trim() ?? '');
-  const visible = $derived(filterCtx ? filterCtx.matchesLabel(resolvedLabel) : true);
+  const ariaSelected = $derived(store.getWebkitAriaSelected(highlighted));
 
   const transition = createTransitionStatus(() => checked);
-
-  $effect(() => {
-    if (!filterCtx) return undefined;
-    return filterCtx.registerMatch(generatedId, visible);
-  });
 
   setMenuRadioItemContext({
     get checked() {
@@ -85,22 +90,52 @@
     }
   }
 
-  function onmousemove(): void {
+  function onmousedown(event: MouseEvent): void {
+    if (store.virtualFocus) {
+      event.preventDefault();
+    }
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key === ' ' && store.isTyping) {
+      event.preventDefault();
+    }
+  }
+
+  function onkeyup(event: KeyboardEvent): void {
+    if (event.key === ' ' && store.isTyping) {
+      event.preventDefault();
+    }
+  }
+
+  function onmousemove(event: MouseEvent): void {
     if (!disabled && store.highlightItemOnHover && itemElement) {
+      store.pointerModality = true;
       if (store.highlightedElement !== itemElement) {
-        store.setHighlightedElement(itemElement, true);
+        store.setHighlightedElement(
+          itemElement,
+          !store.virtualFocus,
+          false,
+          REASONS.pointer,
+          event,
+        );
       }
     }
   }
 
-  function onmouseleave(): void {
+  function onmouseleave(event: MouseEvent): void {
+    if (!store.resetOnPointerLeave || !store.pointerModality) return;
     if (itemElement && store.highlightedElement === itemElement) {
-      store.setHighlightedElement(null, false);
+      store.setHighlightedElement(null, false, false, REASONS.pointer, event);
     }
   }
 
   function onfocus(): void {
-    if (!disabled && itemElement) {
+    if (
+      itemElement &&
+      !itemElement.hasAttribute('disabled') &&
+      store.highlightedElement !== itemElement
+    ) {
       store.setHighlightedElement(itemElement, false);
     }
   }
@@ -109,13 +144,16 @@
     untrack(() => {
       itemElement = node;
     });
+    const unregisterFilter = filterItem.trackElement(node);
     const unregister = store.registerItem({
       element: node,
       getLabel: () => labelProp ?? node.textContent?.trim() ?? '',
-      isDisabled: () => disabled || !visible,
+      isDisabled: () => disabled,
+      isNativelyDisabled: () => node.hasAttribute('disabled'),
     });
     const cleanupButton = button.buttonAttachment(node);
     return () => {
+      unregisterFilter();
       unregister();
       cleanupButton?.();
       untrack(() => {
@@ -126,6 +164,12 @@
     };
   };
 
+  const radioItemMapping: StateAttributesMapping<MenuRadioItemState> = {
+    checked(value) {
+      return value ? { 'data-checked': '' } : { 'data-unchecked': '' };
+    },
+  };
+
   const componentState = $derived<MenuRadioItemState>({
     checked,
     disabled,
@@ -134,12 +178,16 @@
 
   const renderProps = $derived([
     {
+      id,
       role: 'menuitemradio',
       'aria-checked': checked ? 'true' : 'false',
       'aria-disabled': disabled ? 'true' : undefined,
-      tabindex: highlighted ? 0 : -1,
-      hidden: !visible ? true : undefined,
+      'aria-selected': ariaSelected,
+      tabindex: !store.virtualFocus && store.open && highlighted ? 0 : -1,
       onclick,
+      onmousedown,
+      onkeydown,
+      onkeyup,
       onmousemove,
       onmouseleave,
       onfocus,
@@ -149,15 +197,18 @@
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={itemAttachment}
-  props={renderProps}
->
-  {@render children?.()}
-</Render>
+{#if filterItem.visible}
+  <Render
+    defaultTagName="div"
+    {render}
+    state={componentState}
+    stateAttributesMapping={radioItemMapping}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={itemAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+{/if}

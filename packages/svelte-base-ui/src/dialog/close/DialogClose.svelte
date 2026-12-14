@@ -2,9 +2,16 @@
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { REASONS } from '../../internals/reasons.js';
   import { useDialogRootContext } from '../root/DialogRootContext.svelte.js';
-  import type { DialogCloseProps } from '../types.js';
+  import type { DialogCloseProps, DialogCloseState } from '../types.js';
+
+  const closeMapping: StateAttributesMapping<DialogCloseState> = {
+    disabled(value) {
+      return value ? { 'data-disabled': '' } : null;
+    },
+  };
 
   let {
     nativeButton = true,
@@ -24,10 +31,14 @@
     native: () => nativeButton,
   });
 
+  const componentState = $derived<DialogCloseState>({
+    disabled,
+  });
+
   const renderProps = $derived([
     {
       onclick(event: MouseEvent) {
-        if (disabled) return;
+        if (disabled || !store.open) return;
         store.setOpen(false, createChangeEventDetails(REASONS.closePress, event));
       },
     },
@@ -39,7 +50,8 @@
 <Render
   defaultTagName="button"
   {render}
-  state={{}}
+  state={componentState}
+  stateAttributesMapping={closeMapping}
   class={classProp}
   style={styleProp}
   bind:ref

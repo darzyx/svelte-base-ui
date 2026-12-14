@@ -38,8 +38,11 @@
 
   const store = useTooltipRootContext();
   const portalContext = usePopupPortalContext();
+  if (!portalContext) {
+    throw new Error('Base UI: <Tooltip.Portal> is missing.');
+  }
   const nodeId = useFloatingParentNodeId();
-  const keepMounted = $derived(portalContext?.keepMounted ?? false);
+  const keepMounted = $derived(portalContext.keepMounted);
 
   const positioning = createAnchorPositioning({
     floatingRootContext: store.floatingRootContext,
@@ -101,7 +104,7 @@
     side: positioning.side,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
-    instant: store.instantType,
+    instant: store.trackCursorAxis !== 'none' ? 'tracking-cursor' : store.instantType,
   });
 
   const renderProps = $derived([

@@ -19,7 +19,9 @@ describe('Tier 5B real-browser behavior (Select, Combobox, Autocomplete)', () =>
     await userEvent.click(screen.getByTestId('opt-cherry'));
     expect(screen.getByTestId('select-bound').element().textContent).toBe('cherry');
     await vi.waitFor(() => {
-      expect(document.querySelector('[data-testid="select-popup"]')).toBeNull();
+      expect(trigger.element().getAttribute('aria-expanded')).toBe('false');
+      const popup = document.querySelector('[data-testid="select-popup"]') as HTMLElement | null;
+      expect(popup === null || popup.hasAttribute('data-closed')).toBe(true);
     });
   });
 

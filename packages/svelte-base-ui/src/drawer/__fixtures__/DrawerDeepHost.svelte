@@ -40,7 +40,10 @@
     <Drawer.Portal>
       <Drawer.Backdrop data-testid="drawer-backdrop" />
       <Drawer.Viewport data-testid="drawer-viewport">
-        <Drawer.Popup data-testid="drawer-popup" style="width: 320px; height: 400px;">
+        <Drawer.Popup
+          data-testid="drawer-popup"
+          style="position: fixed; top: 0; left: 0; z-index: 1; width: 320px; height: 400px;"
+        >
           <Drawer.Content data-testid="drawer-content">
             <Drawer.Title data-testid="drawer-title">Drawer</Drawer.Title>
             <Drawer.Close data-testid="drawer-close">Close</Drawer.Close>

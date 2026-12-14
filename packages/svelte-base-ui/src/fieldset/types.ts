@@ -9,7 +9,9 @@ export interface FieldsetRootProps
   disabled?: boolean | undefined;
 }
 
-export interface FieldsetLegendState {}
+export interface FieldsetLegendState {
+  disabled: boolean;
+}
 
 export interface FieldsetLegendProps
   extends BaseUIComponentProps<'div', FieldsetLegendState, HTMLDivElement> {}

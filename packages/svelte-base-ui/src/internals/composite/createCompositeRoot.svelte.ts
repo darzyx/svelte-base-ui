@@ -4,8 +4,10 @@ import {
   ARROW_LEFT,
   ARROW_RIGHT,
   ARROW_UP,
+  COMPOSITE_KEYS,
   END,
   HOME,
+  MODIFIER_KEYS,
   findNonDisabledListIndex,
   getMaxListIndex,
   getMinListIndex,
@@ -13,10 +15,11 @@ import {
   isListIndexDisabled,
   isNativeInput,
   scrollIntoViewIfNeeded,
-  stopEvent,
   type DisabledIndices,
   type ModifierKey,
 } from './composite.js';
+import { isElementDisabled } from '../../utils/isElementDisabled.js';
+import { getTarget } from '../../utils/shadowDom.js';
 import { ACTIVE_COMPOSITE_ITEM } from './constants.js';
 import {
   CompositeHighlightStore,
@@ -63,6 +66,13 @@ function getFallbackIndex(
   elements: ReadonlyArray<HTMLElement>,
   disabledIndices?: DisabledIndices,
 ): number {
+  const activeIndex = elements.findIndex(
+    (el, i) =>
+      el.hasAttribute(ACTIVE_COMPOSITE_ITEM) && !isListIndexDisabled(elements, i, disabledIndices),
+  );
+  if (activeIndex !== -1) {
+    return activeIndex;
+  }
   const firstEnabled = findNonDisabledListIndex(elements, { disabledIndices });
   return isIndexOutOfListBounds(elements, firstEnabled) ? 0 : firstEnabled;
 }
@@ -133,9 +143,7 @@ export function createCompositeRoot<Metadata = any>(
           const fallback = getFallbackIndex(sorted, disabledIndices);
           highlightedElement = sorted[fallback] ?? null;
           store.setHighlighted(fallback, highlightedElement);
-          if (controlled === undefined) {
-            untrack(() => options.onHighlightedIndexChange?.(fallback));
-          }
+          untrack(() => options.onHighlightedIndexChange?.(fallback));
         } else {
           highlightedElement = replacement;
           store.setHighlighted(currentIdx, replacement);
@@ -143,9 +151,7 @@ export function createCompositeRoot<Metadata = any>(
       } else if (nextIdx !== currentIdx) {
         highlightedElement = sorted[nextIdx] ?? null;
         store.setHighlighted(nextIdx, highlightedElement);
-        if (controlled === undefined) {
-          untrack(() => options.onHighlightedIndexChange?.(nextIdx));
-        }
+        untrack(() => options.onHighlightedIndexChange?.(nextIdx));
       } else {
         store.setHighlighted(currentIdx, sorted[currentIdx] ?? null);
       }
@@ -159,15 +165,13 @@ export function createCompositeRoot<Metadata = any>(
     if (activeIdx !== -1) {
       highlightedElement = sorted[activeIdx] ?? null;
       store.setHighlighted(activeIdx, highlightedElement);
-      if (controlled === undefined) {
-        untrack(() => options.onHighlightedIndexChange?.(activeIdx));
-      }
+      untrack(() => options.onHighlightedIndexChange?.(activeIdx));
     } else if (isListIndexDisabled(sorted, currentIdx, disabledIndices)) {
       const firstEnabled = findNonDisabledListIndex(sorted, { disabledIndices });
       const resolved = isIndexOutOfListBounds(sorted, firstEnabled) ? currentIdx : firstEnabled;
       highlightedElement = sorted[resolved] ?? null;
       store.setHighlighted(resolved, highlightedElement);
-      if (controlled === undefined && resolved !== currentIdx) {
+      if (resolved !== currentIdx) {
         untrack(() => options.onHighlightedIndexChange?.(resolved));
       }
     } else {
@@ -185,6 +189,40 @@ export function createCompositeRoot<Metadata = any>(
       });
     }
   }
+
+  // Re-sort when DOM subtrees reorder without unmounting items (e.g. keyed group swaps)
+  $effect(() => {
+    const root = options.getRootElement?.();
+    if (!root || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      scheduleFlush();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  });
+
+  // Re-validate tab stop when disabledIndices resolves after initial mount
+  $effect.pre(() => {
+    const disabledIndices = options.disabledIndices?.();
+    const controlled = options.highlightedIndex?.();
+    if (disabledIndices == null || controlled != null || !hasSetDefaultIndex) {
+      return;
+    }
+    const elements = orderedElements;
+    const currentIdx = store.highlightedIndex;
+    if (elements.length > 0 && isListIndexDisabled(elements, currentIdx, disabledIndices)) {
+      const firstEnabled = findNonDisabledListIndex(elements, { disabledIndices });
+      if (!isIndexOutOfListBounds(elements, firstEnabled)) {
+        highlightedElement = elements[firstEnabled] ?? null;
+        store.setHighlighted(firstEnabled, highlightedElement);
+        untrack(() => options.onHighlightedIndexChange?.(firstEnabled));
+      }
+    }
+  });
 
   // Sync controlled highlightedIndex if provided
   $effect.pre(() => {
@@ -232,50 +270,83 @@ export function createCompositeRoot<Metadata = any>(
     return indexMap.get(element) ?? -1;
   }
 
+  function isModifierKeySet(event: KeyboardEvent, ignoredModifierKeys: readonly ModifierKey[]): boolean {
+    for (const key of MODIFIER_KEYS) {
+      if (ignoredModifierKeys.includes(key)) {
+        continue;
+      }
+      if (event.getModifierState?.(key)) {
+        return true;
+      }
+      if (key === 'Shift' && event.shiftKey) return true;
+      if (key === 'Control' && event.ctrlKey) return true;
+      if (key === 'Alt' && event.altKey) return true;
+      if (key === 'Meta' && event.metaKey) return true;
+    }
+    return false;
+  }
+
+  function handleFocusIn(event: FocusEvent): void {
+    const target = getTarget(event);
+    if (target == null || !isNativeInput(target)) {
+      return;
+    }
+    target.setSelectionRange(0, target.value.length);
+  }
+
   function handleKeyDown(event: BaseUIEvent<KeyboardEvent>): void {
+    const enableHomeAndEndKeys = options.enableHomeAndEndKeys?.() ?? false;
+    const isHomeOrEnd = event.key === HOME || event.key === END;
+    if (!COMPOSITE_KEYS.has(event.key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
+      return;
+    }
+
+    const modifierKeys = options.modifierKeys?.() ?? [];
+    if (isModifierKeySet(event, modifierKeys)) {
+      return;
+    }
+
     flushOrderIfDirty();
 
     const orientation = options.orientation?.() ?? 'both';
     const grid = options.grid?.();
     const loopFocus = options.loopFocus?.() ?? true;
-    const enableHomeAndEndKeys = options.enableHomeAndEndKeys?.() ?? false;
-    const stopPropagation = options.stopEventPropagation?.() ?? false;
-    const modifierKeys = options.modifierKeys?.() ?? [];
+    const stopPropagation = options.stopEventPropagation?.() ?? true;
     const disabledIndices = options.disabledIndices?.();
 
     const list = orderedElements;
     if (list.length === 0) return;
 
-    const disallowedModifiers = ['Shift', 'Control', 'Alt', 'Meta'].filter(
-      (k) => !modifierKeys.includes(k as ModifierKey),
-    );
-    if (disallowedModifiers.some((k) => event.getModifierState?.(k))) {
-      return;
-    }
-
     const isRtl = dir.current === 'rtl';
     const horizontalForwardKey = isRtl ? ARROW_LEFT : ARROW_RIGHT;
     const horizontalBackwardKey = isRtl ? ARROW_RIGHT : ARROW_LEFT;
+    const forwardKey = orientation === 'vertical' ? ARROW_DOWN : horizontalForwardKey;
+    const backwardKey = orientation === 'vertical' ? ARROW_UP : horizontalBackwardKey;
     const currentIndex = options.highlightedIndex?.() ?? store.highlightedIndex;
 
-    const target = event.target as EventTarget | null;
-    if (target && isNativeInput(target) && (event.key === ARROW_LEFT || event.key === ARROW_RIGHT)) {
-      const input = target;
-      const len = input.value.length;
-      if (event.key === ARROW_LEFT && (input.selectionStart ?? 0) > 0) return;
-      if (event.key === ARROW_RIGHT && (input.selectionEnd ?? 0) < len) return;
+    const target = getTarget(event);
+    if (target != null && isNativeInput(target) && !isElementDisabled(target)) {
+      const selectionStart = target.selectionStart;
+      const selectionEnd = target.selectionEnd;
+      const textContent = target.value;
+      if (selectionStart == null || event.shiftKey || selectionStart !== selectionEnd) {
+        return;
+      }
+      if (event.key !== backwardKey && selectionStart < textContent.length) {
+        return;
+      }
+      if (event.key !== forwardKey && selectionStart > 0) {
+        return;
+      }
     }
 
     const minIndex = getMinListIndex(list, disabledIndices);
     const maxIndex = getMaxListIndex(list, disabledIndices);
 
     let nextIndex = currentIndex;
+    let gridHandledLoop = false;
 
-    if (event.key === HOME && enableHomeAndEndKeys) {
-      if (!isIndexOutOfListBounds(list, minIndex)) nextIndex = minIndex;
-    } else if (event.key === END && enableHomeAndEndKeys) {
-      if (!isIndexOutOfListBounds(list, maxIndex)) nextIndex = maxIndex;
-    } else if (grid) {
+    if (grid != null) {
       nextIndex = grid({
         event,
         elements: list,
@@ -285,65 +356,56 @@ export function createCompositeRoot<Metadata = any>(
         orientation,
         loopFocus,
         onLoop: options.onLoop
-          ? (e, prev, next) => options.onLoop!(e, prev, next, list)
+          ? (e, prev, next) => {
+              gridHandledLoop = true;
+              return options.onLoop!(e, prev, next, list);
+            }
           : undefined,
         disabledIndices,
         rtl: isRtl,
       });
-    } else {
-      const isHorizontal = orientation === 'horizontal' || orientation === 'both';
-      const isVertical = orientation === 'vertical' || orientation === 'both';
+    }
 
-      const stepForward = () => {
-        let candidate = findNonDisabledListIndex(list, {
-          startingIndex: currentIndex,
-          disabledIndices,
-        });
-        if (isIndexOutOfListBounds(list, candidate) && loopFocus) {
-          candidate = minIndex;
-          if (options.onLoop) {
-            candidate = options.onLoop(event, currentIndex, candidate, list);
-          }
-        }
-        if (!isIndexOutOfListBounds(list, candidate)) {
-          nextIndex = candidate;
-        }
-      };
+    const isForwardKey =
+      (orientation !== 'vertical' && event.key === horizontalForwardKey) ||
+      (orientation !== 'horizontal' && event.key === ARROW_DOWN);
+    const isBackwardKey =
+      (orientation !== 'vertical' && event.key === horizontalBackwardKey) ||
+      (orientation !== 'horizontal' && event.key === ARROW_UP);
 
-      const stepBackward = () => {
-        let candidate = findNonDisabledListIndex(list, {
-          startingIndex: currentIndex,
-          decrement: true,
-          disabledIndices,
-        });
-        if (isIndexOutOfListBounds(list, candidate) && loopFocus) {
-          candidate = maxIndex;
-          if (options.onLoop) {
-            candidate = options.onLoop(event, currentIndex, candidate, list);
-          }
-        }
-        if (!isIndexOutOfListBounds(list, candidate)) {
-          nextIndex = candidate;
-        }
-      };
+    if (enableHomeAndEndKeys) {
+      if (event.key === HOME) {
+        nextIndex = minIndex;
+      } else if (event.key === END) {
+        nextIndex = maxIndex;
+      }
+    }
 
-      if (isHorizontal && event.key === horizontalForwardKey) {
-        stepForward();
-      } else if (isHorizontal && event.key === horizontalBackwardKey) {
-        stepBackward();
-      } else if (isVertical && event.key === ARROW_DOWN) {
-        stepForward();
-      } else if (isVertical && event.key === ARROW_UP) {
-        stepBackward();
+    if (!gridHandledLoop && nextIndex === currentIndex && (isForwardKey || isBackwardKey)) {
+      if (loopFocus && nextIndex === maxIndex && isForwardKey) {
+        nextIndex = minIndex;
+        if (options.onLoop) {
+          nextIndex = options.onLoop(event, currentIndex, nextIndex, list);
+        }
+      } else if (loopFocus && nextIndex === minIndex && isBackwardKey) {
+        nextIndex = maxIndex;
+        if (options.onLoop) {
+          nextIndex = options.onLoop(event, currentIndex, nextIndex, list);
+        }
       } else {
-        return;
+        nextIndex = findNonDisabledListIndex(list, {
+          startingIndex: nextIndex,
+          decrement: isBackwardKey,
+          disabledIndices,
+        });
       }
     }
 
     if (nextIndex !== currentIndex && !isIndexOutOfListBounds(list, nextIndex)) {
       if (stopPropagation) {
-        stopEvent(event);
-      } else {
+        event.stopPropagation();
+      }
+      if (grid != null || isHomeOrEnd || isForwardKey || isBackwardKey) {
         event.preventDefault();
       }
       applyHighlight(nextIndex, true);
@@ -379,6 +441,7 @@ export function createCompositeRoot<Metadata = any>(
     context: contextValue,
     store,
     props: {
+      onfocusin: handleFocusIn,
       onkeydown: handleKeyDown,
     },
   };

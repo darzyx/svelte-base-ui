@@ -30,7 +30,12 @@ export function setAccordionRootContext<Value = any>(
 }
 
 export function useAccordionRootContext(): AccordionRootContextValue {
-  const ctx = getAccordionRootInternal();
+  let ctx: AccordionRootContextValue | undefined;
+  try {
+    ctx = getAccordionRootInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
     throw new Error(
       'Base UI: AccordionRootContext is missing. Accordion parts must be placed within <Accordion.Root>.',

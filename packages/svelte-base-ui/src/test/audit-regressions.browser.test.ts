@@ -110,18 +110,30 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
       .toBeGreaterThanOrEqual(100);
 
     // Switch to wide panel -> must animate through an intermediate width before reaching 360px
+    let sawIntermediateWidth = false;
+    let sampling = true;
+    const sampleWidth = () => {
+      if (!sampling) return;
+      const w = popup.element().getBoundingClientRect().width;
+      if (w > narrowWidth + 5 && w < 355) {
+        sawIntermediateWidth = true;
+      }
+      if (!sawIntermediateWidth) {
+        requestAnimationFrame(sampleWidth);
+      }
+    };
+    requestAnimationFrame(sampleWidth);
+
     await wideTrigger.click();
     await expect.element(screen.getByTestId('nav-link-wide')).toBeVisible();
 
-    await expect
-      .poll(
-        () => {
-          const w = popup.element().getBoundingClientRect().width;
-          return w > narrowWidth + 5 && w < 355;
-        },
-        { interval: 16 },
-      )
-      .toBe(true);
+    try {
+      await expect
+        .poll(() => sawIntermediateWidth, { interval: 16 })
+        .toBe(true);
+    } finally {
+      sampling = false;
+    }
 
     await expect
       .poll(() => popup.element().getBoundingClientRect().width)

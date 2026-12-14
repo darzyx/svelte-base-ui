@@ -2,8 +2,22 @@ import { getContext, setContext } from 'svelte';
 import type { StateAttributesMapping } from '../internals/getStateAttributesProps.js';
 import type {
   NumberFieldChangeEventReason,
+  NumberFieldRootChangeEventDetails,
+  NumberFieldRootCommitEventDetails,
   NumberFieldRootState,
 } from './types.js';
+
+export type EventWithOptionalKeyState = {
+  altKey?: boolean | undefined;
+  shiftKey?: boolean | undefined;
+};
+
+export interface IncrementValueParameters {
+  direction: 1 | -1;
+  currentValue?: number | null | undefined;
+  event?: Event | undefined;
+  reason: NumberFieldChangeEventReason;
+}
 
 export const numberFieldStateAttributesMapping: StateAttributesMapping<NumberFieldRootState> = {
   value: () => null,
@@ -41,11 +55,16 @@ export const numberFieldStateAttributesMapping: StateAttributesMapping<NumberFie
 
 export interface NumberFieldContextValue {
   readonly id: string;
+  readonly name: string | undefined;
+  readonly nameProp: string | undefined;
   readonly value: number | null;
+  readonly valueRef: { current: number | null };
   readonly inputValue: string;
   readonly inputMode: 'numeric' | 'decimal' | 'text';
   readonly min: number | undefined;
   readonly max: number | undefined;
+  readonly minWithDefault: number;
+  readonly maxWithDefault: number;
   readonly step: number;
   readonly smallStep: number;
   readonly largeStep: number;
@@ -60,39 +79,18 @@ export interface NumberFieldContextValue {
   readonly isScrubbing: boolean;
   readonly state: NumberFieldRootState;
   readonly inputElement: HTMLInputElement | null;
-  readonly scrubCursorPosition: { x: number; y: number } | null;
-  readonly scrubDirection: 'horizontal' | 'vertical';
   allowInputSync: boolean;
   lastChangedValue: number | null;
   hasPendingCommit: boolean;
+  getStepAmount(event?: EventWithOptionalKeyState): number;
+  getAllowedNonNumericKeys(): Set<string>;
   focusInput(): void;
   setInputElement(el: HTMLInputElement | null): void;
   setInputValue(val: string): void;
-  setScrubbing(val: boolean): void;
-  setScrubCursorPosition(pos: { x: number; y: number } | null): void;
-  setScrubDirection(dir: 'horizontal' | 'vertical'): void;
-  incrementValue(
-    amount: number,
-    options: {
-      direction: 1 | -1;
-      reason: NumberFieldChangeEventReason;
-      event?: Event;
-      commit?: boolean;
-    },
-  ): boolean;
-  setValue(
-    nextValue: number | null,
-    options: {
-      reason: NumberFieldChangeEventReason;
-      event?: Event;
-      direction?: 1 | -1;
-      commit?: boolean;
-    },
-  ): { applied: boolean; canceled: boolean; value: number | null };
-  commitCurrentValue(reason: NumberFieldChangeEventReason, event?: Event): void;
-  syncInputFromValue(): void;
-  markTouched(): void;
-  setFocused(val: boolean): void;
+  setIsScrubbing(val: boolean): void;
+  incrementValue(amount: number, params: IncrementValueParameters): boolean;
+  setValue(unvalidatedValue: number | null, details: NumberFieldRootChangeEventDetails): boolean;
+  onValueCommitted(nextValue: number | null, eventDetails: NumberFieldRootCommitEventDetails): void;
 }
 
 const NUMBER_FIELD_KEY = Symbol('BaseUINumberFieldContext');
@@ -104,7 +102,9 @@ export function setNumberFieldContext(value: NumberFieldContextValue): void {
 export function useNumberFieldContext(): NumberFieldContextValue {
   const ctx = getContext<NumberFieldContextValue | undefined>(NUMBER_FIELD_KEY);
   if (!ctx) {
-    throw new Error('Base UI: NumberField parts must be rendered inside <NumberField.Root>.');
+    throw new Error(
+      'Base UI: NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
+    );
   }
   return ctx;
 }

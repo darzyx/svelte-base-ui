@@ -125,7 +125,7 @@ describe('<Menu />', () => {
 
   it('updates highlight cleanly with ArrowDown/ArrowUp without highlighting siblings', async () => {
     render(MenuRegressionHost, { mode: 'menu-basic' });
-    await fireEvent.click(screen.getByTestId('trigger'));
+    await fireEvent.click(screen.getByTestId('trigger'), { detail: 1 });
     const popup = screen.getByTestId('popup');
 
     await fireEvent.keyDown(popup, { key: 'ArrowDown' });
@@ -263,8 +263,8 @@ describe('<Menu />', () => {
 
       await fireEvent.input(input, { target: { value: 'Pas' } });
       await tick();
-      expect(screen.getByTestId('f-item-Paste')).not.toHaveAttribute('hidden');
-      expect(screen.getByTestId('f-item-Cut')).toHaveAttribute('hidden');
+      expect(screen.getByTestId('f-item-Paste')).toBeTruthy();
+      expect(screen.queryByTestId('f-item-Cut')).toBeNull();
 
       await fireEvent.input(input, { target: { value: 'zzz' } });
       await tick();
@@ -273,7 +273,7 @@ describe('<Menu />', () => {
       await fireEvent.click(screen.getByTestId('f-clear'));
       await tick();
       expect(input.value).toBe('');
-      expect(screen.getByTestId('f-item-Cut')).not.toHaveAttribute('hidden');
+      expect(screen.getByTestId('f-item-Cut')).toBeTruthy();
     });
   });
 });

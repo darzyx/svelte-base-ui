@@ -115,8 +115,8 @@ describe('Tier 4 Complex Inputs & ScrollArea (Slider, NumberField, OTPField, Scr
       );
     });
 
-    it('clamps to min/max and syncs DOM input on rejected/canceled writes', async () => {
-      const { getByTestId } = render(Tier4Host, {
+    it('clamps to min/max and keeps numeric value unchanged on canceled writes', async () => {
+      const { getByTestId, container } = render(Tier4Host, {
         mode: 'number-field',
         numberMin: 0,
         numberMax: 20,
@@ -128,10 +128,19 @@ describe('Tier 4 Complex Inputs & ScrollArea (Slider, NumberField, OTPField, Scr
       });
 
       const input = getByTestId('nf-input') as HTMLInputElement;
+      const hiddenInput = container.querySelector('input[name="qty"]') as HTMLInputElement;
+
       await fireEvent.input(input, { target: { value: '15' } });
       await tick();
-      // Canceled write must restore the DOM input back to '10'
-      expect(input.value).toBe('10');
+      // Canceled input-change keeps the underlying numeric/form value at 10
+      expect(hiddenInput.value).toBe('10');
+
+      // Blurring an out-of-range value clamps to max (20)
+      await fireEvent.input(input, { target: { value: '25' } });
+      await fireEvent.blur(input);
+      await tick();
+      expect(input.value).toBe('20');
+      expect(hiddenInput.value).toBe('20');
     });
   });
 

@@ -1,7 +1,45 @@
 import type { ItemEqualityComparer } from '../../internals/itemEquality.js';
 import { stringifyAsLabel } from '../../internals/serializeValue.js';
+import { error } from '../../utils/log.js';
 
 export type ComboboxPrimitiveValue = string | number | bigint | boolean;
+
+type RemoveIndexSignature<Type> = {
+  [Key in keyof Type as string extends Key
+    ? never
+    : number extends Key
+      ? never
+      : symbol extends Key
+        ? never
+        : Key]: Type[Key];
+};
+
+/** Whether any constituent of `Item` explicitly declares an `items` field that may be an array. */
+type HasGroupShape<Item> = Item extends object
+  ? 'items' extends keyof RemoveIndexSignature<Item>
+    ? [Extract<NonNullable<Item['items']>, ReadonlyArray<unknown>>] extends [never]
+      ? never[] extends NonNullable<Item['items']>
+        ? true
+        : never
+      : true
+    : never
+  : never;
+
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+type GroupShapedItemsError =
+  'Base UI: items passed to createItems() cannot have an `items` array property because it marks a group. Rename the field or cast the data.';
+
+type RejectGroupShapedItems<Item> =
+  IsAny<Item> extends true
+    ? unknown
+    : true extends HasGroupShape<Item>
+      ? GroupShapedItemsError
+      : unknown;
+
+type ComboboxItemsData<Item> =
+  | (Extract<Item, { items: ReadonlyArray<unknown> }> extends never ? readonly Item[] : never)
+  | readonly { readonly items: readonly Item[] }[];
 
 export interface ComboboxItemCollection<
   Item = any,
@@ -12,6 +50,7 @@ export interface ComboboxItemCollection<
   readonly value: (item: Item) => Value;
   readonly itemLabel: (item: Item) => string;
   hasValue(itemValue: Value, isEqual: ItemEqualityComparer<Value>): boolean;
+  findItem(itemValue: Value, isEqual: ItemEqualityComparer<Value>): Item | undefined;
   label(
     itemValue: Value,
     isEqual: ItemEqualityComparer<Value>,
@@ -65,12 +104,28 @@ export function flattenLeafItems<Item>(
   return result;
 }
 
+export function findCollectionItem<Item, Value>(
+  map: Map<Value, Item>,
+  itemValue: Value,
+  isEqual: ItemEqualityComparer<Value>,
+): Item | undefined {
+  if (map.has(itemValue)) {
+    return map.get(itemValue);
+  }
+  for (const [k, item] of map.entries()) {
+    if (isEqual(k, itemValue)) {
+      return item;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Creates a lazily indexed collection for `<Combobox.Root items={...}>`.
  * Matches upstream Base UI v1.9.0 `Combobox.createItems()`.
  */
 export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
-  data: readonly Item[] | readonly { readonly items: readonly Item[] }[] | undefined,
+  data: (ComboboxItemsData<Item> & RejectGroupShapedItems<Item>) | undefined,
   options: CreateComboboxItemsOptions<Item, Value>,
 ): ComboboxItemCollection<Item, Value> {
   const { getValue, getLabel } = options;
@@ -79,28 +134,22 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
   function ensureDerived(): Map<Value, Item> {
     if (valueToItem === null) {
       const derived = new Map<Value, Item>();
-      for (const item of flattenLeafItems(data)) {
+      for (const item of flattenLeafItems(data as readonly Item[] | undefined)) {
         if (item == null) continue;
         const derivedValue = getValue(item);
         if (!derived.has(derivedValue)) {
           derived.set(derivedValue, item);
+        } else {
+          error(
+            `Two items passed to createItems() derived the value ${String(derivedValue)}, so selection and label ` +
+              'resolution cannot tell them apart: the first item wins the label and every item ' +
+              'carrying the value renders as selected. Return a unique value from `getValue`.',
+          );
         }
       }
       valueToItem = derived;
     }
     return valueToItem;
-  }
-
-  function findItem(
-    map: Map<Value, Item>,
-    itemValue: Value,
-    isEqual: ItemEqualityComparer<Value>,
-  ): Item | undefined {
-    if (map.has(itemValue)) return map.get(itemValue);
-    for (const [k, item] of map.entries()) {
-      if (isEqual(k, itemValue)) return item;
-    }
-    return undefined;
   }
 
   function value(item: Item): Value {
@@ -110,14 +159,17 @@ export function createComboboxItems<Item, Value extends ComboboxPrimitiveValue>(
 
   return {
     __isComboboxItemCollection: true,
-    data,
+    data: data as readonly Item[] | readonly { readonly items: readonly Item[] }[] | undefined,
     value,
     itemLabel: getLabel,
     hasValue(itemValue, isEqual) {
-      return findItem(ensureDerived(), itemValue, isEqual) !== undefined;
+      return findCollectionItem(ensureDerived(), itemValue, isEqual) !== undefined;
+    },
+    findItem(itemValue, isEqual) {
+      return findCollectionItem(ensureDerived(), itemValue, isEqual);
     },
     label(itemValue, isEqual, fallback) {
-      const item = findItem(ensureDerived(), itemValue, isEqual);
+      const item = findCollectionItem(ensureDerived(), itemValue, isEqual);
       if (item !== undefined) return getLabel(item);
       return stringifyAsLabel(itemValue, fallback);
     },

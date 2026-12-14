@@ -83,6 +83,7 @@ describe('<Toast />', () => {
     expect(toastEl).not.toBeNull();
 
     await fireEvent.pointerDown(toastEl, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    await fireEvent.pointerMove(toastEl, { pointerId: 1, clientX: 11, clientY: 10 });
     await fireEvent.pointerMove(toastEl, { pointerId: 1, clientX: 90, clientY: 10 });
     expect(toastEl).toHaveAttribute('data-swiping', '');
     await fireEvent.pointerUp(toastEl, { pointerId: 1, clientX: 90, clientY: 10 });

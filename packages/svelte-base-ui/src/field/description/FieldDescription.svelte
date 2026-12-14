@@ -3,6 +3,7 @@
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
+  import { useFieldItemContext } from '../item/FieldItemContext.svelte.js';
   import type { FieldDescriptionProps } from '../types.js';
 
   let {
@@ -18,9 +19,18 @@
   const generatedId = $props.id();
   const id = $derived(idProp ?? generatedId);
   const field = useFieldRootContext();
+  const fieldItem = useFieldItemContext();
   const labelable = useLabelableContext();
 
+  const componentState = $derived({
+    ...field.state,
+    disabled: field.disabled || fieldItem.disabled,
+  });
+
   $effect.pre(() => {
+    if (!id) {
+      return undefined;
+    }
     labelable.setMessageIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     return () => {
       labelable.setMessageIds((prev) => prev.filter((item) => item !== id));
@@ -33,7 +43,7 @@
 <Render
   defaultTagName="p"
   {render}
-  state={field.state}
+  state={componentState}
   stateAttributesMapping={fieldValidityMapping}
   class={classProp}
   style={styleProp}

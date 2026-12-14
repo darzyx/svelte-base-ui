@@ -1,4 +1,5 @@
 export * as Select from './index.parts.js';
+export { SelectSeparatorDataAttributes } from './utils.js';
 export type {
   SelectArrowProps,
   SelectArrowState,
@@ -23,6 +24,7 @@ export type {
   SelectPositionerState,
   SelectRootChangeEventDetails,
   SelectRootChangeEventReason,
+  SelectRootOpenChangeEventDetails,
   SelectRootProps,
   SelectScrollArrowProps,
   SelectScrollArrowState,

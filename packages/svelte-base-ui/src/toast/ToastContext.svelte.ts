@@ -15,7 +15,7 @@ export function setToastProviderContext(store: ToastStore): void {
 export function useToastProviderContext(): ToastStore {
   const ctx = getContext<ToastStore | undefined>(TOAST_PROVIDER_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Toast parts and useToastManager() must be used inside <Toast.Provider>.');
+    throw new Error('Base UI: useToastManager must be used within <Toast.Provider>.');
   }
   return ctx;
 }
@@ -24,9 +24,13 @@ export interface ToastRootContextValue {
   readonly toast: ToastObject<any>;
   readonly titleId: string | undefined;
   readonly descriptionId: string | undefined;
-  readonly behind: boolean;
+  readonly visibleIndex: number;
+  readonly expanded: boolean;
   setTitleId: (id: string | undefined) => void;
+  clearTitleId: (id: string | undefined) => void;
   setDescriptionId: (id: string | undefined) => void;
+  clearDescriptionId: (id: string | undefined) => void;
+  recalculateHeight: (flush?: boolean) => void;
 }
 
 export function setToastRootContext(value: ToastRootContextValue): void {
@@ -36,7 +40,9 @@ export function setToastRootContext(value: ToastRootContextValue): void {
 export function useToastRootContext(): ToastRootContextValue {
   const ctx = getContext<ToastRootContextValue | undefined>(TOAST_ROOT_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Toast.Content / Title / Description / Close / Action must be placed inside <Toast.Root>.');
+    throw new Error(
+      'Base UI: ToastRootContext is missing. Toast parts must be used within <Toast.Root>.',
+    );
   }
   return ctx;
 }
@@ -56,7 +62,9 @@ export function setToastPositionerContext(value: ToastPositionerContextValue): v
 export function useToastPositionerContext(): ToastPositionerContextValue {
   const ctx = getContext<ToastPositionerContextValue | undefined>(TOAST_POSITIONER_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Toast.Arrow must be placed inside <Toast.Positioner>.');
+    throw new Error(
+      'Base UI: ToastPositionerContext is missing. ToastPositioner parts must be placed within <Toast.Positioner>.',
+    );
   }
   return ctx;
 }

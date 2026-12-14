@@ -1,20 +1,14 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
-  import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
-  import {
-    useToastProviderContext,
-    useToastRootContext,
-  } from '../ToastContext.svelte.js';
+  import { useToastRootContext } from '../ToastContext.svelte.js';
   import type { ToastContentProps, ToastContentState } from '../types.js';
 
   const contentMapping: StateAttributesMapping<ToastContentState> = {
-    ...transitionStatusMapping,
     expanded(value) {
       return value ? { 'data-expanded': '' } : null;
-    },
-    limited(value) {
-      return value ? { 'data-limited': '' } : null;
     },
     behind(value) {
       return value ? { 'data-behind': '' } : null;
@@ -30,14 +24,32 @@
     ...restProps
   }: ToastContentProps = $props();
 
-  const store = useToastProviderContext();
   const root = useToastRootContext();
 
+  const contentAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      root.recalculateHeight();
+    });
+
+    if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(() => root.recalculateHeight(true));
+    const mutationObserver = new MutationObserver(() => root.recalculateHeight(true));
+
+    resizeObserver.observe(node);
+    mutationObserver.observe(node, { childList: true, subtree: true, characterData: true });
+
+    return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+    };
+  };
+
   const componentState = $derived<ToastContentState>({
-    transitionStatus: root.toast.transitionStatus,
-    expanded: store.expanded,
-    limited: Boolean(root.toast.limited),
-    behind: root.behind,
+    expanded: root.expanded,
+    behind: root.visibleIndex > 0,
   });
 </script>
 
@@ -49,6 +61,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={contentAttachment}
   props={[restProps]}
 >
   {@render children?.()}

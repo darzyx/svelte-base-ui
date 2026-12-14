@@ -7,6 +7,7 @@
     createGenericEventDetails,
   } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { createSetFieldFocused } from '../../internals/field-root-context/index.js';
   import { platform } from '../../utils/platform/index.js';
   import { useDirection } from '../../direction-provider/index.js';
   import {
@@ -35,6 +36,7 @@
 
   const initialRenderIndex = otp.assignRenderIndex();
   let getRegisteredIndex = $state<(() => number) | null>(null);
+  let inputEl = $state.raw<HTMLInputElement | null>(null);
   let composingValue = $state<string | null>(null);
 
   const index = $derived(getRegisteredIndex?.() ?? initialRenderIndex);
@@ -44,18 +46,51 @@
   const inheritedLabel = $derived(externalAriaLabelledBy ?? otp.inputAriaLabelledBy);
   const ariaLabelledBy = $derived(ariaLabel == null ? inheritedLabel : undefined);
 
+  const setFieldFocused = createSetFieldFocused(
+    () => otp.disabled,
+    () => inputEl,
+    (v) => otp.setFocused(v),
+  );
+
+  // Dev warning if `aria-label` is provided on the first slot without an associated label
+  let hasWarnedAriaLabel = false;
+  $effect(() => {
+    if (
+      index !== 0 ||
+      externalAriaLabel == null ||
+      inputEl?.labels?.length ||
+      hasWarnedAriaLabel
+    ) {
+      return;
+    }
+    hasWarnedAriaLabel = true;
+    console.warn(
+      'Base UI: <OTPField.Input> ignores `aria-label` on the first input. Use a `<label>` or `<Field.Label>` to label the OTP field.',
+    );
+  });
+
   const inputAttachment: Attachment<HTMLElement> = (node) => {
-    const reg = otp.registerInput(node as HTMLInputElement);
+    const el = node as HTMLInputElement;
+    const reg = otp.registerInput(el);
     untrack(() => {
+      inputEl = el;
       getRegisteredIndex = reg.getIndex;
     });
     return () => {
       reg.unregister();
       untrack(() => {
+        if (inputEl === el) {
+          inputEl = null;
+        }
         getRegisteredIndex = null;
       });
     };
   };
+
+  function stopEvent(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   function commitValue(
     rawValue: string,
@@ -81,36 +116,59 @@
             removeOTPCharacter(otp.value, index),
             createChangeEventDetails(REASONS.inputClear, event),
           );
-        } else {
+        } else if (slotValue !== '') {
           target.value = slotValue;
           target.select();
+        } else {
+          target.value = '';
         }
       }
       return;
     }
 
     const nextChars = Array.from(nextDigits);
-    const committed = otp.setValue(
-      replaceOTPValue(
-        otp.value,
-        index,
-        nextDigits,
-        otp.length,
-        otp.validationType,
-        otp.normalizeValue,
-      ),
-      createChangeEventDetails(reason, event),
+    const nextValue = replaceOTPValue(
+      otp.value,
+      index,
+      nextDigits,
+      otp.length,
+      otp.validationType,
+      otp.normalizeValue,
     );
+    const committed = otp.setValue(nextValue, createChangeEventDetails(reason, event));
 
     if (committed != null) {
       otp.queueFocusInput(Math.min(index + nextChars.length, otp.length - 1), committed);
     } else {
       target.value = slotValue;
+      if (
+        reason === REASONS.inputChange &&
+        nextValue === otp.value &&
+        index < otp.length - 1
+      ) {
+        otp.focusInput(Math.min(index + nextChars.length, otp.length - 1));
+      }
     }
   }
 
-  function oninput(event: Event): void {
-    if (otp.disabled || otp.readOnly) return;
+  let handledByInput = false;
+
+  function handleValueEvent(event: Event, source: 'input' | 'change'): void {
+    if (source === 'input') {
+      handledByInput = true;
+      queueMicrotask(() => {
+        handledByInput = false;
+      });
+    } else if (handledByInput) {
+      return;
+    }
+
+    if (event.defaultPrevented || otp.disabled || otp.readOnly) {
+      if (otp.disabled || otp.readOnly) {
+        (event.currentTarget as HTMLInputElement).value = composingValue ?? slotValue;
+      }
+      return;
+    }
     const target = event.currentTarget as HTMLInputElement;
     if (composingValue !== null) {
       composingValue = target.value;
@@ -120,8 +178,21 @@
   }
 
   function onpaste(event: ClipboardEvent): void {
-    if (otp.disabled || otp.readOnly) return;
-    const pasted = event.clipboardData?.getData('text') ?? '';
+    if (event.defaultPrevented || otp.disabled || otp.readOnly) {
+      if (otp.disabled || otp.readOnly) {
+        (event.currentTarget as HTMLInputElement).value = composingValue ?? slotValue;
+      }
+      return;
+    }
+    let pasted: string;
+    try {
+      pasted = event.clipboardData?.getData('text/plain') ?? '';
+    } catch {
+      console.warn(
+        'Base UI: <OTPField.Input> could not read clipboard text during paste handling.',
+      );
+      return;
+    }
     event.preventDefault();
     commitValue(pasted, REASONS.inputPaste, event, event.currentTarget as HTMLInputElement);
   }
@@ -132,9 +203,20 @@
     otp.focusInput(index);
   }
 
+  function onfocus(event: FocusEvent): void {
+    if (event.defaultPrevented || otp.disabled) return;
+    setFieldFocused(true);
+    otp.handleInputFocus(index, event);
+  }
+
+  function onblur(event: FocusEvent): void {
+    if (event.defaultPrevented) return;
+    otp.handleInputBlur(event);
+  }
+
   function oncompositionstart(): void {
     // Some Android keyboards report all text as always-composing, so Android keeps
-    // committing through `oninput`.
+    // committing through `oninput`/`onchange`.
     if (!platform.os.android) {
       composingValue = slotValue;
     }
@@ -151,66 +233,75 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || otp.disabled || composingValue !== null) return;
+    const firstIndex = 0;
+    const lastIndex = Math.max(otp.length - 1, firstIndex);
+    const endTargetIndex = Math.min(otp.value.length, lastIndex);
+    const hasBoundaryModifier = (event.ctrlKey || event.metaKey) && !event.altKey;
     const isRtl = direction.current === 'rtl';
     const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
     const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
 
     if (event.key === prevKey) {
-      event.preventDefault();
-      otp.focusInput(index - 1);
+      stopEvent(event);
+      otp.focusInput(hasBoundaryModifier ? firstIndex : Math.max(firstIndex, index - 1));
       return;
     }
     if (event.key === nextKey) {
-      event.preventDefault();
-      if (index < otp.value.length) {
-        otp.focusInput(index + 1);
-      }
+      stopEvent(event);
+      otp.focusInput(hasBoundaryModifier ? endTargetIndex : Math.min(lastIndex, index + 1));
       return;
     }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      otp.focusInput(0);
+    if (event.key === 'Home' || event.key === 'ArrowUp') {
+      stopEvent(event);
+      otp.focusInput(firstIndex);
       return;
     }
-    if (event.key === 'End') {
-      event.preventDefault();
-      otp.focusInput(Math.min(otp.value.length, otp.length - 1));
+    if (event.key === 'End' || event.key === 'ArrowDown') {
+      stopEvent(event);
+      otp.focusInput(endTargetIndex);
       return;
     }
     if (otp.readOnly) return;
 
-    if (event.key === 'Backspace') {
-      event.preventDefault();
-      if (slotValue !== '') {
-        const committed = otp.setValue(
-          removeOTPCharacter(otp.value, index),
-          createChangeEventDetails(REASONS.keyboard, event),
-        );
-        if (committed != null) {
-          otp.queueFocusInput(Math.max(0, index - 1), committed);
-        }
-      } else if (index > 0) {
-        const committed = otp.setValue(
-          removeOTPCharacter(otp.value, index - 1),
-          createChangeEventDetails(REASONS.keyboard, event),
-        );
-        if (committed != null) {
-          otp.queueFocusInput(index - 1, committed);
-        } else {
-          otp.focusInput(index - 1);
-        }
+    function setKeyboardValue(nextValue: string, targetIndex: number): void {
+      const committed = otp.setValue(
+        nextValue,
+        createChangeEventDetails(REASONS.keyboard, event),
+      );
+      if (committed != null) {
+        otp.queueFocusInput(targetIndex, committed);
       }
+    }
+
+    if (event.key === 'Backspace' && hasBoundaryModifier) {
+      stopEvent(event);
+      setKeyboardValue('', firstIndex);
       return;
     }
 
     if (event.key === 'Delete') {
-      event.preventDefault();
-      if (slotValue !== '') {
-        otp.setValue(
-          removeOTPCharacter(otp.value, index),
-          createChangeEventDetails(REASONS.keyboard, event),
-        );
+      stopEvent(event);
+      setKeyboardValue(removeOTPCharacter(otp.value, index), index);
+      return;
+    }
+
+    const target = event.currentTarget as HTMLInputElement;
+    const inputValue = target.value;
+    const fullSelection = target.selectionStart === 0 && target.selectionEnd === inputValue.length;
+
+    if (event.key.length === 1 && fullSelection && slotValue === event.key) {
+      stopEvent(event);
+      if (index < otp.length - 1) {
+        otp.focusInput(index + 1);
       }
+      return;
+    }
+
+    if (event.key === 'Backspace') {
+      stopEvent(event);
+      const targetIndex = Math.max(firstIndex, index - 1);
+      const deleteIndex = slotValue === '' ? targetIndex : index;
+      setKeyboardValue(removeOTPCharacter(otp.value, deleteIndex), targetIndex);
     }
   }
 
@@ -240,15 +331,16 @@
       required: otp.required,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledBy,
-      'aria-invalid': otp.invalid ? 'true' : undefined,
+      'aria-invalid': !otp.disabled && otp.invalid ? 'true' : undefined,
       onmousedown,
-      oninput,
+      oninput: (e: Event) => handleValueEvent(e, 'input'),
+      onchange: (e: Event) => handleValueEvent(e, 'change'),
       onpaste,
       onkeydown,
       oncompositionstart,
       oncompositionend,
-      onfocus: (e: FocusEvent) => otp.handleInputFocus(index, e),
-      onblur: otp.handleInputBlur,
+      onfocus,
+      onblur,
     },
     restProps,
   ]);

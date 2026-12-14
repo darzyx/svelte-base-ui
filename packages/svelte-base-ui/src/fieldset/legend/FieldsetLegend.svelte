@@ -18,13 +18,16 @@
   const root = useFieldsetRootContext();
 
   $effect.pre(() => {
-    root.setLegendId(id);
+    const currentId = id;
+    root.setLegendId(currentId);
     return () => {
-      root.setLegendId(undefined);
+      if (root.legendId === currentId) {
+        root.setLegendId(undefined);
+      }
     };
   });
 
-  const componentState: FieldsetLegendState = {};
+  const componentState = $derived<FieldsetLegendState>({ disabled: root.disabled });
   const renderProps = $derived([{ id }, restProps]);
 </script>
 

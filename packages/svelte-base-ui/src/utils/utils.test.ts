@@ -129,7 +129,7 @@ describe('shared utilities', () => {
   });
 
   describe('mergeCleanups', () => {
-    it('runs valid cleanup functions in reverse LIFO order and ignores falsy entries', () => {
+    it('runs valid cleanup functions in order and ignores falsy entries', () => {
       const order: string[] = [];
       const cleanup = mergeCleanups(
         () => order.push('first'),
@@ -140,7 +140,7 @@ describe('shared utilities', () => {
         () => order.push('third'),
       );
       cleanup();
-      expect(order).toEqual(['third', 'second', 'first']);
+      expect(order).toEqual(['first', 'second', 'third']);
     });
   });
 

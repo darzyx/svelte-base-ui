@@ -9,24 +9,26 @@
     CLICK_TRIGGER_IDENTIFIER,
     contains,
     createClick,
+    createFocus,
     createHoverReferenceInteraction,
     FocusGuard,
     getTarget,
+    isVirtualPointerEvent,
     safePolygon,
     useFloatingTree,
   } from '../../floating/index.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
   import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { useDirection } from '../../direction-provider/index.js';
   import { createOpenInteractionType } from '../../utils/popups/createOpenInteractionType.svelte.js';
   import { createTriggerFocusGuards } from '../../utils/popups/createTriggerFocusGuards.js';
-  import {
-    pressableTriggerOpenStateMapping,
-    triggerOpenStateMapping,
-  } from '../../utils/popupStateMapping.js';
+  import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { useMenuRootContext } from '../MenuContext.svelte.js';
+  import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
+  import { createMenuFilterKeyDown } from '../filter/getMenuFilterKeyAction.js';
   import { findRootOwnerId } from '../utils/findRootOwnerId.js';
   import type { MenuStore } from '../store/MenuStore.svelte.js';
   import type { MenuTriggerProps, MenuTriggerState } from '../types.js';
@@ -52,22 +54,24 @@
   const id = $derived(idProp ?? generatedId);
 
   const contextStore = useMenuRootContext<Payload>(true);
+  const filterRuntime = useMenuFilterRuntime(true);
   const menubar = useMenubarContext(true);
   const floatingTree = useFloatingTree();
   const direction = useDirection();
   const allowMouseUpTimeout = new Timeout();
   let mouseUpAbortController: AbortController | null = null;
+  let mouseDownPoint: { x: number; y: number } | null = null;
 
   const store = $derived.by<MenuStore<Payload>>(() => {
     if (handle) return handle.store;
     if (contextStore) return contextStore;
     throw new Error(
-      'Base UI: <Menu.Trigger> must be rendered inside <Menu.Root> or given a `handle` prop.',
+      'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
     );
   });
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
-  const disabled = $derived(disabledProp || store.disabled);
+  const disabled = $derived(disabledProp || store.disabled || (menubar?.disabled ?? false));
 
   const isActiveTrigger = $derived(
     store.open &&
@@ -101,6 +105,48 @@
   });
 
   $effect.pre(() => {
+    if (!menubar || store.nested) return;
+    store.setMenubar(menubar);
+  });
+
+  $effect.pre(() => {
+    if (!menubar) return undefined;
+    if (untrack(() => store.nested)) return undefined;
+    return menubar.registerTrigger({
+      id,
+      getElement: () => triggerElement,
+      getStore: () => store,
+      isOpen: () => isActiveTrigger,
+      isDisabled: () => disabled,
+      openFromMenubar: (reason, event) => {
+        store.setOpen(
+          true,
+          createChangeEventDetails(
+            reason,
+            event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+            triggerElement ?? undefined,
+          ),
+        );
+      },
+      closeFromMenubar: (reason, event) => {
+        store.setOpen(
+          false,
+          createChangeEventDetails(
+            reason,
+            event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+            triggerElement ?? undefined,
+          ),
+        );
+      },
+    });
+  });
+
+  $effect.pre(() => {
+    if (!menubar || store.nested) return;
+    menubar.notifyTriggerOpenChange(id, isActiveTrigger, store.openChangeReason);
+  });
+
+  $effect.pre(() => {
     if (isActiveTrigger || store.context.triggerElements.size <= 1) {
       store.setOpenOnHover(openOnHover);
       store.setCloseDelay(closeDelay);
@@ -119,7 +165,37 @@
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,
     event: () => (isActiveTrigger && menubar ? 'click' : 'mousedown'),
-    stickIfOpen: () => store.context.stickIfOpen,
+    stickIfOpen: () => (menubar ? false : store.context.stickIfOpen),
+  });
+
+  const focus = createFocus(() => store.floatingRootContext, {
+    enabled: () => !disabled && Boolean(menubar && !store.nested && menubar.hasSubmenuOpen),
+  });
+
+  let ignoreMixedToggleClick = false;
+  const mixedToggleHandlers = $derived.by(() => {
+    if (!menubar) return {};
+    const openNow = isActiveTrigger;
+    return {
+      onmousedown(event: MouseEvent) {
+        if (!openNow) {
+          ignoreMixedToggleClick = true;
+          ownerDocument(event.currentTarget as Element).addEventListener(
+            'click',
+            () => {
+              ignoreMixedToggleClick = false;
+            },
+            { once: true },
+          );
+        }
+      },
+      onclick(event: BaseUIEvent<MouseEvent>) {
+        if (ignoreMixedToggleClick) {
+          ignoreMixedToggleClick = false;
+          event.preventBaseUIHandler();
+        }
+      },
+    };
   });
 
   function isMouseWithinTriggerBounds(event: MouseEvent, el: HTMLElement): boolean {
@@ -133,8 +209,65 @@
     );
   }
 
+  function handleDocumentMouseUp(mouseEvent: MouseEvent): void {
+    allowMouseUpTimeout.clear();
+    const downPoint = mouseDownPoint;
+    mouseDownPoint = null;
+
+    if (!triggerElement) {
+      store.allowMouseUpTrigger = false;
+      return;
+    }
+    const target = getTarget(mouseEvent) as Element | null;
+    const isInsideMenu =
+      contains(store.positionerElement, target) ||
+      contains(store.popupElement, target) ||
+      (target != null && findRootOwnerId(target) === store.rootId);
+
+    if (isInsideMenu) {
+      queueMicrotask(() => {
+        store.allowMouseUpTrigger = false;
+      });
+    } else {
+      store.allowMouseUpTrigger = false;
+    }
+
+    if (
+      target === triggerElement ||
+      contains(triggerElement, target) ||
+      isInsideMenu ||
+      isMouseWithinTriggerBounds(mouseEvent, triggerElement) ||
+      (downPoint != null &&
+        mouseEvent.clientX === downPoint.x &&
+        mouseEvent.clientY === downPoint.y)
+    ) {
+      return;
+    }
+
+    if (floatingTree) {
+      floatingTree.events.emit('close', { domEvent: mouseEvent, reason: REASONS.cancelOpen });
+    } else {
+      store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
+    }
+  }
+
+  $effect(() => {
+    if (isActiveTrigger && store.openChangeReason === REASONS.triggerHover) {
+      const doc = ownerDocument(triggerElement);
+      doc.addEventListener('mouseup', handleDocumentMouseUp, { once: true });
+      return () => {
+        doc.removeEventListener('mouseup', handleDocumentMouseUp);
+      };
+    }
+    return undefined;
+  });
+
   function onmousedown(event: MouseEvent): void {
     if (disabled || event.button !== 0 || store.open) return;
+    mouseDownPoint =
+      triggerElement && isMouseWithinTriggerBounds(event, triggerElement)
+        ? { x: event.clientX, y: event.clientY }
+        : null;
     // Upstream MenuTrigger.tsx:249 — mousedown -> mouseup on a menu item should not trigger within 200ms
     allowMouseUpTimeout.start(200, () => {
       store.allowMouseUpTrigger = true;
@@ -145,49 +278,31 @@
     const controller = new AbortController();
     mouseUpAbortController = controller;
 
-    doc.addEventListener(
-      'mouseup',
-      (mouseEvent) => {
-        allowMouseUpTimeout.clear();
-        store.allowMouseUpTrigger = false;
-
-        if (!triggerElement) return;
-        const target = getTarget(mouseEvent) as Element | null;
-        if (
-          target === triggerElement ||
-          contains(triggerElement, target) ||
-          contains(store.positionerElement, target) ||
-          contains(store.popupElement, target) ||
-          (target != null && findRootOwnerId(target) === store.rootId) ||
-          isMouseWithinTriggerBounds(mouseEvent, triggerElement)
-        ) {
-          return;
-        }
-
-        if (floatingTree) {
-          floatingTree.events.emit('close', { domEvent: mouseEvent, reason: REASONS.cancelOpen });
-        } else {
-          store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
-        }
-      },
-      { once: true, signal: controller.signal },
-    );
+    doc.addEventListener('mouseup', handleDocumentMouseUp, {
+      once: true,
+      signal: controller.signal,
+    });
   }
 
   function onfocus(): void {
     if (menubar && !store.nested) {
-      menubar.setFocusedMenuId(store.floatingId);
+      menubar.setFocusedTriggerId(id);
     }
   }
 
   const hoverRef = createHoverReferenceInteraction(() => store.floatingRootContext, {
-    enabled: () => !disabled && (openOnHover || (menubar?.hasSubmenuOpen ?? false)),
+    enabled: () =>
+      !disabled &&
+      (openOnHover || ((menubar?.hasSubmenuOpen ?? false) && !isActiveTrigger)),
     mouseOnly: () => true,
     move: () => false,
-    handleClose: () => safePolygon(),
-    delay: () => ({ open: menubar?.hasSubmenuOpen ? 0 : delay, close: closeDelay }),
+    handleClose: () => safePolygon({ blockPointerEvents: !menubar }),
+    restMs: () => (!menubar ? delay : 0),
+    delay: () => ({ close: closeDelay }),
     getTriggerElement: () => triggerElement,
-    isActiveTrigger: () => isActiveTrigger || store.context.triggerElements.size <= 1,
+    externalTree: floatingTree ?? undefined,
+    isActiveTrigger: () =>
+      isActiveTrigger || (!menubar && store.context.triggerElements.size <= 1),
     isClosing: () => store.transitionStatus === 'ending',
   });
 
@@ -196,9 +311,45 @@
     () => triggerElement,
   );
 
+  function isTypeaheadKey(event: KeyboardEvent): boolean {
+    return (
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    );
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     if (disabled) return;
     const isRtl = direction.current === 'rtl';
+
+    if (store.virtualFocus && store.open && !menubar) {
+      const focusOwner = store.virtualFocusElement;
+      if (focusOwner) {
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          focusOwner.focus({ preventScroll: true });
+          const relay = createMenuFilterKeyDown({
+            store,
+            getRtl: () => direction.current === 'rtl',
+            getHasValue: () => (filterRuntime?.displayedValue ?? '') !== '',
+          });
+          relay(event);
+          event.preventDefault();
+          (event as BaseUIEvent<KeyboardEvent>).preventBaseUIHandler?.();
+          return;
+        }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          (event as BaseUIEvent<KeyboardEvent>).preventBaseUIHandler?.();
+          return;
+        }
+        if (isTypeaheadKey(event)) {
+          focusOwner.focus({ preventScroll: true });
+          return;
+        }
+      }
+    }
 
     if (menubar && !store.nested) {
       const isVerticalBar = menubar.orientation === 'vertical';
@@ -208,22 +359,28 @@
 
       if (event.key === nextKey) {
         event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 1, store.open);
+        menubar.focusAdjacentTrigger(id, 1, store.open, event);
         return;
       }
       if (event.key === prevKey) {
         event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, -1, store.open);
+        menubar.focusAdjacentTrigger(id, -1, store.open, event);
         return;
       }
       if (event.key === 'Home') {
         event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 'first', store.open);
+        menubar.focusAdjacentTrigger(id, 'first', store.open, event);
         return;
       }
       if (event.key === 'End') {
         event.preventDefault();
-        menubar.focusAdjacentMenu(store.floatingId, 'last', store.open);
+        menubar.focusAdjacentTrigger(id, 'last', store.open, event);
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (!isActiveTrigger) {
+          store.setOpenHighlightTarget('first');
+        }
         return;
       }
       if (event.key === openKey || (!isVerticalBar && event.key === 'ArrowUp')) {
@@ -238,6 +395,13 @@
           store.moveHighlight(event.key === 'ArrowUp' ? -1 : 1, true);
         }
         return;
+      }
+      return;
+    }
+
+    if (event.key === 'Enter' || event.key === ' ') {
+      if (!isActiveTrigger) {
+        store.setOpenHighlightTarget('first');
       }
       return;
     }
@@ -284,9 +448,7 @@
 
   const triggerStateMapping: StateAttributesMapping<MenuTriggerState> = {
     open(value) {
-      return store.openChangeReason === REASONS.triggerPress
-        ? (pressableTriggerOpenStateMapping.open?.(value) ?? null)
-        : (triggerOpenStateMapping.open?.(value) ?? null);
+      return pressableTriggerOpenStateMapping.open?.(value) ?? null;
     },
     disabled(value) {
       return value ? { 'data-disabled': '' } : null;
@@ -302,29 +464,40 @@
     menubar && !store.nested
       ? disabled
         ? -1
-        : menubar.isRovingActive(store.floatingId)
+        : menubar.isRovingActive(id)
           ? 0
           : -1
       : undefined,
   );
 
   const renderProps = $derived([
+    focus().reference,
     click().reference,
     hoverRef(),
     store.triggerInteractionProps,
     interactionTracker.triggerProps,
     {
       id,
-      role: menubar ? 'menuitem' : undefined,
-      tabindex: menubarTabIndex,
-      'aria-haspopup': 'menu' as const,
+      ...(menubar ? { role: 'menuitem' as const, tabindex: menubarTabIndex } : {}),
+      'aria-haspopup': (store.virtualFocus ? 'dialog' : 'menu') as 'dialog' | 'menu',
       'aria-expanded': isActiveTrigger,
-      'aria-controls': isActiveTrigger ? store.floatingId : undefined,
+      'aria-controls': isActiveTrigger ? (store.listId ?? store.floatingId) : undefined,
       [CLICK_TRIGGER_IDENTIFIER]: '',
+      onpointerdown(event: PointerEvent) {
+        const isVirtual = isVirtualPointerEvent(event);
+        store.virtualPress = isVirtual;
+        if (!disabled && !store.open && isVirtual) {
+          store.setOpenHighlightTarget('first');
+        }
+      },
+      onmousemove() {
+        store.allowMouseEnter = true;
+      },
       onmousedown,
       onfocus,
       onkeydown,
     },
+    mixedToggleHandlers,
     restProps,
     getButtonProps,
   ]);

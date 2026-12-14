@@ -52,7 +52,7 @@
       return contextStore;
     }
     throw new Error(
-      'Base UI: <Popover.Trigger> must be rendered inside <Popover.Root> or given a `handle` prop.',
+      'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
     );
   });
 
@@ -76,12 +76,55 @@
   const hasFocusGuards = $derived(isActiveTrigger && !store.focusManagerModal);
 
   // Register trigger element + payload with the active store (migrates automatically when handle attaches)
-  $effect.pre(() => {
-    const el = triggerElement;
-    if (!el) {
-      return undefined;
+  let registeredEntry: { store: PopoverStore<Payload>; id: string; el: HTMLElement; cleanup: () => void } | null = null;
+
+  function syncTriggerRegistration(
+    nextStore: PopoverStore<Payload>,
+    nextId: string,
+    nextEl: HTMLElement | null,
+  ): void {
+    if (
+      registeredEntry &&
+      registeredEntry.store === nextStore &&
+      registeredEntry.id === nextId &&
+      registeredEntry.el === nextEl
+    ) {
+      return;
     }
-    return store.registerTrigger(id, el, untrack(() => payload));
+    if (registeredEntry) {
+      registeredEntry.cleanup();
+      registeredEntry = null;
+    }
+    if (nextEl) {
+      const cleanup = nextStore.registerTrigger(
+        nextId,
+        nextEl,
+        untrack(() => payload),
+      );
+      registeredEntry = { store: nextStore, id: nextId, el: nextEl, cleanup };
+    }
+  }
+
+  $effect.pre(() => {
+    const currentStore = store;
+    const currentId = id;
+    const currentEl = triggerElement;
+    syncTriggerRegistration(currentStore, currentId, currentEl);
+    return () => {
+      if (registeredEntry && (registeredEntry.store !== store || registeredEntry.id !== id)) {
+        registeredEntry.cleanup();
+        registeredEntry = null;
+      }
+    };
+  });
+
+  $effect(() => {
+    return () => {
+      if (registeredEntry) {
+        registeredEntry.cleanup();
+        registeredEntry = null;
+      }
+    };
   });
 
   $effect.pre(() => {
@@ -137,11 +180,16 @@
   const triggerAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       triggerElement = node;
+      syncTriggerRegistration(store, id, node);
     });
     const cleanBtn = buttonAttachment(node);
     return () => {
       cleanBtn?.();
       untrack(() => {
+        if (registeredEntry?.el === node) {
+          registeredEntry.cleanup();
+          registeredEntry = null;
+        }
         if (triggerElement === node) {
           triggerElement = null;
         }
@@ -153,11 +201,27 @@
   let afterGuardEl = $state.raw<HTMLSpanElement | null>(null);
 
   $effect.pre(() => {
-    store.context.beforeTriggerFocusGuardEl = beforeGuardEl;
+    if (hasFocusGuards) {
+      store.context.beforeTriggerFocusGuardEl = beforeGuardEl;
+      return () => {
+        if (store.context.beforeTriggerFocusGuardEl === beforeGuardEl) {
+          store.context.beforeTriggerFocusGuardEl = null;
+        }
+      };
+    }
+    return undefined;
   });
 
   $effect.pre(() => {
-    store.context.triggerFocusTargetEl = afterGuardEl;
+    if (hasFocusGuards) {
+      store.context.triggerFocusTargetEl = afterGuardEl;
+      return () => {
+        if (store.context.triggerFocusTargetEl === afterGuardEl) {
+          store.context.triggerFocusTargetEl = null;
+        }
+      };
+    }
+    return undefined;
   });
 
   const triggerStateAttributesMapping: StateAttributesMapping<PopoverTriggerState> = {

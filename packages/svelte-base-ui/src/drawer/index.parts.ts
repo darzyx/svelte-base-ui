@@ -4,7 +4,7 @@ export { default as Root } from './root/DrawerRoot.svelte';
 export { default as Trigger } from '../dialog/trigger/DialogTrigger.svelte';
 export { default as Portal } from '../dialog/portal/DialogPortal.svelte';
 export { default as Backdrop } from './backdrop/DrawerBackdrop.svelte';
-export { default as Viewport } from '../dialog/viewport/DialogViewport.svelte';
+export { default as Viewport } from './viewport/DrawerViewport.svelte';
 export { default as Popup } from './popup/DrawerPopup.svelte';
 export { default as Content } from './content/DrawerContent.svelte';
 export { default as Title } from '../dialog/title/DialogTitle.svelte';

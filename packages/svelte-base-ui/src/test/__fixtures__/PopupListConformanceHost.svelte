@@ -41,6 +41,7 @@
         <Menu.Positioner>
           <Menu.Popup
             data-testid="popup"
+            data-scroller=""
             style="height: 100px; max-height: none; overflow-y: auto; padding: 0;"
           >
             {#each items as label (label)}
@@ -65,6 +66,7 @@
         <Select.Positioner alignItemWithTrigger={false}>
           <Select.Popup
             data-testid="popup"
+            data-scroller=""
             style="height: 100px; max-height: none; overflow-y: auto; padding: 0;"
           >
             {#each items as label (label)}
@@ -89,6 +91,7 @@
           <Combobox.Popup data-testid="popup">
             <Combobox.List
               data-testid="scroller"
+              data-scroller=""
               style="height: 100px; max-height: none; overflow-y: auto; padding: 0;"
             >
               {#snippet item(val)}

@@ -1,5 +1,7 @@
 export * as Autocomplete from './index.parts.js';
+export * as AutocompleteSeparatorDataAttributes from './AutocompleteSeparatorDataAttributes.js';
 export type {
+  AutocompleteHighlightEventDetails,
   AutocompleteArrowProps,
   AutocompleteArrowState,
   AutocompleteBackdropProps,

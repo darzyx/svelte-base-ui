@@ -1,7 +1,7 @@
 export function areArraysEqual<Item>(
   array1: ReadonlyArray<Item>,
   array2: ReadonlyArray<Item>,
-  itemComparer: (a: Item, b: Item) => boolean = (a, b) => a === b,
+  itemComparer: (a: Item, b: Item) => boolean = Object.is,
 ): boolean {
   return (
     array1.length === array2.length &&

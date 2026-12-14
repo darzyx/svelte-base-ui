@@ -2,10 +2,12 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import {
     setComboboxChipsContext,
     useComboboxRootContext,
   } from '../ComboboxContext.svelte.js';
+  import { handleInputPress } from '../utils/handleInputPress.js';
   import type { ComboboxChipsProps } from '../types.js';
 
   let {
@@ -54,6 +56,13 @@
     },
   });
 
+  function onmousedown(event: BaseUIEvent<MouseEvent>): void {
+    if (!store.inputElement && !store.disabled && store.openOnInputClick) {
+      store.pendingFocusInputOnOpen = true;
+    }
+    handleInputPress(event, store, store.disabled);
+  }
+
   const chipsAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       store.setChipsElement(node);
@@ -68,7 +77,13 @@
   };
 
   const componentState: Record<string, never> = {};
-  const renderProps = $derived([restProps]);
+  const renderProps = $derived([
+    {
+      role: orderedChips.length > 0 ? 'toolbar' : undefined,
+      onmousedown,
+    },
+    restProps,
+  ]);
 </script>
 
 <Render

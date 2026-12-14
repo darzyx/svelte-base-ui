@@ -18,7 +18,7 @@
   setSelectGroupContext({
     setLabelId(id) {
       untrack(() => {
-        labelId = id;
+        labelId = typeof id === 'function' ? id(labelId) : id;
       });
     },
   });

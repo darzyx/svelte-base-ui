@@ -28,7 +28,12 @@ export function setCollapsibleRootContext(value: CollapsibleRootContextValue): v
 }
 
 export function useCollapsibleRootContext(): CollapsibleRootContextValue {
-  const ctx = getCollapsibleRootInternal();
+  let ctx: CollapsibleRootContextValue | undefined;
+  try {
+    ctx = getCollapsibleRootInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
     throw new Error(
       'Base UI: CollapsibleRootContext is missing. Collapsible parts must be placed within <Collapsible.Root>.',

@@ -14,9 +14,16 @@ export function setMeterRootContext(value: MeterRootContextValue): void {
 }
 
 export function useMeterRootContext(): MeterRootContextValue {
-  const ctx = getMeterRootInternal();
+  let ctx: MeterRootContextValue | undefined;
+  try {
+    ctx = getMeterRootInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
-    throw new Error('Base UI: Meter parts must be rendered within Meter.Root.');
+    throw new Error(
+      'Base UI: MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
+    );
   }
   return ctx;
 }

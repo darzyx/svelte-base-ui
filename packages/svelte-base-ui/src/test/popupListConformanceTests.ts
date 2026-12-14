@@ -15,6 +15,7 @@ export interface PopupListConformanceConfig {
   spaceActivates?: boolean;
   enterSpaceOpen?: boolean;
   homeEnd?: boolean;
+  typeahead?: boolean;
   triggerClickCloses?: boolean;
   listEnd: 'wrap' | 'stop' | 'escape';
 }
@@ -33,6 +34,7 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
     spaceActivates = true,
     enterSpaceOpen = true,
     homeEnd = true,
+    typeahead = true,
     triggerClickCloses = true,
     listEnd,
   } = config;
@@ -56,6 +58,15 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
     if (screen.queryAllByRole(itemRole).some((item) => item.contains(active))) return 'item';
     if (screen.queryByTestId('popup')?.contains(active)) return 'popup';
     return 'outside';
+  }
+
+  async function expectNoHighlight() {
+    await waitFor(() => {
+      expect(getHighlightedIndex()).toBe(-1);
+      if (focusModel === 'virtual') {
+        expect(getTrigger()).not.toHaveAttribute('aria-activedescendant');
+      }
+    });
   }
 
   async function expectFocusOnItem(index: number) {
@@ -112,6 +123,32 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
         await expectFocusOnItem(2);
       });
 
+      it('clears the highlight when the pointer leaves the list without leaving focus on an item', async () => {
+        const user = userEvent.setup();
+        const onItemClick = vi.fn();
+        const onValueChange = vi.fn();
+        render(PopupListConformanceHost, {
+          kind,
+          rootProps: selectable ? { onValueChange } : {},
+          onItemClick,
+        });
+        await openWithMouse(user);
+
+        await user.hover(getItem(1));
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(1);
+        });
+
+        await user.hover(screen.getByTestId('after'));
+        await expectNoHighlight();
+        await waitFor(() => {
+          expect(getFocusOwner()).toBe(focusModel === 'virtual' ? 'trigger' : 'popup');
+        });
+        await user.keyboard('{Enter}');
+        expect(onItemClick).not.toHaveBeenCalled();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+
       it('continues keyboard navigation from the hovered item', async () => {
         const user = userEvent.setup();
         render(PopupListConformanceHost, { kind });
@@ -158,6 +195,26 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
         await expectFocusOnItem(1);
       });
 
+      it('keeps the highlight when a touch scroll starts on the highlighted item', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind });
+        await openWithMouse(user);
+        await user.hover(getItem(2));
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(2);
+        });
+
+        const touched = getItem(2);
+        fireEvent.pointerDown(touched, { pointerType: 'touch' });
+        fireEvent.pointerCancel(touched, { pointerType: 'touch' });
+        fireEvent.pointerLeave(touched, {
+          pointerType: 'touch',
+          relatedTarget: screen.getByTestId('after'),
+        });
+        await Promise.resolve();
+        expect(getHighlightedIndex()).toBe(2);
+      });
+
       it('does not activate a disabled item', async () => {
         const user = userEvent.setup();
         const onItemClick = vi.fn();
@@ -184,9 +241,53 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
           expect(onItemClick).toHaveBeenCalledWith(ITEMS[2]);
         }
       });
+
+      it('ignores right clicks on the trigger and on items', async () => {
+        const user = userEvent.setup();
+        const onItemClick = vi.fn();
+        const onValueChange = vi.fn();
+        render(PopupListConformanceHost, {
+          kind,
+          rootProps: selectable ? { onValueChange } : {},
+          onItemClick,
+        });
+
+        await user.pointer({ keys: '[MouseRight]', target: getTrigger() });
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+
+        await openWithMouse(user);
+        await user.pointer({ keys: '[MouseRight]', target: getItem(2) });
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'true');
+        expect(onItemClick).not.toHaveBeenCalled();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
     });
 
     describe('opening & keyboard', () => {
+      it('starts without a highlight after a pointer opening', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind });
+        await openWithMouse(user);
+
+        await expectNoHighlight();
+        await waitFor(() => {
+          expect(getFocusOwner()).toBe(focusModel === 'virtual' ? 'trigger' : 'popup');
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await expectFocusOnItem(0);
+      });
+
+      it('starts fresh when reopened after Escape', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind });
+        await openWithKeyboard(user);
+        await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Escape}');
+        await waitForClosed();
+
+        await openWithMouse(user);
+        await expectNoHighlight();
+      });
       it('opens on the first item with ArrowDown and last item with ArrowUp', async () => {
         const user = userEvent.setup();
         render(PopupListConformanceHost, { kind });
@@ -233,7 +334,7 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
       }
 
       if (selectable) {
-        it('marks only the selected item as selected and opens on it with ArrowDown', async () => {
+        it.each(['{ArrowDown}', '{ArrowUp}'])('opens on the selected item with %s', async (key) => {
           const user = userEvent.setup();
           render(PopupListConformanceHost, {
             kind,
@@ -241,14 +342,24 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
           });
 
           getTrigger().focus();
-          await user.keyboard('{ArrowDown}');
+          await user.keyboard(key);
           await waitForOpen();
 
-          expect(getItem(8)).toHaveAttribute('aria-selected', 'true');
-          expect(getItem(2)).toHaveAttribute('aria-selected', 'false');
           await waitFor(() => {
             expect(getHighlightedIndex()).toBe(8);
           });
+        });
+
+        it('marks only the selected item as selected', async () => {
+          const user = userEvent.setup();
+          render(PopupListConformanceHost, {
+            kind,
+            rootProps: { defaultValue: ITEMS[8] },
+          });
+          await openWithMouse(user);
+
+          expect(getItem(8)).toHaveAttribute('aria-selected', 'true');
+          expect(getItem(2)).toHaveAttribute('aria-selected', 'false');
         });
       }
 
@@ -264,6 +375,22 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
         await expectFocusOnItem(start);
       });
 
+      it('stops on a disabled item while navigating', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind, disabledItems: [ITEMS[2]] });
+        const start = await openWithKeyboard(user);
+        expect(start).toBe(0);
+
+        await user.keyboard('{ArrowDown}');
+        await expectFocusOnItem(1);
+        await user.keyboard('{ArrowDown}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(2);
+        });
+        await user.keyboard('{ArrowUp}');
+        await expectFocusOnItem(1);
+      });
+
       if (homeEnd) {
         it('moves the highlight to the last and first items with End and Home', async () => {
           const user = userEvent.setup();
@@ -276,7 +403,72 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
           await user.keyboard('{Home}');
           await expectFocusOnItem(0);
         });
+
+        it('moves to disabled ends with End and Home', async () => {
+          const user = userEvent.setup();
+          render(PopupListConformanceHost, {
+            kind,
+            disabledItems: [ITEMS[0], ITEMS[ITEMS.length - 1]],
+          });
+          await openWithKeyboard(user);
+
+          await user.keyboard('{End}');
+          await waitFor(() => {
+            expect(getHighlightedIndex()).toBe(ITEMS.length - 1);
+          });
+
+          await user.keyboard('{Home}');
+          await waitFor(() => {
+            expect(getHighlightedIndex()).toBe(0);
+          });
+        });
       }
+
+      if (typeahead) {
+        it('starts a new typeahead search after a pause', async () => {
+          vi.useFakeTimers();
+          try {
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+            const items = ['Alpha', 'Bravo', 'Charlie'];
+            render(PopupListConformanceHost, { kind, items });
+            getTrigger().focus();
+            await user.keyboard('{ArrowDown}');
+            await waitForOpen();
+
+            await user.keyboard('b');
+            await waitFor(() => {
+              const highlighted = screen
+                .queryAllByRole(itemRole)
+                .find((el) => el.hasAttribute('data-highlighted'));
+              expect(highlighted?.textContent?.trim()).toBe('Bravo');
+            });
+
+            await vi.advanceTimersByTimeAsync(1000);
+            await user.keyboard('c');
+            await waitFor(() => {
+              const highlighted = screen
+                .queryAllByRole(itemRole)
+                .find((el) => el.hasAttribute('data-highlighted'));
+              expect(highlighted?.textContent?.trim()).toBe('Charlie');
+            });
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+      }
+
+      it('prevents the default scrolling of navigation keys', async () => {
+        const user = userEvent.setup();
+        render(PopupListConformanceHost, { kind });
+        await expectFocusOnItem(await openWithKeyboard(user));
+
+        for (const key of homeEnd
+          ? ['ArrowDown', 'ArrowUp', 'End', 'Home']
+          : ['ArrowDown', 'ArrowUp']) {
+          const target = document.activeElement ?? document.body;
+          expect(await fireEvent.keyDown(target, { key })).toBe(false);
+        }
+      });
 
       it.each(spaceActivates ? ['{Enter}', ' '] : ['{Enter}'])(
         'activates the highlighted item once with %s and restores focus to trigger',
@@ -449,6 +641,48 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
           expect(getTrigger()).toHaveFocus();
         });
         expect(getTrigger()).not.toHaveAttribute('aria-activedescendant');
+        expect(onItemClick).not.toHaveBeenCalled();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+
+      it('closes on Tab without committing, and moves focus past the trigger', async () => {
+        const user = userEvent.setup();
+        const onItemClick = vi.fn();
+        const onValueChange = vi.fn();
+        render(PopupListConformanceHost, {
+          kind,
+          rootProps: selectable ? { onValueChange } : {},
+          onItemClick,
+        });
+        await openWithKeyboard(user);
+        await user.keyboard('{ArrowDown}{Tab}');
+
+        await waitForClosed();
+        await waitFor(() => {
+          expect(screen.getByTestId('after')).toHaveFocus();
+        });
+        expect(onItemClick).not.toHaveBeenCalled();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+
+      it('closes on Shift+Tab without committing, and moves focus to the element before the popup', async () => {
+        const user = userEvent.setup();
+        const onItemClick = vi.fn();
+        const onValueChange = vi.fn();
+        render(PopupListConformanceHost, {
+          kind,
+          rootProps: selectable ? { onValueChange } : {},
+          onItemClick,
+        });
+        await openWithKeyboard(user);
+        await user.keyboard('{ArrowDown}{Shift>}{Tab}{/Shift}');
+
+        await waitForClosed();
+        await waitFor(() => {
+          expect(
+            screen.getByTestId(focusModel === 'virtual' ? 'before' : 'trigger'),
+          ).toHaveFocus();
+        });
         expect(onItemClick).not.toHaveBeenCalled();
         expect(onValueChange).not.toHaveBeenCalled();
       });

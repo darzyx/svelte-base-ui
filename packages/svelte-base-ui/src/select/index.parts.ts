@@ -16,4 +16,4 @@ export { default as ScrollDownArrow } from './scroll-down-arrow/SelectScrollDown
 export { default as ScrollUpArrow } from './scroll-up-arrow/SelectScrollUpArrow.svelte';
 export { default as Group } from './group/SelectGroup.svelte';
 export { default as GroupLabel } from './group-label/SelectGroupLabel.svelte';
-export { default as Separator } from '../separator/Separator.svelte';
+export { default as Separator } from '../utils/listbox-separator/ListboxSeparator.svelte';

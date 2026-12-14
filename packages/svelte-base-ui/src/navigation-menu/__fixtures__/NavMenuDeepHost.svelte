@@ -13,7 +13,10 @@
 </script>
 
 <NavigationMenu.Root {delay} {closeDelay} {onValueChange} data-testid="nm-root">
-  <NavigationMenu.List data-testid="nm-list">
+  <NavigationMenu.List
+    data-testid="nm-list"
+    style="display: flex; gap: 16px; list-style: none; padding: 0; margin: 0;"
+  >
     <NavigationMenu.Item value="docs">
       <NavigationMenu.Trigger data-testid="nm-t-docs">Docs</NavigationMenu.Trigger>
       <NavigationMenu.Content data-testid="nm-c-docs">

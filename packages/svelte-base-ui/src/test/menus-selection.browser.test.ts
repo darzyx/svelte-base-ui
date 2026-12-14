@@ -60,13 +60,13 @@ describe('Menus & Selection Engines — Real Browser Parity', () => {
     });
 
     await userEvent.click(screen.getByTestId('sel-trigger'));
-    await expect.poll(() => document.querySelector('[data-testid="sel-popup"]')).not.toBeNull();
+    await expect.poll(() => screen.getByRole('listbox').query()).not.toBeNull();
 
     const pos = document.querySelector('[data-testid="sel-pos"]') as HTMLElement;
-    expect(pos.getAttribute('data-side')).toBe('none');
+    await expect.poll(() => pos.getAttribute('data-side')).toBe('none');
 
     await userEvent.click(screen.getByTestId('sel-mango'));
-    await expect.poll(() => document.querySelector('[data-testid="sel-popup"]')).toBeNull();
+    await expect.poll(() => screen.getByRole('listbox').query()).toBeNull();
     expect(screen.getByTestId('sel-value').element().textContent).toBe('Mango');
   });
 

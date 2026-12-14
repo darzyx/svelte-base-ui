@@ -5,16 +5,30 @@
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { contains } from '../../floating/index.js';
+  import {
+    contains,
+    FloatingFocusManager,
+    getTarget,
+    type InitialFocusProp,
+    type InteractionType,
+    type ReturnFocusProp,
+  } from '../../floating/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
-  import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
+  import {
+    FOCUSABLE_POPUP_PROPS,
+    getDisabledMountTransitionStyles,
+  } from '../../utils/popups/popupHelpers.js';
   import {
     useComboboxPositionerContext,
     useComboboxRootContext,
   } from '../ComboboxContext.svelte.js';
+  import ComboboxInternalDismissButton from '../utils/ComboboxInternalDismissButton.svelte';
   import type { ComboboxPopupProps, ComboboxPopupState } from '../types.js';
 
   let {
+    id: idProp,
+    initialFocus,
+    finalFocus,
     class: classProp,
     style: styleProp,
     render,
@@ -39,22 +53,75 @@
     },
   });
 
-  function onmousedown(event: MouseEvent): void {
-    // Keep focus inside Combobox.Input when clicking options in the popup
-    event.preventDefault();
+  function normalizeFocusProp<T extends InitialFocusProp | ReturnFocusProp>(
+    prop: ComboboxPopupProps['initialFocus'] | ComboboxPopupProps['finalFocus'],
+  ): T {
+    if (prop && typeof prop === 'object' && 'current' in prop) {
+      return (() => prop.current) as unknown as T;
+    }
+    return prop as T;
   }
 
-  function onfocusout(event: FocusEvent): void {
-    if (!store.open || store.inline) return;
-    const next = event.relatedTarget as Element | null;
-    const staysInside =
-      next != null &&
-      (contains(store.popupElement, next) ||
-        contains(store.positionerElement, next) ||
-        contains(store.inputElement, next) ||
-        contains(store.triggerElement, next));
-    if (!staysInside) {
+  const computedDefaultInitialFocus = $derived<InitialFocusProp>(
+    store.inputInsidePopup || store.pendingFocusInputOnOpen
+      ? (interactionType: InteractionType) => {
+          store.pendingFocusInputOnOpen = false;
+          return interactionType === 'touch' ? popupElement : store.inputElement;
+        }
+      : false,
+  );
+
+  const resolvedInitialFocus = $derived<InitialFocusProp>(
+    initialFocus === undefined
+      ? computedDefaultInitialFocus
+      : normalizeFocusProp<InitialFocusProp>(initialFocus),
+  );
+
+  const resolvedFinalFocus = $derived<ReturnFocusProp>(
+    finalFocus != null
+      ? normalizeFocusProp<ReturnFocusProp>(finalFocus)
+      : store.inputInsidePopup
+        ? true
+        : false,
+  );
+
+  const focusManagerModal = $derived(!store.inputInsidePopup || store.modal);
+
+  function onfocus(event: FocusEvent): void {
+    const target = getTarget(event) as Element | null;
+    if (
+      store.openMethod !== 'touch' &&
+      (contains(store.listElement, target) || target === event.currentTarget)
+    ) {
+      store.inputElement?.focus();
+    }
+  }
+
+  function onblur(event: FocusEvent): void {
+    const relatedTarget = event.relatedTarget as Element | null;
+    if (
+      store.open &&
+      store.inputInsidePopup &&
+      relatedTarget != null &&
+      !contains(store.positionerElement, relatedTarget) &&
+      !contains(store.triggerElement, relatedTarget)
+    ) {
       store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+    }
+  }
+
+  function onpointerleave(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    if (!store.keepHighlight) {
+      store.setHighlightedEntry(null, 'pointer', event);
+    }
+  }
+
+  function onpointerout(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    const related = event.relatedTarget as Element | null;
+    if (!store.keepHighlight && (!related || !contains(popupElement, related))) {
+      store.setHighlightedEntry(null, 'pointer', event);
     }
   }
 
@@ -73,10 +140,20 @@
     };
   };
 
+  const resolvedId = $derived(idProp ?? (store.inputInsidePopup ? store.defaultPopupId : undefined));
+
+  $effect.pre(() => {
+    store.setPopupId(popupElement?.id || resolvedId);
+    return () => {
+      store.setPopupId(undefined);
+    };
+  });
+
   const componentState = $derived<ComboboxPopupState>({
     open: store.open,
     side: positioner.side,
     align: positioner.align,
+    anchorHidden: positioner.anchorHidden,
     transitionStatus: store.transitionStatus,
     empty: store.isEmpty,
   });
@@ -84,24 +161,47 @@
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      onmousedown,
-      onfocusout,
+      id: resolvedId,
+      role: store.inputInsidePopup ? 'dialog' : 'presentation',
+      ...(store.inputInsidePopup ? FOCUSABLE_POPUP_PROPS : { [Object.keys(FOCUSABLE_POPUP_PROPS)[0]!]: '' }),
+      onfocus,
+      onblur,
+      onpointerleave,
+      onpointerout,
     },
     getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  stateAttributesMapping={popupTransitionStateMapping}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={popupAttachment}
-  props={renderProps}
+<FloatingFocusManager
+  context={store.floatingRootContext}
+  disabled={!store.mounted}
+  modal={focusManagerModal}
+  openInteractionType={store.openMethod}
+  initialFocus={resolvedInitialFocus}
+  returnFocus={resolvedFinalFocus}
+  getInsideElements={() => [
+    store.startDismissElement,
+    store.endDismissElement,
+    store.chipsElement,
+    store.clearElement,
+  ]}
 >
-  {@render children?.()}
-</Render>
+  <Render
+    defaultTagName="div"
+    {render}
+    state={componentState}
+    stateAttributesMapping={popupTransitionStateMapping}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={popupAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+  {#if focusManagerModal}
+    <ComboboxInternalDismissButton position="end" />
+  {/if}
+</FloatingFocusManager>

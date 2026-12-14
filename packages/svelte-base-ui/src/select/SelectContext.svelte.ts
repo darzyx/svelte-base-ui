@@ -1,6 +1,5 @@
 import { getContext, setContext } from 'svelte';
 import type { Align, Side } from '../internals/createAnchorPositioning.svelte.js';
-import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { StyleProperties } from '../types/index.js';
 import type { SelectStore } from './store/SelectStore.svelte.js';
 
@@ -18,7 +17,9 @@ export function useSelectRootContext(optional: true): SelectStore | null;
 export function useSelectRootContext(optional = false): SelectStore | null {
   const ctx = getContext<SelectStore | undefined>(SELECT_ROOT_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: Select parts must be rendered inside <Select.Root>.');
+    throw new Error(
+      'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
+    );
   }
   return ctx;
 }
@@ -30,6 +31,8 @@ export interface SelectPositionerContextValue {
   readonly arrowUncentered: boolean;
   readonly alignItemWithTriggerActive: boolean;
   readonly isPositioned: boolean;
+  readonly scrollUpArrowRef: { current: HTMLDivElement | null };
+  readonly scrollDownArrowRef: { current: HTMLDivElement | null };
   setControlledAlignItemWithTrigger(value: boolean): void;
   setArrowElement(el: Element | null): void;
 }
@@ -42,7 +45,7 @@ export function useSelectPositionerContext(): SelectPositionerContextValue {
   const ctx = getContext<SelectPositionerContextValue | undefined>(SELECT_POSITIONER_KEY);
   if (!ctx) {
     throw new Error(
-      'Base UI: <Select.Popup> / <Select.Arrow> must be rendered inside <Select.Positioner>.',
+      'Base UI: SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
     );
   }
   return ctx;
@@ -52,7 +55,6 @@ export interface SelectItemContextValue {
   readonly selected: boolean;
   readonly highlighted: boolean;
   readonly disabled: boolean;
-  readonly transitionStatus: TransitionStatus;
   setTextLabel(text: string): void;
   setTextElement(el: HTMLElement | null): void;
 }
@@ -65,14 +67,16 @@ export function useSelectItemContext(): SelectItemContextValue {
   const ctx = getContext<SelectItemContextValue | undefined>(SELECT_ITEM_KEY);
   if (!ctx) {
     throw new Error(
-      'Base UI: <Select.ItemText> / <Select.ItemIndicator> must be rendered inside <Select.Item>.',
+      'Base UI: SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
     );
   }
   return ctx;
 }
 
 export interface SelectGroupContextValue {
-  setLabelId(id: string | undefined): void;
+  setLabelId(
+    id: string | undefined | ((currentId: string | undefined) => string | undefined),
+  ): void;
 }
 
 export function setSelectGroupContext(value: SelectGroupContextValue): void {
@@ -82,7 +86,9 @@ export function setSelectGroupContext(value: SelectGroupContextValue): void {
 export function useSelectGroupContext(): SelectGroupContextValue {
   const ctx = getContext<SelectGroupContextValue | undefined>(SELECT_GROUP_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Select.GroupLabel> must be rendered inside <Select.Group>.');
+    throw new Error(
+      'Base UI: SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>.',
+    );
   }
   return ctx;
 }

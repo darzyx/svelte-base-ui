@@ -23,7 +23,9 @@ export function usePreviewCardRootContext<Payload = unknown>(
 ): PreviewCardStore<Payload> | null {
   const ctx = getContext<PreviewCardStore<Payload> | undefined>(PREVIEW_CARD_ROOT_KEY);
   if (!ctx && !optional) {
-    throw new Error('Base UI: PreviewCard parts must be placed within <PreviewCard.Root>.');
+    throw new Error(
+      'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
+    );
   }
   return ctx ?? null;
 }
@@ -46,7 +48,7 @@ export function usePreviewCardPositionerContext(): PreviewCardPositionerContextV
   );
   if (!ctx) {
     throw new Error(
-      'Base UI: PreviewCard.Popup / PreviewCard.Arrow must be placed within <PreviewCard.Positioner>.',
+      'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
     );
   }
   return ctx;

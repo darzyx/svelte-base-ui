@@ -41,7 +41,15 @@
     {validationDebounceTime}
     data-testid="pw-field"
   >
-    <Field.Label {nativeLabel} data-testid="pw-label">Password</Field.Label>
+    {#if nativeLabel}
+      <Field.Label {nativeLabel} data-testid="pw-label">Password</Field.Label>
+    {:else}
+      <Field.Label {nativeLabel} data-testid="pw-label">
+        {#snippet render(props)}
+          <div {...props}>Password</div>
+        {/snippet}
+      </Field.Label>
+    {/if}
     <Input
       required
       pattern={'.{4,}'}

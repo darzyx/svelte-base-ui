@@ -43,7 +43,8 @@ export interface ControllableState<T> {
 export function createControllableState<T>(
   options: ControllableStateOptions<T>,
 ): ControllableState<T> {
-  let internal = $state.raw<T>(untrack(() => options.defaultValue()));
+  const initialDefault = untrack(() => options.defaultValue());
+  let internal = $state.raw<T>(initialDefault);
   const initialControlled = untrack(() => options.prop() !== undefined);
   let hasWrittenSelf = false;
   let lastSelfWritten: T | undefined = undefined;
@@ -71,6 +72,20 @@ export function createControllableState<T>(
         error(
           `A component is changing the uncontrolled ${options.state ?? 'value'} state of ${options.name} to be controlled.`,
           'Elements should not switch from uncontrolled to controlled (or vice versa).',
+        );
+      }
+    });
+
+    const initialDefaultSerialized = serializeToDevModeString(initialDefault);
+    $effect(() => {
+      const currentDefault = options.defaultValue();
+      if (
+        !initialControlled &&
+        initialDefaultSerialized !== serializeToDevModeString(currentDefault)
+      ) {
+        error(
+          `A component is changing the default ${options.state ?? 'value'} state of an uncontrolled ${options.name} after being initialized. ` +
+            `To suppress this warning opt to use a controlled ${options.name}.`,
         );
       }
     });
@@ -114,4 +129,33 @@ export function createControllableState<T>(
       return accepted;
     },
   };
+}
+
+function serializeToDevModeString(input: unknown): string {
+  let nextId = 0;
+  const seen = new WeakMap<object, number>();
+
+  try {
+    const result = JSON.stringify(input, function replacer(_key, value) {
+      if (typeof value === 'bigint') {
+        return `__bigint__:${value}`;
+      }
+
+      if (value !== null && typeof value === 'object') {
+        const id = seen.get(value);
+        if (id !== undefined) {
+          return `__object__:${id}`;
+        }
+
+        seen.set(value, nextId);
+        nextId += 1;
+      }
+
+      return value;
+    });
+
+    return result ?? `__top__:${typeof input}`;
+  } catch {
+    return '__unserializable__';
+  }
 }

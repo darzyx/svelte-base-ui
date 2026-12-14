@@ -19,7 +19,9 @@ export function setPopoverPositionerContext(value: PopoverPositionerContextValue
 export function usePopoverPositionerContext(): PopoverPositionerContextValue {
   const ctx = getContext<PopoverPositionerContextValue | undefined>(POPOVER_POSITIONER_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Popover.Popup / Popover.Arrow / Popover.Viewport must be placed within <Popover.Positioner>.');
+    throw new Error(
+      'Base UI: PopoverPositionerContext is missing. PopoverPositioner parts must be placed within <Popover.Positioner>.',
+    );
   }
   return ctx;
 }

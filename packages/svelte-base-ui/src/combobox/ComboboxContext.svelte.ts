@@ -5,6 +5,7 @@ import type { StyleProperties } from '../types/index.js';
 import type { ComboboxStore } from './store/ComboboxStore.svelte.js';
 
 const COMBOBOX_ROOT_KEY = Symbol('BaseUIComboboxRootContext');
+const COMBOBOX_PORTAL_KEY = Symbol('BaseUIComboboxPortalContext');
 const COMBOBOX_POSITIONER_KEY = Symbol('BaseUIComboboxPositionerContext');
 const COMBOBOX_ITEM_KEY = Symbol('BaseUIComboboxItemContext');
 const COMBOBOX_GROUP_KEY = Symbol('BaseUIComboboxGroupContext');
@@ -20,7 +21,27 @@ export function useComboboxRootContext(optional: true): ComboboxStore | null;
 export function useComboboxRootContext(optional = false): ComboboxStore | null {
   const ctx = getContext<ComboboxStore | undefined>(COMBOBOX_ROOT_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: Combobox/Autocomplete parts must be rendered inside <Root>.');
+    throw new Error(
+      'Base UI: ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>.',
+    );
+  }
+  return ctx;
+}
+
+export interface ComboboxPortalContextValue {
+  readonly keepMounted: boolean;
+}
+
+export function setComboboxPortalContext(value: ComboboxPortalContextValue): void {
+  setContext(COMBOBOX_PORTAL_KEY, value);
+}
+
+export function useComboboxPortalContext(optional?: false): ComboboxPortalContextValue;
+export function useComboboxPortalContext(optional: true): ComboboxPortalContextValue | null;
+export function useComboboxPortalContext(optional = false): ComboboxPortalContextValue | null {
+  const ctx = getContext<ComboboxPortalContextValue | undefined>(COMBOBOX_PORTAL_KEY) ?? null;
+  if (!ctx && !optional) {
+    throw new Error('Base UI: <Combobox.Portal> is missing.');
   }
   return ctx;
 }
@@ -28,6 +49,7 @@ export function useComboboxRootContext(optional = false): ComboboxStore | null {
 export interface ComboboxPositionerContextValue {
   readonly side: Side;
   readonly align: Align;
+  readonly anchorHidden: boolean;
   readonly arrowStyles: StyleProperties;
   readonly arrowUncentered: boolean;
   setArrowElement(el: Element | null): void;
@@ -37,11 +59,15 @@ export function setComboboxPositionerContext(value: ComboboxPositionerContextVal
   setContext(COMBOBOX_POSITIONER_KEY, value);
 }
 
-export function useComboboxPositionerContext(): ComboboxPositionerContextValue {
-  const ctx = getContext<ComboboxPositionerContextValue | undefined>(COMBOBOX_POSITIONER_KEY);
-  if (!ctx) {
+export function useComboboxPositionerContext(optional?: false): ComboboxPositionerContextValue;
+export function useComboboxPositionerContext(optional: true): ComboboxPositionerContextValue | null;
+export function useComboboxPositionerContext(
+  optional = false,
+): ComboboxPositionerContextValue | null {
+  const ctx = getContext<ComboboxPositionerContextValue | undefined>(COMBOBOX_POSITIONER_KEY) ?? null;
+  if (!ctx && !optional) {
     throw new Error(
-      'Base UI: <Combobox.Popup> / <Combobox.Arrow> must be rendered inside <Combobox.Positioner>.',
+      'Base UI: <Combobox.Popup> and <Combobox.Arrow> must be used within the <Combobox.Positioner> component',
     );
   }
   return ctx;
@@ -61,7 +87,9 @@ export function setComboboxItemContext(value: ComboboxItemContextValue): void {
 export function useComboboxItemContext(): ComboboxItemContextValue {
   const ctx = getContext<ComboboxItemContextValue | undefined>(COMBOBOX_ITEM_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Combobox.ItemIndicator> must be rendered inside <Combobox.Item>.');
+    throw new Error(
+      'Base UI: ComboboxItemContext is missing. ComboboxItem parts must be placed within <Combobox.Item>.',
+    );
   }
   return ctx;
 }
@@ -69,6 +97,7 @@ export function useComboboxItemContext(): ComboboxItemContextValue {
 export interface ComboboxGroupContextValue {
   readonly items: readonly any[] | undefined;
   setLabelId(id: string | undefined): void;
+  clearLabelId(id: string): void;
 }
 
 export function setComboboxGroupContext(value: ComboboxGroupContextValue): void {
@@ -80,7 +109,9 @@ export function useComboboxGroupContext(optional: true): ComboboxGroupContextVal
 export function useComboboxGroupContext(optional = false): ComboboxGroupContextValue | null {
   const ctx = getContext<ComboboxGroupContextValue | undefined>(COMBOBOX_GROUP_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: <Combobox.GroupLabel> must be rendered inside <Combobox.Group>.');
+    throw new Error(
+      'Base UI: ComboboxGroupContext is missing. ComboboxGroup parts must be placed within <Combobox.Group>.',
+    );
   }
   return ctx;
 }
@@ -108,7 +139,7 @@ export function useComboboxChipsContext(optional = false): ComboboxChipsContextV
 export interface ComboboxChipContextValue {
   readonly value: any;
   readonly index: number;
-  remove(event?: Event): void;
+  remove(event?: Event): { isPropagationAllowed: boolean } | null;
 }
 
 export function setComboboxChipContext(value: ComboboxChipContextValue): void {
@@ -118,7 +149,9 @@ export function setComboboxChipContext(value: ComboboxChipContextValue): void {
 export function useComboboxChipContext(): ComboboxChipContextValue {
   const ctx = getContext<ComboboxChipContextValue | undefined>(COMBOBOX_CHIP_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <Combobox.ChipRemove> must be rendered inside <Combobox.Chip>.');
+    throw new Error(
+      'Base UI: ComboboxChipContext is missing. ComboboxChip parts must be placed within <Combobox.Chip>.',
+    );
   }
   return ctx;
 }

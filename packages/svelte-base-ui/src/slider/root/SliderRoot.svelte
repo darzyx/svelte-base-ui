@@ -42,6 +42,16 @@
     );
   }
 
+  function resolveAriaLabelledBy(
+    fieldLabelId: string | undefined,
+    localLabelId: string | undefined,
+  ): string | undefined {
+    if (fieldLabelId && localLabelId && fieldLabelId !== localLabelId) {
+      return `${fieldLabelId} ${localLabelId}`;
+    }
+    return localLabelId ?? fieldLabelId;
+  }
+
   let {
     id: idProp,
     'aria-labelledby': ariaLabelledByProp,
@@ -79,7 +89,9 @@
   const labelable = useLabelableContext();
 
   let labelId = $state<string | undefined>(undefined);
-  const ariaLabelledby = $derived(ariaLabelledByProp ?? labelId ?? labelable.labelId);
+  const ariaLabelledby = $derived(
+    ariaLabelledByProp ?? resolveAriaLabelledBy(labelable.labelId, labelId),
+  );
   const disabled = $derived(field.disabled || disabledProp);
   const name = $derived(field.name ?? nameProp);
 
@@ -106,16 +118,28 @@
 
   let sliderElement = $state.raw<HTMLElement | null>(null);
   let controlElement = $state.raw<HTMLElement | null>(null);
-  const fieldControlRef: { current: HTMLElement | null } = { current: null };
   let activeThumbIndex = $state(-1);
   let lastUsedThumbIndex = $state(-1);
   let dragging = $state(false);
-  let lastChangeReason: SliderRootChangeEventReason = REASONS.none;
-  let pressedThumbIndex = -1;
-  let pressedThumbCenterOffset: number | null = null;
-  let pressedValues: readonly number[] | null = null;
+  const lastChangeReasonRef: { current: SliderRootChangeEventReason } = { current: REASONS.none };
+  const pressedThumbIndexRef: { current: number } = { current: -1 };
+  const pressedThumbCenterOffsetRef: { current: number | null } = { current: null };
+  const pressedValuesRef: { current: readonly number[] | null } = { current: null };
 
   let registeredThumbs = $state.raw<HTMLElement[]>([]);
+  const thumbInputIdMap = new Map<HTMLElement, string | undefined>();
+  let thumbInputIdVersion = $state(0);
+  const thumbInputIds = $derived.by<readonly string[]>(() => {
+    void thumbInputIdVersion;
+    const ids: string[] = [];
+    for (const el of registeredThumbs) {
+      const inputId = thumbInputIdMap.get(el);
+      if (inputId) {
+        ids.push(inputId);
+      }
+    }
+    return ids;
+  });
   let indicatorPosition = $state.raw<[number | undefined, number | undefined]>([
     undefined,
     undefined,
@@ -138,16 +162,12 @@
 
   // Field registration & dirty/validation tracking
   createRegisterFieldControl({
-    controlRef: fieldControlRef,
+    controlRef: field.validation.inputRef,
     id: () => id,
     value: () => fieldValue,
     getFormValue: () => fieldValue,
     enabled: () => !disabled,
     name: () => nameProp,
-  });
-
-  $effect.pre(() => {
-    fieldControlRef.current = thumbInputs.get(0) ?? controlElement ?? sliderElement;
   });
 
   let prevFieldValue = untrack(() => fieldValue);
@@ -187,11 +207,27 @@
   }
 
   function setValue(newValue: number | number[], details: SliderRootChangeEventDetails): boolean {
-    if (typeof newValue === 'number' && Number.isNaN(newValue)) {
+    if (
+      (typeof newValue === 'number' && Number.isNaN(newValue)) ||
+      (Array.isArray(newValue) && newValue.some(Number.isNaN))
+    ) {
       return false;
     }
     if (areValuesEqual(newValue, valueState.current)) {
       return false;
+    }
+
+    // Clone the originating event so `event.target` exposes `{ value, name }` for form
+    // libraries without mutating the original DOM event.
+    const nativeEvent = details.event;
+    if (nativeEvent) {
+      const EventConstructor = nativeEvent.constructor as typeof Event;
+      const clonedEvent = new EventConstructor(nativeEvent.type, nativeEvent);
+      Object.defineProperty(clonedEvent, 'target', {
+        writable: true,
+        value: { value: newValue, name },
+      });
+      details.event = clonedEvent;
     }
 
     onValueChange?.(newValue as any, details);
@@ -199,7 +235,7 @@
       return false;
     }
 
-    lastChangeReason = details.reason;
+    lastChangeReasonRef.current = details.reason;
     valueState.set(Array.isArray(newValue) ? newValue.slice() : newValue);
     return true;
   }
@@ -240,8 +276,12 @@
     return 0;
   }
 
-  function registerThumb(element: HTMLElement, explicitIndex?: number) {
+  function registerThumb(element: HTMLElement, explicitIndex?: number, initialInputId?: string) {
     untrack(() => {
+      if (initialInputId !== undefined) {
+        thumbInputIdMap.set(element, initialInputId);
+        thumbInputIdVersion += 1;
+      }
       if (!registeredThumbs.includes(element)) {
         registeredThumbs = [...registeredThumbs, element].sort(compareDomOrder);
       }
@@ -254,8 +294,19 @@
         const idx = registeredThumbs.indexOf(element);
         return idx === -1 ? 0 : idx;
       },
+      updateInputId: (inputId: string | undefined) => {
+        untrack(() => {
+          if (thumbInputIdMap.get(element) !== inputId) {
+            thumbInputIdMap.set(element, inputId);
+            thumbInputIdVersion += 1;
+          }
+        });
+      },
       unregister: () => {
         untrack(() => {
+          if (thumbInputIdMap.delete(element)) {
+            thumbInputIdVersion += 1;
+          }
           if (registeredThumbs.includes(element)) {
             registeredThumbs = registeredThumbs.filter((el) => el !== element);
           }
@@ -369,17 +420,24 @@
     get thumbElements() {
       return registeredThumbs;
     },
+    get thumbInputIds() {
+      return thumbInputIds;
+    },
+    lastChangeReasonRef,
+    pressedThumbIndexRef,
+    pressedThumbCenterOffsetRef,
+    pressedValuesRef,
     get lastChangeReason() {
-      return lastChangeReason;
+      return lastChangeReasonRef.current;
     },
     get pressedThumbIndex() {
-      return pressedThumbIndex;
+      return pressedThumbIndexRef.current;
     },
     get pressedThumbCenterOffset() {
-      return pressedThumbCenterOffset;
+      return pressedThumbCenterOffsetRef.current;
     },
     get pressedValues() {
-      return pressedValues;
+      return pressedValuesRef.current;
     },
     setLabelId(next) {
       untrack(() => {
@@ -404,9 +462,9 @@
       dragging = val;
     },
     setPressedState(idx, offset, vals) {
-      pressedThumbIndex = idx;
-      pressedThumbCenterOffset = offset;
-      pressedValues = vals;
+      pressedThumbIndexRef.current = idx;
+      pressedThumbCenterOffsetRef.current = offset;
+      pressedValuesRef.current = vals;
     },
     assignThumbRenderIndex,
     registerThumb,

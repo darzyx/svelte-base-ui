@@ -1,8 +1,16 @@
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import ViewportConformanceHost from './__fixtures__/ViewportConformanceHost.svelte';
 import type { ViewportConformanceKind } from './viewportConformanceTests.js';
+
+afterEach(async () => {
+  try {
+    await userEvent.hover(document.body, { position: { x: 0, y: 0 } });
+  } catch {
+    // ignore if body is empty
+  }
+});
 
 const morphStyles = `
   [data-transitioning] [data-current] {
@@ -110,6 +118,96 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
         .poll(() => viewport.element().hasAttribute('data-transitioning'))
         .toBe(false);
       expect(viewport.element().querySelector('[data-previous]')).toBe(null);
+    });
+
+    it('remounts the [data-current] container when the active trigger changes', async () => {
+      const screen = await render(ViewportConformanceHost, {
+        kind,
+        rootProps,
+      });
+
+      await activate(screen.getByTestId('trigger1'));
+      await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: first');
+      const firstContainer = screen.getByTestId('viewport').element().querySelector('[data-current]');
+      expect(firstContainer).not.toBeNull();
+
+      await activate(screen.getByTestId('trigger2'));
+      await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: second');
+      const secondContainer = screen.getByTestId('viewport').element().querySelector('[data-current]');
+      expect(secondContainer).not.toBeNull();
+      expect(secondContainer).not.toBe(firstContainer);
+    });
+
+    it('creates morphing containers after a kept-mounted popup closes and reopens', async () => {
+      const screen = await render(ViewportConformanceHost, {
+        kind,
+        rootProps,
+        portalProps: { keepMounted: true },
+        customStyle: morphStyles,
+      });
+
+      await activate(screen.getByTestId('trigger1'));
+      await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: first');
+
+      await activate(screen.getByTestId('trigger2'));
+      const viewport = screen.getByTestId('viewport');
+      await expect
+        .poll(() => viewport.element().querySelector('[data-previous]'))
+        .not.toBeNull();
+      await expect
+        .poll(() => viewport.element().querySelector('[data-previous]'))
+        .toBeNull();
+
+      // Close via Escape and wait for popup to hide
+      await userEvent.keyboard('{Escape}');
+      await expect
+        .poll(() => screen.getByTestId('popup').element().closest('[hidden]'))
+        .not.toBeNull();
+
+      // Reopen on trigger1, then switch to trigger2 — morphing containers must still be created
+      await activate(screen.getByTestId('trigger1'));
+      await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: first');
+
+      await activate(screen.getByTestId('trigger2'));
+      await expect
+        .poll(() => viewport.element().querySelector('[data-previous]')?.textContent?.trim())
+        .toBe('Content: first');
+      await expect
+        .poll(() => viewport.element().querySelector('[data-current]')?.textContent?.trim())
+        .toBe('Content: second');
+    });
+
+    it('computes vertical activation directions (down/up) for vertically stacked triggers', async () => {
+      const screen = await render(ViewportConformanceHost, {
+        kind,
+        rootProps,
+        customStyle: morphStyles,
+        triggers: [
+          {
+            id: 't-top',
+            testId: 'trigger1',
+            payload: 'top',
+            label: 'Top',
+            style: 'position: fixed; top: 20px; left: 20px;',
+          },
+          {
+            id: 't-bottom',
+            testId: 'trigger2',
+            payload: 'bottom',
+            label: 'Bottom',
+            style: 'position: fixed; top: 200px; left: 20px;',
+          },
+        ],
+      });
+
+      await activate(screen.getByTestId('trigger1'));
+      await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: top');
+
+      await activate(screen.getByTestId('trigger2'));
+      const viewport = screen.getByTestId('viewport');
+      await expect
+        .poll(() => viewport.element().getAttribute('data-activation-direction'))
+        .toContain('down');
     });
   });
 }

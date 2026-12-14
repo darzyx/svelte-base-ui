@@ -1,19 +1,41 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { addEventListener } from '../../utils/addEventListener.js';
+  import { contains } from '../../utils/shadowDom.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
-  import { useDirection } from '../../direction-provider/index.js';
+  import { SCROLL_TIMEOUT } from '../constants.js';
+  import { getOffset } from '../utils/getOffset.js';
   import {
     scrollAreaOverflowStateMapping,
     setScrollAreaRootContext,
+    type ScrollAreaCoords,
+    type ScrollAreaHiddenState,
+    type ScrollAreaOverflowEdges,
   } from '../ScrollAreaContext.svelte.js';
-  import type { ScrollAreaRootProps, ScrollAreaRootState } from '../types.js';
+  import type {
+    OverflowEdgeThreshold,
+    ScrollAreaRootProps,
+    ScrollAreaRootState,
+  } from '../types.js';
 
-  const SCROLL_TIMEOUT_MS = 1000;
-  const MIN_THUMB_SIZE = 18;
+  function normalizeOverflowEdgeThreshold(threshold: OverflowEdgeThreshold | undefined) {
+    const thresholds =
+      typeof threshold === 'number'
+        ? { xStart: threshold, xEnd: threshold, yStart: threshold, yEnd: threshold }
+        : threshold;
+
+    return {
+      xStart: Math.max(0, thresholds?.xStart || 0),
+      xEnd: Math.max(0, thresholds?.xEnd || 0),
+      yStart: Math.max(0, thresholds?.yStart || 0),
+      yEnd: Math.max(0, thresholds?.yEnd || 0),
+    };
+  }
 
   let {
-    overflowEdgeThreshold = 0,
+    overflowEdgeThreshold: overflowEdgeThresholdProp,
     class: classProp,
     style: styleProp,
     render,
@@ -22,190 +44,257 @@
     ...restProps
   }: ScrollAreaRootProps = $props();
 
-  const direction = useDirection();
+  const rootId = $props.id();
 
-  let viewportElement = $state.raw<HTMLElement | null>(null);
-  let scrollbarXEl = $state.raw<HTMLElement | null>(null);
-  let scrollbarYEl = $state.raw<HTMLElement | null>(null);
-  let thumbXEl = $state.raw<HTMLElement | null>(null);
-  let thumbYEl = $state.raw<HTMLElement | null>(null);
+  const overflowEdgeThreshold = $derived(normalizeOverflowEdgeThreshold(overflowEdgeThresholdProp));
 
-  let hovering = $state(false);
-  let scrollingX = $state(false);
-  let scrollingY = $state(false);
-
-  let hasOverflowX = $state(false);
-  let hasOverflowY = $state(false);
-  let overflowXStart = $state(false);
-  let overflowXEnd = $state(false);
-  let overflowYStart = $state(false);
-  let overflowYEnd = $state(false);
-
-  let thumbWidth = $state(0);
-  let thumbHeight = $state(0);
-  let thumbOffsetX = $state(0);
-  let thumbOffsetY = $state(0);
-  let cornerWidth = $state(0);
-  let cornerHeight = $state(0);
-
-  let prevScrollLeft = 0;
-  let prevScrollTop = 0;
-
-  const scrollXTimeout = Timeout.create();
   const scrollYTimeout = Timeout.create();
+  const scrollXTimeout = Timeout.create();
 
   $effect(() => () => {
     scrollXTimeout.clear();
     scrollYTimeout.clear();
   });
 
-  const thresholds = $derived.by(() => {
-    if (typeof overflowEdgeThreshold === 'number') {
-      const t = Math.max(0, overflowEdgeThreshold);
-      return { xStart: t, xEnd: t, yStart: t, yEnd: t };
-    }
-    return {
-      xStart: Math.max(0, overflowEdgeThreshold.xStart ?? 0),
-      xEnd: Math.max(0, overflowEdgeThreshold.xEnd ?? 0),
-      yStart: Math.max(0, overflowEdgeThreshold.yStart ?? 0),
-      yEnd: Math.max(0, overflowEdgeThreshold.yEnd ?? 0),
-    };
-  });
+  let hovering = $state(false);
+  let scrollingX = $state(false);
+  let scrollingY = $state(false);
+  let touchModality = $state(false);
+  let hasMeasuredScrollbar = $state(false);
 
-  function computeThumbPosition(): void {
-    const vp = viewportElement;
-    if (!vp) return;
+  let cornerWidth = $state(0);
+  let cornerHeight = $state(0);
+  let thumbWidth = $state(0);
+  let thumbHeight = $state(0);
 
-    const scrollWidth = vp.scrollWidth;
-    const clientWidth = vp.clientWidth;
-    const scrollHeight = vp.scrollHeight;
-    const clientHeight = vp.clientHeight;
+  let overflowXStart = $state(false);
+  let overflowXEnd = $state(false);
+  let overflowYStart = $state(false);
+  let overflowYEnd = $state(false);
 
-    const maxScrollX = Math.max(0, scrollWidth - clientWidth);
-    const maxScrollY = Math.max(0, scrollHeight - clientHeight);
+  let hiddenX = $state(true);
+  let hiddenY = $state(true);
+  let hiddenCorner = $state(true);
 
-    hasOverflowX = maxScrollX > 1;
-    hasOverflowY = maxScrollY > 1;
+  let rootEl: HTMLElement | null = null;
+  const viewportRef = { current: null as HTMLElement | null };
+  const scrollbarYRef = { current: null as HTMLElement | null };
+  const scrollbarXRef = { current: null as HTMLElement | null };
+  const thumbYRef = { current: null as HTMLElement | null };
+  const thumbXRef = { current: null as HTMLElement | null };
+  const cornerRef = { current: null as HTMLElement | null };
 
-    const isRtl = direction.current === 'rtl';
-    const rawScrollLeft = vp.scrollLeft;
-    const normalizedScrollLeft = isRtl ? Math.abs(rawScrollLeft) : rawScrollLeft;
-    const scrollTop = vp.scrollTop;
+  let activePointerId: number | null = null;
+  let startY = 0;
+  let startX = 0;
+  let startScrollTop = 0;
+  let startScrollLeft = 0;
+  let currentOrientation: 'vertical' | 'horizontal' = 'vertical';
+  let scrollPosition: ScrollAreaCoords = { x: 0, y: 0 };
+  let savedSnapType: string | null = null;
 
-    const distXStart = Math.max(0, normalizedScrollLeft);
-    const distXEnd = Math.max(0, maxScrollX - distXStart);
-    const distYStart = Math.max(0, scrollTop);
-    const distYEnd = Math.max(0, maxScrollY - distYStart);
-
-    overflowXStart = hasOverflowX && distXStart > thresholds.xStart;
-    overflowXEnd = hasOverflowX && distXEnd > thresholds.xEnd;
-    overflowYStart = hasOverflowY && distYStart > thresholds.yStart;
-    overflowYEnd = hasOverflowY && distYEnd > thresholds.yEnd;
-
-    vp.style.setProperty('--scroll-area-overflow-x-start', `${distXStart}px`);
-    vp.style.setProperty('--scroll-area-overflow-x-end', `${distXEnd}px`);
-    vp.style.setProperty('--scroll-area-overflow-y-start', `${distYStart}px`);
-    vp.style.setProperty('--scroll-area-overflow-y-end', `${distYEnd}px`);
-
-    if (scrollbarYEl && scrollHeight > 0) {
-      const trackH = scrollbarYEl.clientHeight || clientHeight;
-      const ratioY = clientHeight / scrollHeight;
-      const nextThumbH = Math.max(MIN_THUMB_SIZE, Math.min(trackH, trackH * ratioY));
-      thumbHeight = nextThumbH;
-      thumbOffsetY = maxScrollY > 0 ? (distYStart / maxScrollY) * (trackH - nextThumbH) : 0;
-      if (thumbYEl) {
-        thumbYEl.style.transform = `translate3d(0, ${thumbOffsetY}px, 0)`;
-      }
-      cornerWidth = scrollbarYEl.offsetWidth;
+  function startScrolling(vertical: boolean): void {
+    if (vertical) {
+      scrollingY = true;
+      scrollYTimeout.start(SCROLL_TIMEOUT, () => {
+        scrollingY = false;
+      });
     } else {
-      thumbHeight = 0;
-      thumbOffsetY = 0;
-      cornerWidth = 0;
-    }
-
-    if (scrollbarXEl && scrollWidth > 0) {
-      const trackW = scrollbarXEl.clientWidth || clientWidth;
-      const ratioX = clientWidth / scrollWidth;
-      const nextThumbW = Math.max(MIN_THUMB_SIZE, Math.min(trackW, trackW * ratioX));
-      thumbWidth = nextThumbW;
-      const rawOffsetX = maxScrollX > 0 ? (distXStart / maxScrollX) * (trackW - nextThumbW) : 0;
-      thumbOffsetX = isRtl ? -rawOffsetX : rawOffsetX;
-      if (thumbXEl) {
-        thumbXEl.style.transform = `translate3d(${thumbOffsetX}px, 0, 0)`;
-      }
-      cornerHeight = scrollbarXEl.offsetHeight;
-    } else {
-      thumbWidth = 0;
-      thumbOffsetX = 0;
-      cornerHeight = 0;
-    }
-  }
-
-  function handleScroll(): void {
-    const vp = viewportElement;
-    if (!vp) return;
-
-    if (vp.scrollLeft !== prevScrollLeft) {
-      prevScrollLeft = vp.scrollLeft;
       scrollingX = true;
-      scrollXTimeout.start(SCROLL_TIMEOUT_MS, () => {
+      scrollXTimeout.start(SCROLL_TIMEOUT, () => {
         scrollingX = false;
       });
     }
-    if (vp.scrollTop !== prevScrollTop) {
-      prevScrollTop = vp.scrollTop;
-      scrollingY = true;
-      scrollYTimeout.start(SCROLL_TIMEOUT_MS, () => {
-        scrollingY = false;
-      });
-    }
-
-    computeThumbPosition();
   }
 
-  // Recompute whenever viewport or scrollbars attach/resize
-  $effect(() => {
-    const vp = viewportElement;
-    void scrollbarXEl;
-    void scrollbarYEl;
-    if (!vp) return undefined;
+  function handleScroll(nextScrollPosition: ScrollAreaCoords): void {
+    const offsetX = nextScrollPosition.x - scrollPosition.x;
+    const offsetY = nextScrollPosition.y - scrollPosition.y;
 
-    computeThumbPosition();
+    scrollPosition = nextScrollPosition;
 
-    const cleanups: Array<() => void> = [];
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => computeThumbPosition());
-      ro.observe(vp);
-      if (vp.firstElementChild) {
-        ro.observe(vp.firstElementChild);
+    if (offsetY !== 0) {
+      startScrolling(true);
+    }
+
+    if (offsetX !== 0) {
+      startScrolling(false);
+    }
+  }
+
+  function disableViewportSnap(): void {
+    const viewportEl = viewportRef.current;
+    if (viewportEl && savedSnapType === null) {
+      savedSnapType = viewportEl.style.scrollSnapType;
+      viewportEl.style.scrollSnapType = 'none';
+    }
+  }
+
+  function handlePointerDown(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+
+    if (activePointerId !== null) {
+      const activeThumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
+      if (activeThumb?.hasPointerCapture?.(activePointerId)) {
+        return;
       }
-      cleanups.push(() => ro.disconnect());
     }
-    if (typeof MutationObserver !== 'undefined') {
-      const mo = new MutationObserver(() => computeThumbPosition());
-      mo.observe(vp, { childList: true, subtree: true });
-      cleanups.push(() => mo.disconnect());
-    }
-    return () => {
-      for (const fn of cleanups) fn();
-    };
-  });
 
-  const cornerHidden = $derived(!(hasOverflowX && hasOverflowY));
+    activePointerId = event.pointerId;
+    startY = event.clientY;
+    startX = event.clientX;
+    const targetEl = event.currentTarget as Element | null;
+    const orientationAttr = targetEl?.getAttribute('data-orientation');
+    currentOrientation = orientationAttr === 'horizontal' ? 'horizontal' : 'vertical';
+
+    const viewportEl = viewportRef.current;
+    if (viewportEl) {
+      startScrollTop = viewportEl.scrollTop;
+      startScrollLeft = viewportEl.scrollLeft;
+      disableViewportSnap();
+    }
+
+    const thumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
+    if (thumb && typeof thumb.setPointerCapture === 'function') {
+      try {
+        thumb.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic events without an active browser pointer
+      }
+    }
+  }
+
+  function handlePointerUp(event: PointerEvent): void {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+
+    activePointerId = null;
+    if (currentOrientation === 'vertical') {
+      scrollingY = false;
+      scrollYTimeout.clear();
+    } else {
+      scrollingX = false;
+      scrollXTimeout.clear();
+    }
+
+    if (savedSnapType !== null) {
+      if (viewportRef.current) {
+        viewportRef.current.style.scrollSnapType = savedSnapType;
+      }
+      savedSnapType = null;
+    }
+
+    const thumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
+    if (
+      thumb &&
+      typeof thumb.hasPointerCapture === 'function' &&
+      thumb.hasPointerCapture(event.pointerId)
+    ) {
+      try {
+        thumb.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent): void {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+
+    if (event.buttons % 2 === 0) {
+      handlePointerUp(event);
+      return;
+    }
+
+    const viewportEl = viewportRef.current;
+    if (!viewportEl) {
+      return;
+    }
+
+    const vertical = currentOrientation === 'vertical';
+    const thumbEl = vertical ? thumbYRef.current : thumbXRef.current;
+    const scrollbarEl = vertical ? scrollbarYRef.current : scrollbarXRef.current;
+    if (!thumbEl || !scrollbarEl) {
+      return;
+    }
+
+    const axis = vertical ? 'y' : 'x';
+    const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
+    const thumbOffset = getOffset(thumbEl, 'margin', axis);
+    const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
+    const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
+    const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
+    const delta = vertical ? event.clientY - startY : event.clientX - startX;
+    const scrollRatio = maxThumbOffset <= 0 ? 0 : delta / maxThumbOffset;
+
+    const scrollableSize = vertical ? viewportEl.scrollHeight : viewportEl.scrollWidth;
+    const viewportSize = vertical ? viewportEl.clientHeight : viewportEl.clientWidth;
+    const startScroll = vertical ? startScrollTop : startScrollLeft;
+    const nextScroll = startScroll + scrollRatio * (scrollableSize - viewportSize);
+
+    if (vertical) {
+      viewportEl.scrollTop = nextScroll;
+    } else {
+      viewportEl.scrollLeft = nextScroll;
+    }
+    event.preventDefault();
+
+    startScrolling(vertical);
+  }
+
+  function handleTouchModalityChange(event: PointerEvent): void {
+    touchModality = event.pointerType === 'touch';
+  }
+
+  function handlePointerEnterOrMove(event: PointerEvent): void {
+    handleTouchModalityChange(event);
+
+    if (event.pointerType !== 'touch') {
+      const isTargetRootChild = contains(rootEl, event.target as Element | null);
+      hovering = isTargetRootChild;
+    }
+  }
+
+  const rootAttachment: Attachment<HTMLElement> = (node) => {
+    rootEl = node;
+    const cleanups = [
+      // Direct listeners avoid Svelte's composedPath()-based delegation so bubbling
+      // pointerover/pointerout events (including mocked composedPath cases) match
+      // upstream's synthetic pointerenter/pointerleave semantics.
+      addEventListener(node, 'pointerover', handlePointerEnterOrMove),
+      addEventListener(node, 'pointerout', (event: PointerEvent) => {
+        if (!contains(node, event.relatedTarget as Element | null)) {
+          hovering = false;
+        }
+      }),
+    ];
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+      if (rootEl === node) {
+        rootEl = null;
+      }
+    };
+  };
 
   const componentState = $derived<ScrollAreaRootState>({
-    hasOverflowX,
-    hasOverflowY,
+    scrolling: scrollingX || scrollingY,
+    hasOverflowX: !hiddenX,
+    hasOverflowY: !hiddenY,
     overflowXStart,
     overflowXEnd,
     overflowYStart,
     overflowYEnd,
-    cornerHidden,
+    cornerHidden: hiddenCorner,
   });
 
   setScrollAreaRootContext({
-    get viewportElement() {
-      return viewportElement;
+    get rootId() {
+      return rootId;
     },
     get hovering() {
       return hovering;
@@ -216,11 +305,26 @@
     get scrollingY() {
       return scrollingY;
     },
+    get touchModality() {
+      return touchModality;
+    },
+    get hasMeasuredScrollbar() {
+      return hasMeasuredScrollbar;
+    },
+    get hiddenX() {
+      return hiddenX;
+    },
+    get hiddenY() {
+      return hiddenY;
+    },
+    get cornerHidden() {
+      return hiddenCorner;
+    },
     get hasOverflowX() {
-      return hasOverflowX;
+      return !hiddenX;
     },
     get hasOverflowY() {
-      return hasOverflowY;
+      return !hiddenY;
     },
     get overflowXStart() {
       return overflowXStart;
@@ -234,20 +338,11 @@
     get overflowYEnd() {
       return overflowYEnd;
     },
-    get cornerHidden() {
-      return cornerHidden;
-    },
     get thumbWidth() {
       return thumbWidth;
     },
     get thumbHeight() {
       return thumbHeight;
-    },
-    get thumbOffsetX() {
-      return thumbOffsetX;
-    },
-    get thumbOffsetY() {
-      return thumbOffsetY;
     },
     get cornerWidth() {
       return cornerWidth;
@@ -255,36 +350,58 @@
     get cornerHeight() {
       return cornerHeight;
     },
+    get overflowEdgeThreshold() {
+      return overflowEdgeThreshold;
+    },
     get state() {
       return componentState;
     },
-    setViewportElement(el) {
+    viewportRef,
+    scrollbarYRef,
+    scrollbarXRef,
+    thumbYRef,
+    thumbXRef,
+    cornerRef,
+    setHovering(value: boolean) {
+      hovering = value;
+    },
+    setHasMeasuredScrollbar(value: boolean) {
       untrack(() => {
-        viewportElement = el;
+        hasMeasuredScrollbar = value;
       });
     },
-    setScrollbarElement(orientation, el) {
-      untrack(() => {
-        if (orientation === 'horizontal') scrollbarXEl = el;
-        else scrollbarYEl = el;
-      });
+    setCornerSize(width: number, height: number) {
+      cornerWidth = width;
+      cornerHeight = height;
     },
-    setThumbElement(orientation, el) {
-      untrack(() => {
-        if (orientation === 'horizontal') thumbXEl = el;
-        else thumbYEl = el;
-      });
+    setThumbSize(width: number, height: number) {
+      thumbWidth = width;
+      thumbHeight = height;
     },
-    computeThumbPosition,
+    setHiddenState(next: ScrollAreaHiddenState) {
+      hiddenX = next.x;
+      hiddenY = next.y;
+      hiddenCorner = next.corner;
+    },
+    setOverflowEdges(next: ScrollAreaOverflowEdges) {
+      overflowXStart = next.xStart;
+      overflowXEnd = next.xEnd;
+      overflowYStart = next.yStart;
+      overflowYEnd = next.yEnd;
+    },
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
     handleScroll,
+    disableViewportSnap,
   });
 
   const renderProps = $derived([
     {
       role: 'presentation',
-      onpointerenter() {
-        hovering = true;
-      },
+      onpointerenter: handlePointerEnterOrMove,
+      onpointermove: handlePointerEnterOrMove,
+      onpointerdown: handleTouchModalityChange,
       onpointerleave() {
         hovering = false;
       },
@@ -306,6 +423,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={rootAttachment}
   props={renderProps}
 >
   {@render children?.()}

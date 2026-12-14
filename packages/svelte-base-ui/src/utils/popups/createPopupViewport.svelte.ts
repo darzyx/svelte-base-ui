@@ -51,7 +51,7 @@ export function getActivationDirection(offset: Offset | null): string | undefine
   }
   const h = getValueWithTolerance(offset.horizontal, 5, 'right', 'left');
   const v = getValueWithTolerance(offset.vertical, 5, 'down', 'up');
-  return `${h} ${v}`.trim() || undefined;
+  return `${h} ${v}`.trim();
 }
 
 export function calculateRelativePosition(from: Element, to: Element): Offset {
@@ -146,7 +146,6 @@ export function createPopupViewport(parameters: CreatePopupViewportParameters) {
     runOnceAnimationsFinish(() => {
       previousContentNode = null;
       previousContentDimensions = null;
-      capturedNode = null;
     }, controller.signal);
   }
 
@@ -158,6 +157,7 @@ export function createPopupViewport(parameters: CreatePopupViewportParameters) {
       previousContentDimensions = null;
       newTriggerOffset = null;
       showStartingStyleAttribute = false;
+      capturedNode = null;
     }
   });
 
@@ -204,12 +204,12 @@ export function createPopupViewport(parameters: CreatePopupViewportParameters) {
     });
   });
 
-  // Capture a DOM clone of current content whenever content/trigger/payload updates
+  // Capture a DOM clone of current content whenever content/trigger/payload/open updates
   $effect(() => {
     const source = currentContainerEl;
     void currentContentKey;
     void store.payload;
-    if (!source) {
+    if (!source || !store.open || !store.mounted) {
       return;
     }
 

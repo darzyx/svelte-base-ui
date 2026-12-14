@@ -6,7 +6,8 @@
   import { inertValue } from '../../utils/inertValue.js';
   import { createAnchorPositioning, type Side } from '../../internals/createAnchorPositioning.svelte.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
-  import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
+  import { popupStateMapping } from '../../utils/popupStateMapping.js';
+  import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
   import {
     setSelectPositionerContext,
     useSelectRootContext,
@@ -24,7 +25,7 @@
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
     collisionAvoidance = {
-      fallbackAxisSide: 'start',
+      fallbackAxisSide: 'none',
       side: 'flip',
       align: 'shift',
     },
@@ -40,8 +41,10 @@
   }: SelectPositionerProps = $props();
 
   const store = useSelectRootContext();
-  const portalCtx = usePopupPortalContext();
   const nodeId = useFloatingParentNodeId();
+
+  const scrollUpArrowRef: { current: HTMLDivElement | null } = { current: null };
+  const scrollDownArrowRef: { current: HTMLDivElement | null } = { current: null };
 
   let controlledAlignItemWithTrigger = $state(untrack(() => alignItemWithTrigger));
   $effect.pre(() => {
@@ -54,6 +57,35 @@
     store.mounted && controlledAlignItemWithTrigger && store.openMethod !== 'touch',
   );
 
+  $effect.pre(() => {
+    store.alignItemWithTriggerActive = alignItemWithTriggerActive;
+  });
+
+  // Re-sync floating/reference elements when a kept-mounted (forceMount) positioner reopens,
+  // since `createAnchorPositioning` calls `resetElements()` while `!mounted`.
+  $effect.pre(() => {
+    if (store.mounted) {
+      if (store.triggerElement && !store.floatingRootContext.domReferenceElement) {
+        store.floatingRootContext.setDomReferenceElement(store.triggerElement);
+      }
+      if (store.positionerElement && !store.floatingRootContext.floatingElement) {
+        store.floatingRootContext.setFloatingElement(store.positionerElement);
+      }
+    }
+  });
+
+  // Match real-browser `hidden` blur semantics in JSDOM: if focus remains trapped inside
+  // a newly-hidden positioner (e.g. `finalFocus={false}`), blur it so it falls back to `body`.
+  $effect(() => {
+    if (!store.mounted) {
+      const posEl = store.positionerElement;
+      const active = posEl?.ownerDocument.activeElement;
+      if (posEl && active instanceof HTMLElement && posEl.contains(active)) {
+        active.blur();
+      }
+    }
+  });
+
   createAnchoredPopupScrollLock({
     enabled: () => (alignItemWithTriggerActive || store.modal) && store.open,
     touchOpen: () => store.openMethod === 'touch',
@@ -64,7 +96,7 @@
   const positioning = createAnchorPositioning({
     floatingRootContext: store.floatingRootContext,
     mounted: () => store.mounted,
-    keepMounted: () => portalCtx?.keepMounted ?? false,
+    keepMounted: () => true,
     anchor: () => anchor ?? store.triggerElement,
     positionMethod: () => positionMethod,
     side: () => side,
@@ -78,6 +110,10 @@
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking || alignItemWithTriggerActive,
     nodeId: () => nodeId ?? undefined,
+  });
+
+  $effect.pre(() => {
+    store.setPopupSide(positioning.side);
   });
 
   const renderedSide = $derived<Side | 'none'>(
@@ -105,6 +141,8 @@
     get isPositioned() {
       return positioning.isPositioned;
     },
+    scrollUpArrowRef,
+    scrollDownArrowRef,
     setControlledAlignItemWithTrigger(val: boolean) {
       controlledAlignItemWithTrigger = val;
     },
@@ -135,15 +173,26 @@
 
   const showInternalBackdrop = $derived(store.mounted && store.modal === true);
 
+  const computedStyles = $derived.by(() => {
+    const base = alignItemWithTriggerActive
+      ? { ...FIXED_STYLE }
+      : {
+          ...positioning.positionerStyles,
+          ...(!positioning.isPositioned ? { opacity: 0 } : undefined),
+        };
+    if (!store.open) {
+      return { ...base, pointerEvents: 'none' as const };
+    }
+    return base;
+  });
+
   const renderProps = $derived([
     {
       role: 'presentation',
       hidden: !store.mounted,
-      style: {
-        ...(alignItemWithTriggerActive ? FIXED_STYLE : positioning.positionerStyles),
-        ...(!store.open ? { pointerEvents: 'none' } : undefined),
-      },
+      style: computedStyles,
     },
+    getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,
   ]);
 </script>
@@ -155,6 +204,7 @@
   defaultTagName="div"
   {render}
   state={componentState}
+  stateAttributesMapping={popupStateMapping}
   class={classProp}
   style={styleProp}
   bind:ref

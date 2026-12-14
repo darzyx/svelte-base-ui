@@ -90,7 +90,9 @@ export function setOTPFieldContext(value: OTPFieldContextValue): void {
 export function useOTPFieldContext(): OTPFieldContextValue {
   const ctx = getContext<OTPFieldContextValue | undefined>(OTP_FIELD_KEY);
   if (!ctx) {
-    throw new Error('Base UI: <OTPField.Input> must be rendered inside <OTPField.Root>.');
+    throw new Error(
+      'Base UI: OTPFieldRootContext is missing. OTPField parts must be placed within <OTPField.Root>.',
+    );
   }
   return ctx;
 }

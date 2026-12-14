@@ -1,17 +1,22 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import { isElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
   import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
+  import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
-  import { setToastPositionerContext } from '../ToastContext.svelte.js';
+  import {
+    setToastPositionerContext,
+    useToastProviderContext,
+  } from '../ToastContext.svelte.js';
   import type { ToastPositionerProps, ToastPositionerState } from '../types.js';
 
   let {
     toast,
     anchor: anchorProp,
-    positionMethod = 'absolute',
+    positionMethod: positionMethodProp,
     side: sideProp,
     align: alignProp,
     sideOffset: sideOffsetProp,
@@ -21,7 +26,7 @@
     collisionAvoidance: collisionAvoidanceProp,
     sticky: stickyProp,
     arrowPadding: arrowPaddingProp,
-    disableAnchorTracking = false,
+    disableAnchorTracking: disableAnchorTrackingProp,
     class: classProp,
     style: styleProp,
     render,
@@ -30,28 +35,43 @@
     ...restProps
   }: ToastPositionerProps = $props();
 
+  const store = useToastProviderContext();
   const opts = $derived(toast.positionerProps ?? {});
+
+  const resolvedAnchor = $derived.by(() => {
+    const candidate = anchorProp ?? opts.anchor;
+    if (candidate == null) {
+      return null;
+    }
+    if (isElement(candidate)) {
+      return candidate;
+    }
+    return candidate;
+  });
+
   const floatingStore = new FloatingRootStore({
-    open: () => toast.transitionStatus !== 'ending',
+    open: () => true,
   });
 
   const positioning = createAnchorPositioning({
     floatingRootContext: floatingStore,
     mounted: () => true,
-    anchor: () => anchorProp ?? opts.anchor,
-    positionMethod: () => positionMethod,
+    keepMounted: () => true,
+    anchor: () => resolvedAnchor,
+    positionMethod: () => positionMethodProp ?? opts.positionMethod ?? 'absolute',
     side: () => sideProp ?? opts.side ?? 'top',
     align: () => alignProp ?? opts.align ?? 'center',
     sideOffset: () => sideOffsetProp ?? opts.sideOffset ?? 0,
     alignOffset: () => alignOffsetProp ?? opts.alignOffset ?? 0,
-    collisionBoundary: () => collisionBoundaryProp ?? opts.collisionBoundary ?? 'clipping-ancestors',
+    collisionBoundary: () =>
+      collisionBoundaryProp ?? opts.collisionBoundary ?? 'clipping-ancestors',
     collisionPadding: () => collisionPaddingProp ?? opts.collisionPadding ?? 5,
     collisionAvoidance: () =>
       collisionAvoidanceProp ??
       opts.collisionAvoidance ?? { side: 'flip', align: 'flip', fallbackAxisSide: 'end' },
     sticky: () => stickyProp ?? opts.sticky ?? false,
     arrowPadding: () => arrowPaddingProp ?? opts.arrowPadding ?? 5,
-    disableAnchorTracking: () => disableAnchorTracking,
+    disableAnchorTracking: () => disableAnchorTrackingProp ?? opts.disableAnchorTracking ?? false,
   });
 
   setToastPositionerContext({
@@ -83,6 +103,9 @@
     };
   };
 
+  const domIndex = $derived(store.toastIndex(toast.id));
+  const visibleIndex = $derived(store.toastVisibleIndex(toast.id));
+
   const componentState = $derived<ToastPositionerState>({
     side: positioning.side,
     align: positioning.align,
@@ -92,8 +115,12 @@
   const renderProps = $derived([
     {
       role: 'presentation',
-      style: positioning.positionerStyles,
+      style: {
+        ...positioning.positionerStyles,
+        '--toast-index': String(toast.transitionStatus === 'ending' ? domIndex : visibleIndex),
+      },
     },
+    getDisabledMountTransitionStyles(toast.transitionStatus),
     restProps,
   ]);
 </script>

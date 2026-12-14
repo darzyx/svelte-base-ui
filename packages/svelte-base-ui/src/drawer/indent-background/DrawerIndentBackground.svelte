@@ -4,7 +4,7 @@
   import { useDrawerProviderContext } from '../DrawerContext.svelte.js';
   import type { DrawerIndentBackgroundProps, DrawerIndentBackgroundState } from '../types.js';
 
-  const indentBgMapping: StateAttributesMapping<DrawerIndentBackgroundState> = {
+  const stateAttributesMapping: StateAttributesMapping<DrawerIndentBackgroundState> = {
     active(value) {
       return value ? { 'data-active': '' } : { 'data-inactive': '' };
     },
@@ -19,31 +19,23 @@
     ...restProps
   }: DrawerIndentBackgroundProps = $props();
 
-  const provider = useDrawerProviderContext();
+  const providerContext = useDrawerProviderContext();
+  const active = $derived(providerContext?.active ?? false);
 
   const componentState = $derived<DrawerIndentBackgroundState>({
-    active: provider?.active ?? false,
+    active,
   });
-
-  const renderProps = $derived([
-    {
-      style: {
-        '--drawer-swipe-progress': String(provider?.swipeProgress ?? 0),
-      },
-    },
-    restProps,
-  ]);
 </script>
 
 <Render
   defaultTagName="div"
   {render}
   state={componentState}
-  stateAttributesMapping={indentBgMapping}
+  {stateAttributesMapping}
   class={classProp}
   style={styleProp}
   bind:ref
-  props={renderProps}
+  props={restProps}
 >
   {@render children?.()}
 </Render>

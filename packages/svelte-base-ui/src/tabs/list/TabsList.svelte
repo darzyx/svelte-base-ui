@@ -66,6 +66,7 @@
     orientation: () => root.orientation,
     loopFocus: () => loopFocus,
     enableHomeAndEndKeys: () => true,
+    stopEventPropagation: () => true,
     highlightedIndex: () => highlightedTabIndex,
     onHighlightedIndexChange: (next) => {
       highlightedTabIndex = next;

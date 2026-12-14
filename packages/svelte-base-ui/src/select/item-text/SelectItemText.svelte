@@ -28,7 +28,7 @@
 </script>
 
 <Render
-  defaultTagName="span"
+  defaultTagName="div"
   {render}
   state={componentState}
   class={classProp}

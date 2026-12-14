@@ -1,36 +1,95 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { setDrawerProviderContext } from '../DrawerContext.svelte.js';
+  import {
+    setDrawerProviderContext,
+    type DrawerVisualState,
+    type DrawerVisualStateStore,
+  } from '../DrawerContext.svelte.js';
   import type { DrawerProviderProps } from '../types.js';
 
   let { children }: DrawerProviderProps = $props();
 
-  let activeCount = $state(0);
-  let swipeProgress = $state(0);
+  const openDrawers = new Set<object>();
+  let active = $state(false);
+
+  function createVisualStateStore(): DrawerVisualStateStore {
+    let state: DrawerVisualState = {
+      swipeProgress: 0,
+      frontmostHeight: 0,
+    };
+    const listeners = new Set<() => void>();
+
+    return {
+      getSnapshot: () => state,
+      set(nextState) {
+        let nextSwipeProgress = state.swipeProgress;
+        if (nextState.swipeProgress !== undefined) {
+          nextSwipeProgress = Number.isFinite(nextState.swipeProgress)
+            ? nextState.swipeProgress
+            : 0;
+        }
+
+        let nextFrontmostHeight = state.frontmostHeight;
+        if (nextState.frontmostHeight !== undefined) {
+          nextFrontmostHeight = Number.isFinite(nextState.frontmostHeight)
+            ? nextState.frontmostHeight
+            : 0;
+        }
+
+        if (
+          nextSwipeProgress === state.swipeProgress &&
+          nextFrontmostHeight === state.frontmostHeight
+        ) {
+          return;
+        }
+
+        state = {
+          swipeProgress: nextSwipeProgress,
+          frontmostHeight: nextFrontmostHeight,
+        };
+
+        listeners.forEach((listener) => {
+          listener();
+        });
+      },
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+  }
+
+  const visualStateStore = createVisualStateStore();
+
+  function setDrawerOpen(drawer: object, open: boolean): void {
+    if (openDrawers.has(drawer) === open) {
+      return;
+    }
+
+    const wasActive = openDrawers.size > 0;
+    if (open) {
+      openDrawers.add(drawer);
+    } else {
+      openDrawers.delete(drawer);
+    }
+    const isActive = openDrawers.size > 0;
+    if (isActive !== wasActive) {
+      active = isActive;
+    }
+  }
+
+  function removeDrawer(drawer: object): void {
+    setDrawerOpen(drawer, false);
+  }
 
   setDrawerProviderContext({
     get active() {
-      return activeCount > 0;
+      return active;
     },
-    get swipeProgress() {
-      return swipeProgress;
-    },
-    registerActiveDrawer() {
-      untrack(() => {
-        activeCount += 1;
-      });
-      return () => {
-        untrack(() => {
-          activeCount = Math.max(0, activeCount - 1);
-          if (activeCount === 0) {
-            swipeProgress = 0;
-          }
-        });
-      };
-    },
-    setSwipeProgress(progress: number) {
-      swipeProgress = progress;
-    },
+    visualStateStore,
+    setDrawerOpen,
+    removeDrawer,
   });
 </script>
 

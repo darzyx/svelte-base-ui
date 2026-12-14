@@ -1,29 +1,39 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
-  import { clamp } from '../../utils/clamp.js';
   import { platform } from '../../utils/platform/index.js';
   import { serializeStyle } from '../../utils/style.js';
   import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
-  import {
-    createChangeEventDetails,
-    createGenericEventDetails,
-  } from '../../internals/createBaseUIEventDetails.js';
+  import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import {
-    createRegisterFieldControl,
-    useFieldRootContext,
-  } from '../../internals/field-root-context/index.js';
+  import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import { createLabelableId } from '../../internals/labelable-provider/index.js';
   import {
     numberFieldStateAttributesMapping,
     setNumberFieldContext,
+    type EventWithOptionalKeyState,
+    type IncrementValueParameters,
   } from '../NumberFieldContext.svelte.js';
-  import { formatNumber, roundToPrecision } from '../parse.js';
+  import {
+    BASE_NON_NUMERIC_SYMBOLS,
+    formatNumber,
+    getFormatParts,
+    getNumberLocaleDetails,
+    MINUS_SIGNS_WITH_ASCII,
+    PERCENTAGES,
+    PERMILLE,
+    PLUS_SIGNS_WITH_ASCII,
+    SPACE_SEPARATOR_RE,
+  } from '../utils/parse.js';
+  import {
+    toValidatedNumber,
+    type NumberFormatOptionsWithRounding,
+  } from '../utils/validate.js';
   import type {
-    NumberFieldChangeEventReason,
+    NumberFieldRootChangeEventDetails,
+    NumberFieldRootCommitEventDetails,
     NumberFieldRootProps,
     NumberFieldRootState,
   } from '../types.js';
@@ -49,7 +59,7 @@
     locale,
     inputRef = $bindable<HTMLInputElement | null | undefined>(),
     onValueChange,
-    onValueCommitted,
+    onValueCommitted: onValueCommittedProp,
     class: classProp,
     style: styleProp,
     render,
@@ -67,6 +77,10 @@
   const name = $derived(field.name ?? nameProp);
   const step = $derived(stepProp === 'any' ? 1 : stepProp);
 
+  const minWithDefault = $derived(min ?? Number.MIN_SAFE_INTEGER);
+  const maxWithDefault = $derived(max ?? Number.MAX_SAFE_INTEGER);
+  const minWithZeroDefault = $derived(min ?? 0);
+
   const valueState = createControllableState<number | null>({
     prop: () => value,
     onPropWrite: (next) => {
@@ -77,6 +91,10 @@
     state: 'value',
   });
 
+  const valueRef: { current: number | null } = {
+    current: untrack(() => valueState.current),
+  };
+
   let inputValue = $state<string>(
     untrack(() => formatNumber(valueState.current, locale, format)),
   );
@@ -84,16 +102,19 @@
   let inputElement = $state.raw<HTMLInputElement | null>(null);
   let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
   let isScrubbing = $state(false);
-  let scrubCursorPosition = $state.raw<{ x: number; y: number } | null>(null);
-  let scrubDirection = $state<'horizontal' | 'vertical'>('horizontal');
 
   let allowInputSync = true;
-  let lastChangedValue: number | null = untrack(() => valueState.current);
+  let lastChangedValue: number | null = null;
   let hasPendingCommit = false;
+
+  // Keep valueRef in sync with reactive valueState.current
+  $effect.pre(() => {
+    valueRef.current = valueState.current;
+  });
 
   // Dynamic inputMode on iOS: numeric keyboard lacks minus key, so use 'text' when negatives allowed
   $effect.pre(() => {
-    const minVal = min ?? Number.MIN_SAFE_INTEGER;
+    const minVal = minWithDefault;
     if (!platform.os.ios) {
       return;
     }
@@ -113,36 +134,80 @@
     }
   });
 
-  const fieldControlRef: { current: HTMLElement | null } = { current: null };
-
-  // Field registration & state tracking
+  // Field filled state tracking
   $effect.pre(() => {
     field.setFilled(valueState.current !== null);
   });
 
-  createRegisterFieldControl({
-    controlRef: fieldControlRef,
-    id: getId,
-    value: () => valueState.current,
-    getFormValue: () => valueState.current,
-    enabled: () => !disabled,
-    name: () => nameProp,
-  });
-
+  // Point field.validation.inputRef to the hidden <input type="number"> for native HTML validation
   $effect.pre(() => {
-    fieldControlRef.current = hiddenInputEl ?? inputElement;
     field.validation.inputRef.current = hiddenInputEl ?? inputElement;
   });
 
-  let prevTrackedValue = untrack(() => valueState.current);
-  $effect.pre(() => {
-    const current = valueState.current;
-    if (current === prevTrackedValue) return;
-    prevTrackedValue = current;
-    formCtx.clearErrors(name);
-    field.setDirty(current !== field.validityData.initialValue);
-    field.validation.change(current);
-  });
+  function getAllowedNonNumericKeys(): Set<string> {
+    const parts = getFormatParts(locale, format);
+
+    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
+    const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
+
+    const decimal =
+      parts.find((part) => part.type === 'decimal')?.value ??
+      getNumberLocaleDetails(locale, format).decimal;
+    keys.add(decimal);
+
+    parts.forEach((part) => {
+      if (
+        part.type === 'integer' ||
+        part.type === 'fraction' ||
+        part.type === 'exponentInteger' ||
+        part.type === 'compact'
+      ) {
+        return;
+      }
+      addAll(Array.from(part.value));
+      if (SPACE_SEPARATOR_RE.test(part.value)) {
+        keys.add(' ');
+      }
+    });
+
+    const formatStyle = format?.style;
+    const allowPercentSymbols =
+      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'percent');
+    const allowPermilleSymbols =
+      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'permille');
+
+    if (allowPercentSymbols) {
+      addAll(PERCENTAGES);
+    }
+    if (allowPermilleSymbols) {
+      addAll(PERMILLE);
+    }
+
+    addAll(PLUS_SIGNS_WITH_ASCII);
+    if (minWithDefault < 0 || allowOutOfRange) {
+      addAll(MINUS_SIGNS_WITH_ASCII);
+    }
+
+    return keys;
+  }
+
+  function getStepAmount(event?: EventWithOptionalKeyState): number {
+    if (event?.altKey) {
+      return smallStep;
+    }
+    if (event?.shiftKey) {
+      return largeStep;
+    }
+    return step;
+  }
+
+  function onValueCommitted(
+    nextValue: number | null,
+    eventDetails: NumberFieldRootCommitEventDetails,
+  ): void {
+    hasPendingCommit = false;
+    onValueCommittedProp?.(nextValue, eventDetails);
+  }
 
   function focusInput(): void {
     const input = inputElement;
@@ -156,107 +221,76 @@
     input.focus();
   }
 
-  function validateValue(raw: number | null, shouldClamp: boolean): number | null {
-    if (raw === null || Number.isNaN(raw)) {
-      return null;
-    }
-    let next = raw;
-    if (shouldClamp) {
-      next = clamp(next, min ?? -Infinity, max ?? Infinity);
-    }
-    return Object.is(next, -0) ? 0 : next;
-  }
-
   function setValue(
-    nextValue: number | null,
-    options: {
-      reason: NumberFieldChangeEventReason;
-      event?: Event;
-      direction?: 1 | -1;
-      commit?: boolean;
-    },
-  ): { applied: boolean; canceled: boolean; value: number | null } {
-    // Only allow out-of-range values for direct text entry; step-based interactions still clamp.
-    const isInputReason = options.reason.startsWith('input-') || options.reason === REASONS.none;
-    const shouldClamp = !allowOutOfRange || !isInputReason;
-    const validated = validateValue(nextValue, shouldClamp);
+    unvalidatedValue: number | null,
+    details: NumberFieldRootChangeEventDetails,
+  ): boolean {
+    const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState | undefined;
+    const dir = details.direction;
+
+    const isInputReason = details.reason.startsWith('input-') || details.reason === REASONS.none;
+    const shouldClampValue = !allowOutOfRange || !isInputReason;
+
+    const validatedValue = toValidatedNumber(
+      unvalidatedValue,
+      dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
+      minWithDefault,
+      maxWithDefault,
+      minWithZeroDefault,
+      format as NumberFormatOptionsWithRounding | undefined,
+      snapOnStep,
+      eventWithOptionalKeyState?.altKey ?? false,
+      shouldClampValue,
+    );
 
     const current = valueState.current;
     const shouldFireChange =
-      validated !== current || (isInputReason && (nextValue !== current || !allowInputSync));
+      validatedValue !== current ||
+      (isInputReason && (unvalidatedValue !== current || !allowInputSync));
 
-    if (!shouldFireChange) {
-      lastChangedValue = validated;
-      if (allowInputSync) {
-        inputValue = formatNumber(validated, locale, format);
+    if (shouldFireChange) {
+      onValueChange?.(validatedValue, details);
+
+      if (details.isCanceled) {
+        return false;
       }
-      return { applied: false, canceled: false, value: validated };
+
+      const accepted = valueState.set(validatedValue);
+      if (accepted) {
+        valueRef.current = validatedValue;
+        // Keep hidden input DOM value immediately in sync for synchronous native validity checks
+        if (hiddenInputEl) {
+          hiddenInputEl.value = validatedValue === null ? '' : String(validatedValue);
+        }
+      }
+      field.setDirty(validatedValue !== field.validityData.initialValue);
+      hasPendingCommit = true;
     }
 
-    const details = createChangeEventDetails(options.reason, options.event, undefined, {
-      direction: options.direction,
-    });
-    onValueChange?.(validated, details);
-    if (details.isCanceled) {
-      return { applied: false, canceled: true, value: current };
-    }
-
-    valueState.set(validated);
-    lastChangedValue = validated;
-    hasPendingCommit = true;
+    lastChangedValue = validatedValue;
 
     if (allowInputSync) {
-      inputValue = formatNumber(validated, locale, format);
+      inputValue = formatNumber(validatedValue, locale, format);
     }
 
-    if (options.commit) {
-      hasPendingCommit = false;
-      onValueCommitted?.(validated, createGenericEventDetails(options.reason, options.event));
-    }
-    return { applied: true, canceled: false, value: validated };
+    return shouldFireChange;
   }
 
-  function incrementValue(
-    amount: number,
-    options: {
-      direction: 1 | -1;
-      reason: NumberFieldChangeEventReason;
-      event?: Event;
-      commit?: boolean;
-    },
-  ): boolean {
-    const current = valueState.current;
-    const base = min ?? 0;
+  function incrementValue(amount: number, params: IncrementValueParameters): boolean {
+    const { direction, currentValue, event, reason } = params;
+    const prevValue = currentValue == null ? valueRef.current : currentValue;
 
-    if (current === null) {
-      // Upstream NumberFieldRoot.tsx:286-291: seed an empty field with 0 (clamped to range)
-      return setValue(0, {
-        reason: options.reason,
-        event: options.event,
-        commit: options.commit,
-      }).applied;
+    if (typeof prevValue !== 'number') {
+      // Seed an empty field with 0 (clamped to range, without directional snapping)
+      return setValue(0, createChangeEventDetails(reason, event));
     }
 
-    let next: number;
-    if (snapOnStep && amount > 0) {
-      const stepsFromBase = (current - base) / amount;
-      const snappedSteps =
-        options.direction > 0 ? Math.floor(stepsFromBase) + 1 : Math.ceil(stepsFromBase) - 1;
-      next = roundToPrecision(base + snappedSteps * amount, amount);
-    } else {
-      next = roundToPrecision(current + options.direction * amount, amount);
-    }
-
-    return setValue(next, options).applied;
-  }
-
-  function commitCurrentValue(reason: NumberFieldChangeEventReason, event?: Event): void {
-    hasPendingCommit = false;
-    onValueCommitted?.(valueState.current, createGenericEventDetails(reason, event));
-  }
-
-  function syncInputFromValue(): void {
-    inputValue = formatNumber(valueState.current, locale, format);
+    return setValue(
+      prevValue + amount * direction,
+      createChangeEventDetails(reason, event, undefined, {
+        direction,
+      }),
+    );
   }
 
   const componentState = $derived<NumberFieldRootState>({
@@ -273,9 +307,16 @@
     get id() {
       return getId();
     },
+    get name() {
+      return name;
+    },
+    get nameProp() {
+      return nameProp;
+    },
     get value() {
       return valueState.current;
     },
+    valueRef,
     get inputValue() {
       return inputValue;
     },
@@ -287,6 +328,12 @@
     },
     get max() {
       return max;
+    },
+    get minWithDefault() {
+      return minWithDefault;
+    },
+    get maxWithDefault() {
+      return maxWithDefault;
     },
     get step() {
       return step;
@@ -330,12 +377,6 @@
     get inputElement() {
       return inputElement;
     },
-    get scrubCursorPosition() {
-      return scrubCursorPosition;
-    },
-    get scrubDirection() {
-      return scrubDirection;
-    },
     get allowInputSync() {
       return allowInputSync;
     },
@@ -354,6 +395,8 @@
     set hasPendingCommit(val: boolean) {
       hasPendingCommit = val;
     },
+    getStepAmount,
+    getAllowedNonNumericKeys,
     focusInput,
     setInputElement(el) {
       untrack(() => {
@@ -363,32 +406,49 @@
     setInputValue(val) {
       inputValue = val;
     },
-    setScrubbing(val) {
+    setIsScrubbing(val) {
       isScrubbing = val;
-    },
-    setScrubCursorPosition(pos) {
-      scrubCursorPosition = pos;
-    },
-    setScrubDirection(dir) {
-      scrubDirection = dir;
     },
     incrementValue,
     setValue,
-    commitCurrentValue,
-    syncInputFromValue,
-    markTouched() {
-      field.setTouched(true);
-    },
-    setFocused(val) {
-      field.setFocused(val);
-    },
+    onValueCommitted,
   });
+
+  function handleHiddenInputChange(event: Event): void {
+    if (event.defaultPrevented || disabled || readOnly) {
+      return;
+    }
+
+    const target = event.currentTarget as HTMLInputElement;
+    const nextValue = target.valueAsNumber;
+    const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
+    const details = createChangeEventDetails(REASONS.none, event);
+
+    setValue(parsedValue, details);
+    formCtx.clearErrors(name);
+    field.validation.change(lastChangedValue ?? parsedValue);
+  }
 
   const hiddenInputAttachment = (node: HTMLInputElement) => {
     untrack(() => {
       hiddenInputEl = node;
       inputRef = node;
     });
+
+    // Mirror React's controlled `<input value={...}>` semantics by syncing the `value` content
+    // attribute as well as the IDL property. In HTML, `<input type="number">` uses the `value`
+    // content attribute as its step base when `min` is omitted, preventing spurious `stepMismatch`
+    // errors for fractional values like `54.5` with the default `step={1}`.
+    $effect.pre(() => {
+      const nextVal = valueState.current === null ? '' : String(valueState.current);
+      if (node.getAttribute('value') !== nextVal) {
+        node.setAttribute('value', nextVal);
+      }
+      if (node.value !== nextVal) {
+        node.value = nextVal;
+      }
+    });
+
     return () => {
       untrack(() => {
         if (hiddenInputEl === node) {
@@ -398,6 +458,13 @@
       });
     };
   };
+
+  const hiddenValidationProps = $derived(
+    field.validation.getValidationProps(disabled, {
+      onfocus: () => focusInput(),
+      onchange: handleHiddenInputChange,
+    }),
+  );
 
   const renderProps = $derived([restProps]);
 </script>
@@ -413,21 +480,21 @@
   props={renderProps}
 >
   {@render children?.()}
-  <input
-    {@attach hiddenInputAttachment}
-    type="number"
-    {form}
-    {name}
-    value={valueState.current ?? ''}
-    {min}
-    {max}
-    step={stepProp}
-    {disabled}
-    readonly={readOnly}
-    {required}
-    tabindex={-1}
-    aria-hidden="true"
-    onfocus={() => focusInput()}
-    style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
-  />
 </Render>
+<input
+  {@attach hiddenInputAttachment}
+  {...(hiddenValidationProps as Record<string, any>)}
+  type="number"
+  {form}
+  {name}
+  value={valueState.current ?? ''}
+  {min}
+  {max}
+  step={stepProp}
+  {disabled}
+  readonly={readOnly}
+  {required}
+  tabindex={-1}
+  aria-hidden="true"
+  style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
+/>

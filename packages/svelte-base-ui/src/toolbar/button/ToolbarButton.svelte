@@ -46,7 +46,7 @@
   const renderProps = $derived([
     compositeItem.getProps(),
     restProps,
-    render ? { disabled } : undefined,
+    render && disabled ? { disabled: true } : undefined,
     getButtonProps,
   ]);
 </script>

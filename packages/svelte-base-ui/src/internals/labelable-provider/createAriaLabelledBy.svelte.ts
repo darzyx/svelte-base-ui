@@ -51,7 +51,7 @@ export interface CreateAriaLabelledByParameters {
 export function createAriaLabelledBy(parameters: CreateAriaLabelledByParameters): () => string | undefined {
   let fallbackAriaLabelledBy = $state<string | undefined>(undefined);
 
-  $effect.pre(() => {
+  $effect(() => {
     const explicit = parameters.explicitAriaLabelledBy();
     const labelId = parameters.labelId();
     const ariaLabel = parameters.ariaLabel();

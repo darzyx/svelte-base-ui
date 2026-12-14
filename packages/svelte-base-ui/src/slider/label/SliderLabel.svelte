@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { isHTMLElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
-  import { createLabel } from '../../internals/labelable-provider/index.js';
+  import { createLabel, getControlById } from '../../internals/labelable-provider/index.js';
   import {
     sliderStateAttributesMapping,
     useSliderRootContext,
@@ -8,7 +9,7 @@
   import type { SliderLabelProps } from '../types.js';
 
   let {
-    id: idProp,
+    id: _ignoredId,
     class: classProp,
     style: styleProp,
     render,
@@ -18,15 +19,29 @@
   }: SliderLabelProps = $props();
 
   const slider = useSliderRootContext();
-  const id = $derived(idProp ?? slider.rootLabelId);
+  const id = $derived(slider.rootLabelId);
+
+  function focusElementWithVisible(el: HTMLElement): void {
+    el.focus({ focusVisible: true } as Parameters<HTMLElement['focus']>[0]);
+  }
 
   const label = createLabel({
     id: () => id,
     native: () => false,
     setLabelId: (nextId) => slider.setLabelId(nextId),
-    focusControl() {
-      if (!slider.disabled) {
-        slider.focusThumb(slider.lastUsedThumbIndex >= 0 ? slider.lastUsedThumbIndex : 0);
+    focusControl(event, controlId) {
+      if (controlId) {
+        const controlElement = getControlById(event.currentTarget as Element, controlId);
+        if (isHTMLElement(controlElement)) {
+          focusElementWithVisible(controlElement);
+          return;
+        }
+      }
+
+      const fallbackInputs = slider.controlElement?.querySelectorAll('input[type="range"]');
+      const fallbackInput = fallbackInputs?.length === 1 ? fallbackInputs[0] : null;
+      if (isHTMLElement(fallbackInput)) {
+        focusElementWithVisible(fallbackInput);
       }
     },
   });

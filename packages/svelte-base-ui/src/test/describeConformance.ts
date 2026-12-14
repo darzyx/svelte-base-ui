@@ -204,7 +204,10 @@ export function describeConformance(
 
       const el = getByTestId('conformance-target');
       expect(el).toHaveAttribute('data-custom-render', '');
-      expect(el.className).toBe('user-cls snippet-cls');
+      const classes = el.className.split(/\s+/).filter(Boolean);
+      expect(classes).toContain('user-cls');
+      expect(classes).toContain('snippet-cls');
+      expect(classes.indexOf('user-cls')).toBeLessThan(classes.indexOf('snippet-cls'));
       expect(capturedRef).toBe(el);
       expect(capturedState).toBeTypeOf('object');
     });

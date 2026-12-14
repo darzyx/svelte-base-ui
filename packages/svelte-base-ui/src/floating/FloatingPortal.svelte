@@ -10,6 +10,7 @@
   import { REASONS } from '../internals/reasons.js';
   import { createAttribute } from './utils/createAttribute.js';
   import { OWNER_VISUALLY_HIDDEN } from './utils/constants.js';
+  import { markAncestorsInsideTree, registerPortalOrigin } from './utils/portalTree.js';
   import {
     disableFocusInside,
     enableFocusInside,
@@ -97,6 +98,18 @@
   // Stable attachment that moves the portal element into the resolved container
   // and keeps Svelte context + reactive ownership intact.
   const portalAttachment: Attachment<HTMLElement> = (node) => {
+    const unregisterOrigin = registerPortalOrigin(node, node.parentNode);
+
+    const markAncestors = () => markAncestorsInsideTree(node);
+    const unsubscribePortalTree = mergeCleanups(
+      addEventListener(node, 'click', markAncestors, true),
+      addEventListener(node, 'mousedown', markAncestors, true),
+      addEventListener(node, 'pointerdown', markAncestors, true),
+      addEventListener(node, 'mouseup', markAncestors, true),
+      addEventListener(node, 'touchend', markAncestors, { capture: true, passive: true }),
+      addEventListener(node, 'touchmove', markAncestors, { capture: true, passive: true }),
+    );
+
     untrack(() => {
       portalNode = node;
     });
@@ -115,6 +128,8 @@
     });
 
     return () => {
+      unsubscribePortalTree();
+      unregisterOrigin();
       if (node.parentNode) {
         node.parentNode.removeChild(node);
       }

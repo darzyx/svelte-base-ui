@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { FloatingFocusManager } from '../../floating/index.js';
@@ -11,6 +12,7 @@
     FOCUSABLE_POPUP_PROPS,
     getDisabledMountTransitionStyles,
   } from '../../utils/popups/popupHelpers.js';
+  import { useDialogPortalContext } from '../portal/DialogPortalContext.svelte.js';
   import { useDialogRootContext } from '../root/DialogRootContext.svelte.js';
   import type { DialogPopupProps, DialogPopupState } from '../types.js';
 
@@ -33,6 +35,7 @@
   }: DialogPopupProps = $props();
 
   const store = useDialogRootContext();
+  useDialogPortalContext();
 
   let popupElement = $state.raw<HTMLElement | null>(null);
 
@@ -92,6 +95,20 @@
       'aria-labelledby': store.titleElementId,
       'aria-describedby': store.descriptionElementId,
       hidden: !store.mounted,
+      onkeydown(event: KeyboardEvent) {
+        if (COMPOSITE_KEYS.has(event.key)) {
+          event.stopPropagation();
+        }
+      },
+      onclickcapture() {
+        store.markAncestorsInsideTree();
+      },
+      onmousedowncapture() {
+        store.markAncestorsInsideTree();
+      },
+      onpointerdowncapture() {
+        store.markAncestorsInsideTree();
+      },
       style: {
         '--nested-dialogs': String(store.nestedOpenDialogCount),
       },
@@ -109,7 +126,7 @@
   disabled={!store.mounted}
   initialFocus={resolvedInitialFocus}
   returnFocus={finalFocus}
-  closeOnFocusOut={store.modal === false}
+  closeOnFocusOut={!store.disablePointerDismissal}
   restoreFocus="popup"
 >
   <Render

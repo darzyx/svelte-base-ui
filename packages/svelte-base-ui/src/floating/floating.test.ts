@@ -319,6 +319,7 @@ describe('Floating UI & Popup Engine', () => {
 
         await fireEvent.pointerEnter(t1, { pointerType: 'mouse' });
         await fireEvent.mouseEnter(t1);
+        await fireEvent.mouseMove(t1);
         expect(queryByTestId('p1')).toBeNull();
 
         vi.advanceTimersByTime(300);

@@ -10,6 +10,7 @@
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { usePreviewCardRootContext } from '../root/PreviewCardContext.svelte.js';
   import type { PreviewCardStore } from '../store/PreviewCardStore.svelte.js';
+  import { getInlineRectTriggerProps } from '../utils/inlineRect.js';
   import type { PreviewCardTriggerProps, PreviewCardTriggerState } from '../types.js';
 
   const OPEN_DELAY = 600;
@@ -48,18 +49,19 @@
       return contextStore;
     }
     throw new Error(
-      'Base UI: <PreviewCard.Trigger> must be rendered inside <PreviewCard.Root> or given a `handle` prop.',
+      'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
     );
   });
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
 
-  const isActiveTrigger = $derived(
-    store.open &&
-      (store.activeTriggerId === id ||
-        (store.activeTriggerElement != null && store.activeTriggerElement === triggerElement) ||
-        (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
+  const isTriggerActive = $derived(
+    store.activeTriggerId != null
+      ? store.activeTriggerId === id
+      : store.activeTriggerElement != null && store.activeTriggerElement === triggerElement,
   );
+  const isOpenedByThisTrigger = $derived(store.open && isTriggerActive);
+  const isMountedByThisTrigger = $derived(store.mounted && isTriggerActive);
 
   $effect.pre(() => {
     const el = triggerElement;
@@ -74,7 +76,7 @@
   });
 
   $effect.pre(() => {
-    if (isActiveTrigger || store.context.triggerElements.size <= 1) {
+    if (isMountedByThisTrigger || store.context.triggerElements.size <= 1) {
       store.setCloseDelay(closeDelay);
     }
   });
@@ -84,7 +86,8 @@
     delay: () => ({ open: delay, close: closeDelay }),
     handleClose: () => safePolygon(),
     getTriggerElement: () => triggerElement,
-    isActiveTrigger: () => isActiveTrigger || store.context.triggerElements.size <= 1,
+    isActiveTrigger: () => isTriggerActive || store.context.triggerElements.size <= 1,
+    isClosing: () => store.transitionStatus === 'ending',
     mouseOnly: () => true,
   });
 
@@ -106,13 +109,23 @@
   };
 
   const componentState = $derived<PreviewCardTriggerState>({
-    open: isActiveTrigger,
+    open: isOpenedByThisTrigger,
   });
 
+  const appliedTriggerProps = $derived(
+    isMountedByThisTrigger ? store.triggerInteractionProps : undefined,
+  );
+
+  const inlineRectProps = $derived(
+    getInlineRectTriggerProps(store.context.inlineRectCoordsRef, () => isOpenedByThisTrigger),
+  );
+
   const renderProps = $derived([
-    { id },
     hoverRef(),
     focus().reference,
+    appliedTriggerProps,
+    inlineRectProps,
+    { id },
     restProps,
   ]);
 </script>

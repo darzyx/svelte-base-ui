@@ -29,12 +29,12 @@
 </script>
 
 {#if filterable}
-  <Menu.Root {defaultOpen}>
-    <Menu.Trigger data-testid="f-trigger">Actions</Menu.Trigger>
-    <Menu.Portal>
-      <Menu.Positioner>
-        <Menu.Popup data-testid="f-popup">
-          <Menu.FilterProvider>
+  <Menu.FilterProvider>
+    <Menu.Root {defaultOpen}>
+      <Menu.Trigger data-testid="f-trigger">Actions</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup data-testid="f-popup">
             <Menu.Input data-testid="f-input" />
             <Menu.Clear data-testid="f-clear">Clear</Menu.Clear>
             <Menu.List data-testid="f-list">
@@ -43,11 +43,11 @@
               {/each}
             </Menu.List>
             <Menu.Empty data-testid="f-empty">No actions</Menu.Empty>
-          </Menu.FilterProvider>
-        </Menu.Popup>
-      </Menu.Positioner>
-    </Menu.Portal>
-  </Menu.Root>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  </Menu.FilterProvider>
 {:else}
   <Menu.Root {defaultOpen} {orientation} {loopFocus}>
     <Menu.Trigger data-testid="m-trigger">Open</Menu.Trigger>

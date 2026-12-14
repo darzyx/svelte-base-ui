@@ -23,8 +23,8 @@ export { default as Row } from './row/ComboboxRow.svelte';
 export { default as Collection } from './collection/ComboboxCollection.svelte';
 export { default as Empty } from './empty/ComboboxEmpty.svelte';
 export { default as Clear } from './clear/ComboboxClear.svelte';
-export { default as Separator } from '../separator/Separator.svelte';
+export { default as Separator } from '../utils/listbox-separator/ListboxSeparator.svelte';
 
-export { useFilter } from '../internals/filter.js';
+export { useComboboxFilter as useFilter } from './root/utils/useFilter.js';
 export { useFilteredItems } from './ComboboxContext.svelte.js';
 export { createComboboxItems as createItems } from './items/createItems.js';

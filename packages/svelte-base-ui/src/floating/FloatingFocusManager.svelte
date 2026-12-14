@@ -1,6 +1,34 @@
+<script module lang="ts">
+  import { getNodeName } from '@floating-ui/utils/dom';
+
+  const LIST_LIMIT = 20;
+  let previouslyFocusedElements: WeakRef<Element>[] = [];
+
+  function clearDisconnectedPreviouslyFocusedElements(): void {
+    previouslyFocusedElements = previouslyFocusedElements.filter((entry) => {
+      return entry.deref()?.isConnected;
+    });
+  }
+
+  function addPreviouslyFocusedElement(element: Element | null | undefined): void {
+    clearDisconnectedPreviouslyFocusedElements();
+    if (element && getNodeName(element) !== 'body') {
+      previouslyFocusedElements.push(new WeakRef(element));
+      if (previouslyFocusedElements.length > LIST_LIMIT) {
+        previouslyFocusedElements = previouslyFocusedElements.slice(-LIST_LIMIT);
+      }
+    }
+  }
+
+  function getPreviouslyFocusedElement(): Element | undefined {
+    clearDisconnectedPreviouslyFocusedElements();
+    return previouslyFocusedElements[previouslyFocusedElements.length - 1]?.deref();
+  }
+</script>
+
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
+  import { isHTMLElement } from '@floating-ui/utils/dom';
   import { addEventListener } from '../utils/addEventListener.js';
   import { mergeCleanups } from '../utils/mergeCleanups.js';
   import { ownerDocument, ownerWindow } from '../utils/owner.js';
@@ -44,30 +72,6 @@
     tabbable,
     type FocusableElement,
   } from './utils/tabbable.js';
-
-  const LIST_LIMIT = 20;
-  let previouslyFocusedElements: WeakRef<Element>[] = [];
-
-  function clearDisconnectedPreviouslyFocusedElements(): void {
-    previouslyFocusedElements = previouslyFocusedElements.filter((entry) => {
-      return entry.deref()?.isConnected;
-    });
-  }
-
-  function addPreviouslyFocusedElement(element: Element | null | undefined): void {
-    clearDisconnectedPreviouslyFocusedElements();
-    if (element && getNodeName(element) !== 'body') {
-      previouslyFocusedElements.push(new WeakRef(element));
-      if (previouslyFocusedElements.length > LIST_LIMIT) {
-        previouslyFocusedElements = previouslyFocusedElements.slice(-LIST_LIMIT);
-      }
-    }
-  }
-
-  function getPreviouslyFocusedElement(): Element | undefined {
-    clearDisconnectedPreviouslyFocusedElements();
-    return previouslyFocusedElements[previouslyFocusedElements.length - 1]?.deref();
-  }
 
   function getFirstTabbableElement(container: Element | null): Element | null {
     if (!container) {
@@ -348,6 +352,33 @@
       }
     }
 
+    let disposed = false;
+    const currentDataRef = dataRef;
+    const untrapped = isUntrappedTypeableCombobox;
+
+    function restoreFocusInside(): void {
+      if (isHTMLElement(focusEl)) {
+        focusEl.focus();
+        if (restoreFocus === 'popup') {
+          restoreFocusFrame.request(() => {
+            focusEl.focus();
+          });
+          return;
+        }
+      }
+
+      const tabbableContent = getTabbableContent(focusEl) as Array<Element | null>;
+      const prevTabbable = lastFocusedTabbable;
+      const nodeToFocus =
+        (prevTabbable && tabbableContent.includes(prevTabbable) ? prevTabbable : null) ||
+        tabbableContent[tabbableContent.length - 1] ||
+        focusEl;
+
+      if (isHTMLElement(nodeToFocus)) {
+        nodeToFocus.focus();
+      }
+    }
+
     function handleFocusOutside(event: FocusEvent): void {
       const relatedTarget = event.relatedTarget as HTMLElement | null;
       const currentTarget = event.currentTarget;
@@ -358,7 +389,10 @@
       }
 
       queueMicrotask(() => {
-        const nodeId = getNodeId();
+        if (disposed) {
+          return;
+        }
+        const nodeId = currentDataRef.current.floatingContext?.nodeId;
         const triggers = store.context.triggerElements;
         const insideElements = getResolvedInsideElements();
         const isRelatedFocusGuard =
@@ -375,7 +409,7 @@
           ].includes(relatedTarget);
 
         const movedToUnrelatedNode = !(
-          contains(domReference, relatedTarget) ||
+          contains(domRefEl, relatedTarget) ||
           contains(floatingEl, relatedTarget) ||
           contains(relatedTarget, floatingEl) ||
           contains(portalContext?.portalNode, relatedTarget) ||
@@ -388,6 +422,8 @@
             (getNodeChildren(tree.nodes, nodeId).find(
               (node) =>
                 contains(node.context?.elements.floating, relatedTarget) ||
+                (relatedTarget?.shadowRoot != null &&
+                  contains(node.context?.elements.floating, activeElement(doc))) ||
                 contains(node.context?.elements.domReference, relatedTarget),
             ) ||
               getNodeAncestors(tree.nodes, nodeId).find(
@@ -400,49 +436,30 @@
               )))
         );
 
-        if (currentTarget === domReference && focusEl) {
+        if (currentTarget === domRefEl && focusEl) {
           handleTabIndex(focusEl);
         }
 
         if (
           restoreFocus &&
-          currentTarget !== domReference &&
+          currentTarget !== domRefEl &&
           !isElementVisible(target) &&
           activeElement(doc) === doc.body
         ) {
-          if (isHTMLElement(focusEl)) {
-            focusEl.focus();
-            if (restoreFocus === 'popup') {
-              restoreFocusFrame.request(() => {
-                focusEl.focus();
-              });
-              return;
-            }
-          }
-
-          const tabbableContent = getTabbableContent(focusEl) as Array<Element | null>;
-          const prevTabbable = lastFocusedTabbable;
-          const nodeToFocus =
-            (prevTabbable && tabbableContent.includes(prevTabbable) ? prevTabbable : null) ||
-            tabbableContent[tabbableContent.length - 1] ||
-            focusEl;
-
-          if (isHTMLElement(nodeToFocus)) {
-            nodeToFocus.focus();
-          }
+          restoreFocusInside();
         }
 
-        if (dataRef.current.insideReactTree) {
-          dataRef.current.insideReactTree = false;
+        if (currentDataRef.current.insideReactTree) {
+          currentDataRef.current.insideReactTree = false;
           return;
         }
 
         if (
-          (isUntrappedTypeableCombobox ? true : !modal) &&
+          (untrapped ? true : !modal) &&
           relatedTarget &&
           movedToUnrelatedNode &&
           !isPointerDown &&
-          (isUntrappedTypeableCombobox || relatedTarget !== getPreviouslyFocusedElement())
+          (untrapped || relatedTarget !== getPreviouslyFocusedElement())
         ) {
           preventReturnFocus = true;
           store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
@@ -460,7 +477,27 @@
       });
     }
 
+    // WebKit and Firefox do not dispatch `focusout` when a focused descendant is
+    // removed from the DOM; observe removals when `restoreFocus` is enabled.
+    let removalObserver: MutationObserver | null = null;
+    if (restoreFocus && floatingEl && typeof MutationObserver !== 'undefined') {
+      removalObserver = new MutationObserver((mutations) => {
+        if (disposed || !lastFocusedTabbable || lastFocusedTabbable.isConnected) {
+          return;
+        }
+        const hadRemoval = mutations.some((m) => m.removedNodes.length > 0);
+        if (hadRemoval && activeElement(doc) === doc.body) {
+          restoreFocusInside();
+        }
+      });
+      removalObserver.observe(floatingEl, { childList: true, subtree: true });
+    }
+
     return mergeCleanups(
+      () => {
+        disposed = true;
+        removalObserver?.disconnect();
+      },
       domRefEl && addEventListener(domRefEl, 'focusout', handleFocusOutside),
       domRefEl && addEventListener(domRefEl, 'pointerdown', handlePointerDown),
       floatingEl && addEventListener(floatingEl, 'focusin', handleFocusIn),
@@ -529,6 +566,7 @@
 
     closeType = '';
     lastInteractionType = '';
+    preventReturnFocus = false;
 
     const doc = ownerDocument(focusEl);
     const previouslyFocusedElement = activeElement(doc);
@@ -611,16 +649,23 @@
     const elementFocusedBeforeOpen = activeElement(doc);
     const preferPreviousFocus = untrack(() => openInteractionType) == null;
 
-    addPreviouslyFocusedElement(elementFocusedBeforeOpen);
+    addPreviouslyFocusedElement(
+      elementFocusedBeforeOpen && getNodeName(elementFocusedBeforeOpen) !== 'body'
+        ? elementFocusedBeforeOpen
+        : domRef,
+    );
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails): void {
-      if (!details.open) {
+      if (details.open) {
+        preventReturnFocus = false;
+      } else {
         closeType = getEventType(details.nativeEvent, lastInteractionType);
       }
 
       if (
         (details.reason === REASONS.focusOut &&
-          details.triggerElement?.hasAttribute(createAttribute('focus-guard'))) ||
+          (details.triggerElement?.hasAttribute(createAttribute('focus-guard')) ||
+            details.nativeEvent?.type === 'blur')) ||
         (details.reason === REASONS.triggerHover && details.nativeEvent?.type === 'mouseleave')
       ) {
         preventReturnFocus = true;
@@ -653,7 +698,9 @@
       }
     }
 
-    events.on('openchange', onOpenChangeLocal);
+    const currentEvents = events;
+    const currentDataRef = dataRef;
+    currentEvents.on('openchange', onOpenChangeLocal);
 
     function getReturnElement(resolvedCloseType: InteractionType): Element | null {
       const returnFocusValueOrFn = untrack(() => returnFocus);
@@ -692,21 +739,23 @@
     }
 
     return () => {
-      events.off('openchange', onOpenChangeLocal);
+      currentEvents.off('openchange', onOpenChangeLocal);
 
       const activeEl = activeElement(doc);
       const insideElements = getResolvedInsideElements();
+      const nodeId = currentDataRef.current.floatingContext?.nodeId;
       const isFocusInsideFloatingTree =
         contains(floatingEl, activeEl) ||
         insideElements.some((element) => element === activeEl || contains(element, activeEl)) ||
         (tree &&
-          getNodeChildren(tree.nodes, getNodeId(), false).some((node) =>
+          getNodeChildren(tree.nodes, nodeId, false).some((node) =>
             contains(node.context?.elements.floating, activeEl),
           ));
 
       const returnFocusValueOrFn = untrack(() => returnFocus);
       const capturedCloseType = closeType;
       const returnElement = getReturnElement(capturedCloseType);
+      const capturedExplicit = untrack(() => explicitReturnFocus);
 
       const job = { cancelled: false };
       pendingReturnFocus = job;
@@ -716,8 +765,8 @@
           pendingReturnFocus = null;
         }
         const tabbableReturnElement = getFirstTabbableElement(returnElement);
-        const explicit = untrack(() => explicitReturnFocus);
-        const hasExplicitReturnFocus = explicit ?? typeof returnFocusValueOrFn !== 'boolean';
+        const hasExplicitReturnFocus =
+          capturedExplicit ?? typeof returnFocusValueOrFn !== 'boolean';
 
         if (
           !job.cancelled &&
@@ -737,7 +786,9 @@
           tabbableReturnElement.focus(focusOptions);
         }
 
-        preventReturnFocus = false;
+        if (!job.cancelled) {
+          preventReturnFocus = false;
+        }
       });
     };
   });

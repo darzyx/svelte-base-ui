@@ -18,6 +18,8 @@
 
   const slider = useSliderRootContext();
 
+  const outputFor = $derived(slider.thumbInputIds.join(' ').trim() || undefined);
+
   const formattedValues = $derived(
     slider.values.map((v) => formatSliderNumber(v, slider.locale, slider.format)),
   );
@@ -33,7 +35,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  props={[{ 'aria-live': 'off' }, restProps]}
+  props={[{ 'aria-live': 'off', for: outputFor }, restProps]}
 >
   {#if children}
     {@render (children as any)(formattedValues, slider.values)}

@@ -73,6 +73,11 @@ export interface SliderContextValue {
   readonly state: SliderRootState;
   readonly controlElement: HTMLElement | null;
   readonly thumbElements: readonly HTMLElement[];
+  readonly thumbInputIds: readonly string[];
+  readonly lastChangeReasonRef: { current: SliderRootChangeEventReason };
+  readonly pressedThumbIndexRef: { current: number };
+  readonly pressedThumbCenterOffsetRef: { current: number | null };
+  readonly pressedValuesRef: { current: readonly number[] | null };
   readonly lastChangeReason: SliderRootChangeEventReason;
   readonly pressedThumbIndex: number;
   readonly pressedThumbCenterOffset: number | null;
@@ -88,7 +93,15 @@ export interface SliderContextValue {
   setDragging(dragging: boolean): void;
   setPressedState(index: number, centerOffset: number | null, values: readonly number[] | null): void;
   assignThumbRenderIndex(): number;
-  registerThumb(element: HTMLElement, explicitIndex?: number): { getIndex: () => number; unregister: () => void };
+  registerThumb(
+    element: HTMLElement,
+    explicitIndex?: number,
+    initialInputId?: string,
+  ): {
+    getIndex: () => number;
+    updateInputId: (inputId: string | undefined) => void;
+    unregister: () => void;
+  };
   focusThumb(index: number): void;
   setValue(newValue: number | number[], details: SliderRootChangeEventDetails): boolean;
   commitValue(value: number | readonly number[], details: SliderRootCommitEventDetails): void;
@@ -107,7 +120,9 @@ export function setSliderRootContext(value: SliderContextValue): void {
 export function useSliderRootContext(): SliderContextValue {
   const ctx = getContext<SliderContextValue | undefined>(SLIDER_ROOT_KEY);
   if (!ctx) {
-    throw new Error('Base UI: Slider parts must be rendered inside <Slider.Root>.');
+    throw new Error(
+      'Base UI: SliderRootContext is missing. Slider parts must be placed within <Slider.Root>.',
+    );
   }
   return ctx;
 }

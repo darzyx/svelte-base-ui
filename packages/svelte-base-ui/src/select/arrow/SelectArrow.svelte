@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
     useSelectPositionerContext,
     useSelectRootContext,
@@ -47,15 +48,18 @@
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={arrowAttachment}
-  props={renderProps}
->
-  {@render children?.()}
-</Render>
+{#if !positioner.alignItemWithTriggerActive}
+  <Render
+    defaultTagName="div"
+    {render}
+    state={componentState}
+    stateAttributesMapping={popupTransitionStateMapping}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={arrowAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+{/if}

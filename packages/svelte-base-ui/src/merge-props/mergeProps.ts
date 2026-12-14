@@ -354,6 +354,26 @@ export function makeEventPreventable<T extends Event>(event: BaseUIEvent<T>): Ba
         return prevented;
       },
     });
+    // Native DOM focus/blur events have `cancelable === false`, so `event.preventDefault()`
+    // would otherwise be a silent no-op and leave `event.defaultPrevented === false`.
+    if (!event.cancelable && typeof event.preventDefault === 'function') {
+      const origPreventDefault = event.preventDefault.bind(event);
+      let syntheticDefaultPrevented = false;
+      Object.defineProperty(event, 'preventDefault', {
+        configurable: true,
+        writable: true,
+        value() {
+          syntheticDefaultPrevented = true;
+          origPreventDefault();
+        },
+      });
+      Object.defineProperty(event, 'defaultPrevented', {
+        configurable: true,
+        get() {
+          return syntheticDefaultPrevented;
+        },
+      });
+    }
   }
   return event;
 }

@@ -1,5 +1,6 @@
 import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../utils/owner.js';
+import { closest, getTarget } from '../../utils/shadowDom.js';
 import { useLabelableContext } from './LabelableContext.svelte.js';
 
 export interface CreateLabelParameters {
@@ -60,8 +61,8 @@ export function createLabel(params: CreateLabelParameters) {
   }
 
   function handleInteraction(event: MouseEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button,input,select,textarea')) {
+    const target = getTarget(event) as Node | null;
+    if (closest(target, 'button,input,select,textarea')) {
       return;
     }
     // Prevent text selection when double clicking label.

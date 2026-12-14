@@ -10,6 +10,7 @@
     useComboboxChipsContext,
     useComboboxRootContext,
   } from '../ComboboxContext.svelte.js';
+  import { getChipNavigationKeys, getIndexAfterChipRemoval } from '../utils/parts.js';
   import type { ComboboxChipProps, ComboboxChipState } from '../types.js';
 
   let {
@@ -44,19 +45,28 @@
     };
   };
 
-  function getIndexAfterChipRemoval(removedIndex: number, chipCount: number): number | undefined {
-    const nextIdx = removedIndex >= chipCount - 1 ? chipCount - 2 : removedIndex;
-    return nextIdx >= 0 ? nextIdx : undefined;
-  }
-
   function removeSelf(
     event?: Event,
     reason: typeof REASONS.chipRemovePress | typeof REASONS.none = REASONS.chipRemovePress,
-  ): void {
+  ) {
     if (value !== undefined) {
-      store.removeChipValue(value, event);
-    } else if (index >= 0) {
-      store.removeChipAtIndex(index, event, reason);
+      return store.removeChipValue(value, event, reason);
+    }
+    if (index >= 0) {
+      return store.removeChipAtIndex(index, event, reason);
+    }
+    return null;
+  }
+
+  function onfocus(event: FocusEvent): void {
+    if (store.open && !store.inline) {
+      store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+    }
+  }
+
+  function onmousedown(event: MouseEvent): void {
+    if (store.disabled) {
+      event.preventDefault();
     }
   }
 
@@ -66,8 +76,7 @@
     }
 
     const chips = chipsCtx?.getChips() ?? [];
-    const prevKey = direction.current === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-    const nextKey = direction.current === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    const [prevKey, nextKey] = getChipNavigationKeys(direction.current);
 
     let nextIndex: number | undefined;
 
@@ -80,10 +89,9 @@
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
       event.stopPropagation();
-      const chipCount = Array.isArray(store.value) ? store.value.length : chips.length;
+      const chipCount = chips.length;
       nextIndex = getIndexAfterChipRemoval(index, chipCount);
       flushSync(() => {
-        store.setHighlightedEntry(null, 'none');
         removeSelf(event, REASONS.none);
       });
     } else if (event.key === 'Enter' || event.key === ' ') {
@@ -124,7 +132,7 @@
       return index;
     },
     remove(event?: Event) {
-      removeSelf(event, REASONS.chipRemovePress);
+      return removeSelf(event, REASONS.chipRemovePress);
     },
   });
 
@@ -134,9 +142,11 @@
 
   const renderProps = $derived([
     {
-      tabindex: -1,
+      tabindex: store.disabled ? undefined : -1,
       'aria-disabled': store.disabled ? 'true' : undefined,
       'aria-readonly': store.readOnly ? 'true' : undefined,
+      onfocus,
+      onmousedown,
       onkeydown,
     },
     restProps,

@@ -68,12 +68,12 @@
   <span data-testid="checked-state">{String(checked)}</span>
   <span data-testid="radio-state">{radioValue}</span>
 {:else if mode === 'menu-filter'}
-  <Menu.Root defaultOpen>
-    <Menu.Trigger>Filter Menu</Menu.Trigger>
-    <Menu.Portal>
-      <Menu.Positioner>
-        <Menu.Popup>
-          <Menu.FilterProvider>
+  <Menu.FilterProvider>
+    <Menu.Root defaultOpen>
+      <Menu.Trigger>Filter Menu</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup>
             <Menu.Input data-testid="filter-input" placeholder="Search..." />
             <Menu.Clear data-testid="filter-clear">Clear</Menu.Clear>
             <Menu.List>
@@ -82,11 +82,11 @@
               <Menu.Item data-testid="filter-cherry">Cherry</Menu.Item>
             </Menu.List>
             <Menu.Empty data-testid="filter-empty">No matches</Menu.Empty>
-          </Menu.FilterProvider>
-        </Menu.Popup>
-      </Menu.Positioner>
-    </Menu.Portal>
-  </Menu.Root>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  </Menu.FilterProvider>
 {:else if mode === 'menubar'}
   <Menubar data-testid="menubar">
     <Menu.Root>

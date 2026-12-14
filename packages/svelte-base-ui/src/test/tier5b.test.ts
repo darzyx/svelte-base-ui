@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { Combobox } from '../combobox/index.js';
 import { renderAndHydrate } from './hydrate.js';
 import Tier5BHost from './__fixtures__/Tier5BHost.svelte';
@@ -18,11 +19,12 @@ describe('Tier 5B: Select, Combobox, Autocomplete', () => {
       const hiddenInput = container.querySelector('input[name="fruit"]') as HTMLInputElement;
       expect(hiddenInput.value).toBe('apple');
 
-      await fireEvent.click(trigger);
+      const user = userEvent.setup();
+      await user.click(trigger);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
       const banana = screen.getByTestId('opt-banana');
-      await fireEvent.click(banana);
+      await user.click(banana);
 
       expect(screen.getByTestId('select-bound').textContent).toBe('banana');
       expect(screen.getByTestId('select-value').textContent).toBe('Banana');
@@ -33,14 +35,15 @@ describe('Tier 5B: Select, Combobox, Autocomplete', () => {
     it('supports multiple selection with immutable array reassignment without closing popup', async () => {
       render(Tier5BHost, { mode: 'select-multiple' });
 
-      await fireEvent.click(screen.getByTestId('ms-trigger'));
-      await fireEvent.click(screen.getByTestId('ms-banana'));
+      const user = userEvent.setup();
+      await user.click(screen.getByTestId('ms-trigger'));
+      await user.click(screen.getByTestId('ms-banana'));
       expect(screen.getByTestId('ms-bound').textContent).toBe('apple,banana');
       // Popup stays open in multiple mode
       expect(screen.getByTestId('ms-apple')).toBeTruthy();
 
       // Clicking selected item deselects it
-      await fireEvent.click(screen.getByTestId('ms-apple'));
+      await user.click(screen.getByTestId('ms-apple'));
       expect(screen.getByTestId('ms-bound').textContent).toBe('banana');
     });
   });

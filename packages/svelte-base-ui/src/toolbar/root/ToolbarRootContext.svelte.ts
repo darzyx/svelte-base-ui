@@ -17,18 +17,16 @@ export function useToolbarRootContext(optional?: false): ToolbarRootContextValue
 export function useToolbarRootContext(
   optional: boolean = false,
 ): ToolbarRootContextValue | undefined {
+  let ctx: ToolbarRootContextValue | undefined;
   try {
-    const ctx = getToolbarRootInternal();
-    if (!ctx && !optional) {
-      throw new Error(
-        'Base UI: ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>.',
-      );
-    }
-    return ctx;
-  } catch (err) {
-    if (optional) {
-      return undefined;
-    }
-    throw err;
+    ctx = getToolbarRootInternal();
+  } catch {
+    ctx = undefined;
   }
+  if (!ctx && !optional) {
+    throw new Error(
+      'Base UI: ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>.',
+    );
+  }
+  return ctx;
 }

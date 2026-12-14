@@ -1,6 +1,7 @@
 <script lang="ts">
   import FloatingPortal from '../../floating/FloatingPortal.svelte';
   import { setPopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
+  import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
   import { useMenuRootContext } from '../MenuContext.svelte.js';
   import type { MenuPortalProps } from '../types.js';
 
@@ -16,6 +17,7 @@
   }: MenuPortalProps = $props();
 
   const store = useMenuRootContext();
+  const menubar = useMenubarContext(true);
 
   setPopupPortalContext({
     get keepMounted() {
@@ -24,11 +26,13 @@
   });
 
   const shouldRender = $derived(store.mounted || keepMounted);
+  const portalOwnerRole = $derived(store.nested || menubar ? 'group' : undefined);
 </script>
 
 {#if shouldRender}
   <FloatingPortal
     {container}
+    {portalOwnerRole}
     class={classProp}
     style={styleProp}
     {render}

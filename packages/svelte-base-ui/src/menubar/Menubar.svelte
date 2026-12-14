@@ -3,8 +3,20 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../use-render/index.js';
   import type { StateAttributesMapping } from '../internals/getStateAttributesProps.js';
-  import { setMenubarContext, type MenubarMenuEntry } from './MenubarContext.svelte.js';
+  import { REASONS } from '../internals/reasons.js';
+  import {
+    createFloatingNodeId,
+    FloatingNode,
+    FloatingTree,
+    FloatingTreeStore,
+  } from '../floating/index.js';
+  import {
+    setMenubarContext,
+    type MenubarRootMenuEntry,
+    type MenubarTriggerEntry,
+  } from './MenubarContext.svelte.js';
   import type { MenubarProps, MenubarState } from './types.js';
+  import type { MenuRootChangeEventReason } from '../menu/types.js';
 
   const menubarMapping: StateAttributesMapping<MenubarState> = {
     orientation(value) {
@@ -31,70 +43,143 @@
     ...restProps
   }: MenubarProps = $props();
 
-  let activeMenuId = $state<string | null>(null);
-  let rovingMenuId = $state<string | null>(null);
-  let menubarElement = $state.raw<HTMLElement | null>(null);
-  const menus: MenubarMenuEntry[] = [];
+  const generatedId = $props.id();
+  const floatingTree = new FloatingTreeStore();
+  const nodeId = createFloatingNodeId(`${generatedId}-node`, floatingTree);
 
-  function registerMenu(entry: MenubarMenuEntry): () => void {
-    menus.push(entry);
+  let activeTriggerId = $state<string | null>(null);
+  let rovingTriggerId = $state<string | null>(null);
+  let hasSubmenuOpenState = $state(false);
+  let menubarElement = $state.raw<HTMLElement | null>(null);
+  let triggers = $state.raw<MenubarTriggerEntry[]>([]);
+  let rootMenus = $state.raw<MenubarRootMenuEntry[]>([]);
+
+  function getSortedTriggers(): MenubarTriggerEntry[] {
+    return [...triggers].sort((a, b) => {
+      const elA = a.getElement();
+      const elB = b.getElement();
+      if (!elA || !elB || elA === elB) return 0;
+      const pos = elA.compareDocumentPosition(elB);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+  }
+
+  function registerTrigger(entry: MenubarTriggerEntry): () => void {
     untrack(() => {
-      if (rovingMenuId === null && !entry.isDisabled()) {
-        rovingMenuId = entry.id;
-      }
+      triggers = [...triggers, entry];
     });
     return () => {
-      const idx = menus.indexOf(entry);
-      if (idx !== -1) menus.splice(idx, 1);
       untrack(() => {
-        if (activeMenuId === entry.id) {
-          activeMenuId = null;
+        triggers = triggers.filter((t) => t !== entry);
+        if (activeTriggerId === entry.id) {
+          activeTriggerId = null;
         }
-        if (rovingMenuId === entry.id) {
-          rovingMenuId = menus.find((m) => !m.isDisabled())?.id ?? null;
+        if (rovingTriggerId === entry.id) {
+          rovingTriggerId = null;
         }
       });
     };
   }
 
-  function focusAdjacentMenu(
-    currentId: string,
+  function registerRootMenu(entry: MenubarRootMenuEntry): () => void {
+    untrack(() => {
+      rootMenus = [...rootMenus, entry];
+    });
+    return () => {
+      untrack(() => {
+        rootMenus = rootMenus.filter((m) => m !== entry);
+      });
+    };
+  }
+
+  function notifyTriggerOpenChange(
+    triggerId: string,
+    open: boolean,
+    reason: MenuRootChangeEventReason | null,
+  ): void {
+    untrack(() => {
+      if (open) {
+        const currentEntry = triggers.find((t) => t.id === triggerId);
+        const currentStore = currentEntry?.getStore();
+        for (const other of triggers) {
+          if (other.id !== triggerId && other.isOpen() && other.getStore() !== currentStore) {
+            other.closeFromMenubar(REASONS.siblingOpen);
+          }
+        }
+        activeTriggerId = triggerId;
+        rovingTriggerId = triggerId;
+        hasSubmenuOpenState = true;
+      } else {
+        if (activeTriggerId === triggerId) {
+          activeTriggerId = null;
+        }
+        const anyOpen = triggers.some((t) => t.isOpen()) || rootMenus.some((m) => m.isOpen());
+        if (
+          !anyOpen &&
+          reason !== REASONS.siblingOpen &&
+          reason !== REASONS.listNavigation
+        ) {
+          hasSubmenuOpenState = false;
+        }
+      }
+    });
+  }
+
+  function focusAdjacentTrigger(
+    currentTriggerId: string | null,
     delta: 1 | -1 | 'first' | 'last',
     openTarget: boolean,
+    event?: Event,
   ): void {
-    const enabledMenus = menus.filter((m) => !m.isDisabled());
-    if (enabledMenus.length === 0) return;
+    const sorted = getSortedTriggers();
+    const enabledTriggers = sorted.filter((t) => !t.isDisabled());
+    if (enabledTriggers.length === 0) return;
 
-    const current = menus.find((m) => m.id === currentId);
-    const idx = enabledMenus.findIndex((m) => m.id === currentId);
+    const effectiveCurrentId = currentTriggerId ?? activeTriggerId ?? rovingTriggerId;
+    const current = sorted.find((t) => t.id === effectiveCurrentId);
+    const idx = enabledTriggers.findIndex((t) => t.id === effectiveCurrentId);
 
     let nextIdx: number;
     if (delta === 'first') {
       nextIdx = 0;
     } else if (delta === 'last') {
-      nextIdx = enabledMenus.length - 1;
+      nextIdx = enabledTriggers.length - 1;
     } else if (idx === -1) {
-      nextIdx = delta > 0 ? 0 : enabledMenus.length - 1;
+      nextIdx = delta > 0 ? 0 : enabledTriggers.length - 1;
     } else {
       nextIdx = idx + delta;
       if (loopFocus) {
-        nextIdx = (nextIdx + enabledMenus.length) % enabledMenus.length;
+        nextIdx = (nextIdx + enabledTriggers.length) % enabledTriggers.length;
       } else {
-        nextIdx = Math.max(0, Math.min(enabledMenus.length - 1, nextIdx));
+        nextIdx = Math.max(0, Math.min(enabledTriggers.length - 1, nextIdx));
       }
     }
 
-    const target = enabledMenus[nextIdx];
-    if (!target || target.id === currentId) return;
-    if (current?.isOpen()) {
-      current.setOpen(false);
+    const target = enabledTriggers[nextIdx];
+    if (!target || target.id === effectiveCurrentId) return;
+
+    const currentStore = current?.getStore();
+    const targetStore = target.getStore();
+
+    if (current && current.isOpen() && currentStore !== targetStore) {
+      current.closeFromMenubar(REASONS.siblingOpen, event);
     }
+
     untrack(() => {
-      rovingMenuId = target.id;
+      rovingTriggerId = target.id;
     });
-    target.getTrigger()?.focus();
+
     if (openTarget) {
-      target.setOpen(true);
+      untrack(() => {
+        hasSubmenuOpenState = true;
+        activeTriggerId = target.id;
+      });
+      target.getElement()?.focus();
+      target.openFromMenubar(REASONS.listNavigation, event);
+    } else {
+      target.getElement()?.focus();
     }
   }
 
@@ -111,7 +196,32 @@
     };
   };
 
-  const hasSubmenuOpen = $derived(activeMenuId !== null);
+  const hasSubmenuOpen = $derived(
+    hasSubmenuOpenState ||
+      triggers.some((t) => t.isOpen()) ||
+      rootMenus.some((m) => m.isOpen()),
+  );
+
+  // Sync hasSubmenuOpenState back to false once all triggers and rootMenus are closed
+  $effect(() => {
+    const anyOpen = triggers.some((t) => t.isOpen()) || rootMenus.some((m) => m.isOpen());
+    if (!anyOpen && hasSubmenuOpenState) {
+      queueMicrotask(() => {
+        if (!triggers.some((t) => t.isOpen()) && !rootMenus.some((m) => m.isOpen())) {
+          hasSubmenuOpenState = false;
+        }
+      });
+    }
+  });
+
+  const effectiveRovingTriggerId = $derived.by(() => {
+    const sorted = getSortedTriggers();
+    if (rovingTriggerId !== null) {
+      const match = sorted.find((t) => t.id === rovingTriggerId && !t.isDisabled());
+      if (match) return match.id;
+    }
+    return sorted.find((t) => !t.isDisabled())?.id ?? null;
+  });
 
   setMenubarContext({
     get modal() {
@@ -129,38 +239,27 @@
     get hasSubmenuOpen() {
       return hasSubmenuOpen;
     },
-    get activeMenuId() {
-      return activeMenuId;
+    get activeTriggerId() {
+      return activeTriggerId;
     },
     get menubarElement() {
       return menubarElement;
     },
-    setActiveMenuId(id) {
+    registerTrigger,
+    registerRootMenu,
+    notifyTriggerOpenChange,
+    setFocusedTriggerId(id) {
       untrack(() => {
-        if (id !== null && activeMenuId !== null && activeMenuId !== id) {
-          const prev = menus.find((m) => m.id === activeMenuId);
-          prev?.setOpen(false);
-        }
-        activeMenuId = id;
-        if (id !== null) {
-          rovingMenuId = id;
-        }
-      });
-    },
-    setFocusedMenuId(id) {
-      untrack(() => {
-        rovingMenuId = id;
+        rovingTriggerId = id;
       });
     },
     isRovingActive(id) {
-      if (rovingMenuId === null) {
-        const firstEnabled = menus.find((m) => !m.isDisabled());
-        return firstEnabled ? firstEnabled.id === id : menus.length === 0;
+      if (effectiveRovingTriggerId === null) {
+        return triggers.length === 0;
       }
-      return rovingMenuId === id;
+      return effectiveRovingTriggerId === id;
     },
-    registerMenu,
-    focusAdjacentMenu,
+    focusAdjacentTrigger,
   });
 
   const componentState = $derived<MenubarState>({
@@ -178,16 +277,20 @@
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  stateAttributesMapping={menubarMapping}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={menubarAttachment}
-  props={renderProps}
->
-  {@render children?.()}
-</Render>
+<FloatingTree externalTree={floatingTree}>
+  <FloatingNode id={nodeId}>
+    <Render
+      defaultTagName="div"
+      {render}
+      state={componentState}
+      stateAttributesMapping={menubarMapping}
+      class={classProp}
+      style={styleProp}
+      bind:ref
+      attachment={menubarAttachment}
+      props={renderProps}
+    >
+      {@render children?.()}
+    </Render>
+  </FloatingNode>
+</FloatingTree>

@@ -56,8 +56,12 @@ export type FieldErrorMatch =
   | 'valueMissing'
   | 'valid';
 
+export interface FieldErrorState extends FieldRootState {
+  transitionStatus: TransitionStatus;
+}
+
 export interface FieldErrorProps
-  extends BaseUIComponentProps<'div', FieldRootState, HTMLDivElement> {
+  extends BaseUIComponentProps<'div', FieldErrorState, HTMLDivElement> {
   match?: FieldErrorMatch | undefined;
   forceShow?: boolean | undefined;
 }

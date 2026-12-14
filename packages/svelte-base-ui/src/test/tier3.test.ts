@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { createToastManager } from '../toast/index.js';
+import { firePointer, setupSwipeTestEnv } from '../drawer/__fixtures__/pointerTestUtils.js';
 import { renderAndHydrate } from '../test/hydrate.js';
 import Tier3Host from '../tooltip/__fixtures__/Tier3Host.svelte';
 
@@ -163,11 +164,51 @@ describe('Tier 3 Overlays & Popups (Tooltip, PreviewCard, Dialog, AlertDialog, D
       expect(indentBg).toHaveAttribute('data-active', '');
 
       // Swipe down past threshold (> 40px) dismisses drawer
-      await fireEvent.pointerDown(popup, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
-      await fireEvent.pointerMove(popup, { pointerId: 1, clientX: 100, clientY: 180 });
-      expect(popup).toHaveAttribute('data-swiping', '');
-      await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 100, clientY: 180 });
-      await tick();
+      const env = setupSwipeTestEnv();
+      env.pointAt(popup);
+      try {
+        firePointer.down(popup, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          pointerType: 'mouse',
+          clientX: 100,
+          clientY: 100,
+          timeStamp: 100,
+        });
+        await tick();
+        firePointer.move(popup, {
+          pointerId: 1,
+          buttons: 1,
+          pointerType: 'mouse',
+          clientX: 100,
+          clientY: 105,
+          timeStamp: 110,
+        });
+        await tick();
+        firePointer.move(popup, {
+          pointerId: 1,
+          buttons: 1,
+          pointerType: 'mouse',
+          clientX: 100,
+          clientY: 600,
+          timeStamp: 120,
+        });
+        await tick();
+        expect(popup).toHaveAttribute('data-swiping', '');
+        firePointer.up(popup, {
+          button: 0,
+          buttons: 0,
+          pointerId: 1,
+          pointerType: 'mouse',
+          clientX: 100,
+          clientY: 600,
+          timeStamp: 125,
+        });
+        await tick();
+      } finally {
+        env.cleanup();
+      }
 
       expect(queryByTestId('drawer-popup')).toBeNull();
       expect(indent).toHaveAttribute('data-inactive', '');

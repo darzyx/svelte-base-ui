@@ -39,6 +39,7 @@ export { safePolygon } from './safePolygon.js';
 export { createClick, type CreateClickOptions } from './interactions/createClick.svelte.js';
 export {
   createDismiss,
+  normalizeProp,
   type CreateDismissOptions,
   type OutsidePressEventOption,
   type PressType,

@@ -80,6 +80,7 @@ export interface FloatingContext<RT extends ReferenceType = ReferenceType> {
   nodeId: string | undefined;
   events: FloatingEvents;
   dataRef: { current: ContextData };
+  rootStore?: FloatingRootContext | undefined;
   elements: ExtendedElements<RT>;
   onOpenChange: (open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void;
   update: () => void;

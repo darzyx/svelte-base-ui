@@ -16,7 +16,9 @@ export function useDialogRootContext<Payload = unknown>(
 ): DialogStore<Payload> | null {
   const ctx = getContext<DialogStore<Payload> | undefined>(DIALOG_ROOT_KEY);
   if (!ctx && !optional) {
-    throw new Error('Base UI: Dialog parts must be placed within <Dialog.Root>.');
+    throw new Error(
+      'Base UI: DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
+    );
   }
   return ctx ?? null;
 }

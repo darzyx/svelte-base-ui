@@ -29,7 +29,13 @@ export type TooltipRootChangeEventDetails = BaseUIChangeEventDetails<TooltipRoot
   preventUnmountOnClose: () => void;
 };
 
-export type TooltipInstantType = 'delay' | 'dismiss' | 'focus' | 'trigger-change' | undefined;
+export type TooltipInstantType =
+  | 'delay'
+  | 'dismiss'
+  | 'focus'
+  | 'trigger-change'
+  | 'tracking-cursor'
+  | undefined;
 
 export interface TooltipProviderProps {
   delay?: number | undefined;
@@ -62,6 +68,7 @@ export interface TooltipTriggerProps<Payload = unknown> extends BaseUIComponentP
 > {
   delay?: number | undefined;
   closeDelay?: number | undefined;
+  closeOnClick?: boolean | undefined;
   disabled?: boolean | undefined;
   handle?: TooltipHandle<Payload> | undefined;
   payload?: Payload | undefined;

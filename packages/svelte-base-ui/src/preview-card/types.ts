@@ -18,6 +18,7 @@ import type { PreviewCardHandle } from './store/PreviewCardHandle.js';
 export type PreviewCardRootChangeEventReason =
   | typeof REASONS.triggerHover
   | typeof REASONS.triggerFocus
+  | typeof REASONS.triggerPress
   | typeof REASONS.outsidePress
   | typeof REASONS.escapeKey
   | typeof REASONS.imperativeAction
@@ -80,6 +81,7 @@ export interface PreviewCardPositionerState {
   side: Side;
   align: Align;
   anchorHidden: boolean;
+  instant: 'dismiss' | 'focus' | undefined;
 }
 
 export interface PreviewCardPositionerProps extends BaseUIComponentProps<

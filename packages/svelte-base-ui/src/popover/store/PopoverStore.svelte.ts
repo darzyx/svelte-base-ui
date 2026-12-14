@@ -320,7 +320,8 @@ export class PopoverStore<Payload = unknown> {
       ) {
         this.#activeTriggerElement = element;
         this.floatingRootContext.setDomReferenceElement(element);
-        if (this.#activeTriggerId === id) {
+        if (this.#activeTriggerId === id || (this.open && this.#activeTriggerId == null)) {
+          this.#activeTriggerId = id;
           this.#payload = payload;
         }
       }
@@ -399,19 +400,30 @@ export class PopoverStore<Payload = unknown> {
       !nextOpen &&
       eventDetails.reason === REASONS.closePress &&
       eventDetails.trigger == null &&
-      this.#activeTriggerId != null
+      (this.#activeTriggerId != null || this.#activeTriggerElement != null)
     ) {
       eventDetails.trigger =
-        this.context.triggerElements.getById(this.#activeTriggerId) ??
+        (this.#activeTriggerId != null
+          ? this.context.triggerElements.getById(this.#activeTriggerId)
+          : undefined) ??
         this.#activeTriggerElement ??
         undefined;
     }
 
+    const wasOpen = this.open;
     const details = eventDetails as PopoverRootChangeEventDetails;
     this.#options.onOpenChange(nextOpen, details);
 
     if (details.isCanceled) {
       return;
+    }
+
+    // In Svelte 5, controlled `onOpenChange` callbacks mutate `$state` synchronously, so
+    // `this.open` may already be `true` before `dispatchOpenChange` runs `syncOpenEvent`.
+    // Record `openEvent` using `wasOpen` so hover-opened controlled popovers still know they
+    // were opened by hover.
+    if (!wasOpen && nextOpen && details.event != null) {
+      this.floatingRootContext.context.dataRef.current.openEvent = details.event;
     }
 
     // Dispatch BEFORE mutating `open` so `syncOpenEvent` sees the previous open state
@@ -438,7 +450,7 @@ export class PopoverStore<Payload = unknown> {
 
       this.#openChangeReason = details.reason;
 
-      if (triggerEl || nextOpen) {
+      if (resolvedTriggerId !== null || nextOpen) {
         if (triggerEl) {
           this.#activeTriggerElement = triggerEl;
           this.floatingRootContext.setDomReferenceElement(triggerEl);

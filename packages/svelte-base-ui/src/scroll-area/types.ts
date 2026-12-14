@@ -3,14 +3,15 @@ import type { BaseUIComponentProps, Orientation } from '../types/index.js';
 
 export type OverflowEdgeThreshold =
   | number
-  | {
-      xStart?: number | undefined;
-      xEnd?: number | undefined;
-      yStart?: number | undefined;
-      yEnd?: number | undefined;
-    };
+  | Partial<{
+      xStart: number;
+      xEnd: number;
+      yStart: number;
+      yEnd: number;
+    }>;
 
 export interface ScrollAreaRootState {
+  scrolling: boolean;
   hasOverflowX: boolean;
   hasOverflowY: boolean;
   overflowXStart: boolean;
@@ -25,15 +26,7 @@ export interface ScrollAreaRootProps extends BaseUIComponentProps<'div', ScrollA
   children?: Snippet | undefined;
 }
 
-export interface ScrollAreaViewportState {
-  hasOverflowX: boolean;
-  hasOverflowY: boolean;
-  overflowXStart: boolean;
-  overflowXEnd: boolean;
-  overflowYStart: boolean;
-  overflowYEnd: boolean;
-  cornerHidden: boolean;
-}
+export type ScrollAreaViewportState = ScrollAreaRootState;
 
 export interface ScrollAreaViewportProps extends BaseUIComponentProps<
   'div',
@@ -42,11 +35,16 @@ export interface ScrollAreaViewportProps extends BaseUIComponentProps<
   children?: Snippet | undefined;
 }
 
-export interface ScrollAreaContentProps extends BaseUIComponentProps<'div', Record<string, never>> {
+export type ScrollAreaContentState = ScrollAreaRootState;
+
+export interface ScrollAreaContentProps extends BaseUIComponentProps<
+  'div',
+  ScrollAreaContentState
+> {
   children?: Snippet | undefined;
 }
 
-export interface ScrollAreaScrollbarState {
+export interface ScrollAreaScrollbarState extends ScrollAreaRootState {
   hovering: boolean;
   scrolling: boolean;
   orientation: Orientation;
@@ -62,6 +60,7 @@ export interface ScrollAreaScrollbarProps extends BaseUIComponentProps<
 }
 
 export interface ScrollAreaThumbState {
+  scrolling: boolean;
   orientation: Orientation;
 }
 
@@ -69,6 +68,8 @@ export interface ScrollAreaThumbProps extends BaseUIComponentProps<'div', Scroll
   children?: Snippet | undefined;
 }
 
-export interface ScrollAreaCornerProps extends BaseUIComponentProps<'div', Record<string, never>> {
+export type ScrollAreaCornerState = Record<string, never>;
+
+export interface ScrollAreaCornerProps extends BaseUIComponentProps<'div', ScrollAreaCornerState> {
   children?: Snippet | undefined;
 }

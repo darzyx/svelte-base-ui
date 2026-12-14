@@ -46,8 +46,8 @@ export function createTransitionStatus(
     }
   });
 
-  // Deferred ending state
-  $effect.pre(() => {
+  // Deferred ending state (post-DOM commit, matching React useIsoLayoutEffect)
+  $effect(() => {
     const open = getOpen();
     const deferEndingState = getDeferEndingState();
 
@@ -62,8 +62,8 @@ export function createTransitionStatus(
     return undefined;
   });
 
-  // Clear 'starting' on next frame (avoid flushSync due to Firefox, per upstream #3424)
-  $effect.pre(() => {
+  // Clear 'starting' after the first paint so Firefox resolves starting styles before transitioning
+  $effect(() => {
     const open = getOpen();
     const enableIdleState = getEnableIdleState();
 
@@ -71,17 +71,23 @@ export function createTransitionStatus(
       return undefined;
     }
 
-    const frame = AnimationFrame.request(() => {
-      transitionStatus = undefined;
+    let innerFrame: number | null = null;
+    const outerFrame = AnimationFrame.request(() => {
+      innerFrame = AnimationFrame.request(() => {
+        transitionStatus = undefined;
+      });
     });
 
     return () => {
-      AnimationFrame.cancel(frame);
+      AnimationFrame.cancel(outerFrame);
+      if (innerFrame !== null) {
+        AnimationFrame.cancel(innerFrame);
+      }
     };
   });
 
-  // Idle-state mode: transition 'starting' -> 'idle' on next frame
-  $effect.pre(() => {
+  // Idle-state mode: transition 'starting' -> 'idle' after first paint
+  $effect(() => {
     const open = getOpen();
     const enableIdleState = getEnableIdleState();
 
@@ -93,12 +99,18 @@ export function createTransitionStatus(
       transitionStatus = 'starting';
     }
 
-    const frame = AnimationFrame.request(() => {
-      transitionStatus = 'idle';
+    let innerFrame: number | null = null;
+    const outerFrame = AnimationFrame.request(() => {
+      innerFrame = AnimationFrame.request(() => {
+        transitionStatus = 'idle';
+      });
     });
 
     return () => {
-      AnimationFrame.cancel(frame);
+      AnimationFrame.cancel(outerFrame);
+      if (innerFrame !== null) {
+        AnimationFrame.cancel(innerFrame);
+      }
     };
   });
 

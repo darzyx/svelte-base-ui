@@ -147,7 +147,7 @@ export interface CreateHoverReferenceOptions {
   isActiveTrigger?: () => boolean;
   getTriggerElement?: () => Element | null;
   getHandleCloseContext?: () => HandleCloseContextBase | null;
-  isClosing?: () => boolean;
+  isClosing?: () => boolean | undefined;
   shouldOpen?: () => boolean;
   guardStaleOpen?: () => boolean;
 }

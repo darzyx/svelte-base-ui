@@ -4,7 +4,8 @@
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
-  import { defaultItemEquality } from '../../internals/itemEquality.js';
+  import { isSelectedValueDirty } from '../../internals/itemEquality.js';
+  import { stringifyAsValue } from '../../internals/resolveValueLabel.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     createRegisterFieldControl,
@@ -12,11 +13,15 @@
   } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import { createLabelableId } from '../../internals/labelable-provider/index.js';
-  import { visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { mergeProps } from '../../merge-props/index.js';
+  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
   import { serializeStyle } from '../../utils/style.js';
+  import { createOpenInteractionType } from '../../utils/popups/createOpenInteractionType.svelte.js';
   import {
+    createClick,
     createDismiss,
     createFloatingNodeId,
+    createTypeahead,
     FloatingNode,
     FloatingTree,
     useFloatingTree,
@@ -25,8 +30,10 @@
   import { setSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectRootChangeEventDetails, SelectRootProps } from '../types.js';
 
+  const EMPTY_ARRAY: readonly any[] = [];
+
   let {
-    value = $bindable<(Multiple extends true ? Value[] : Value | null) | undefined>(),
+    value = $bindable<(Multiple extends true ? readonly Value[] | null : Value | null) | undefined>(),
     defaultValue,
     onValueChange,
     open = $bindable<boolean | undefined>(),
@@ -39,6 +46,9 @@
     itemToStringLabel,
     itemToStringValue,
     name: nameProp,
+    form,
+    autoComplete,
+    inputRef = $bindable<HTMLInputElement | null | undefined>(),
     id: idProp,
     disabled: disabledProp = false,
     readOnly = false,
@@ -54,7 +64,7 @@
   const existingTree = useFloatingTree();
 
   const disabled = $derived(disabledProp || fieldCtx.disabled);
-  const name = $derived(nameProp ?? fieldCtx.name);
+  const name = $derived(fieldCtx.name ?? nameProp);
 
   const labelableId = createLabelableId({
     id: () => idProp,
@@ -66,7 +76,7 @@
     onPropWrite: (next) => {
       value = next;
     },
-    defaultValue: () => (defaultValue !== undefined ? defaultValue : multiple ? [] : null),
+    defaultValue: () => (multiple ? (defaultValue ?? EMPTY_ARRAY) : (defaultValue ?? null)),
     name: 'Select',
     state: 'value',
   });
@@ -98,19 +108,13 @@
     required: () => required,
     modal: () => modal,
     highlightItemOnHover: () => highlightItemOnHover,
-    floatingId: () => `${generatedId}-popup`,
+    floatingId: () => `${labelableId()}-list`,
     triggerId: () => labelableId(),
     onValueChange(nextVal, details) {
       onValueChange?.(nextVal, details);
     },
     commitValue(nextVal) {
       valueState.set(nextVal);
-      fieldCtx.setDirty(!defaultItemEquality(nextVal, fieldCtx.validityData.initialValue));
-      fieldCtx.setFilled(
-        multiple ? Array.isArray(nextVal) && nextVal.length > 0 : nextVal !== null && nextVal !== undefined && nextVal !== '',
-      );
-      formCtx.clearErrors(name);
-      fieldCtx.validation.change(nextVal);
     },
     onOpenChange(nextOpen: boolean, details: SelectRootChangeEventDetails) {
       onOpenChangeProp?.(nextOpen, details);
@@ -124,11 +128,18 @@
     onForceUnmount() {
       unmountLifecycle.forceUnmount();
     },
+    onCloseBlurField() {
+      fieldCtx.setTouched(true);
+      fieldCtx.setFocused(false);
+      if (fieldCtx.validationMode === 'onBlur') {
+        fieldCtx.validation.commit(valueState.current);
+      }
+    },
   });
 
   unmountLifecycle = createUnmountAfterClose({
     open: () => openState.current,
-    getElement: () => store.popupElement,
+    getElement: () => store.popupElement ?? store.positionerElement,
     preventUnmountOnClose: () => store.preventUnmountingOnClose,
     setPreventUnmountOnClose: (val) => store.setPreventUnmountingOnClose(val),
     onUnmount() {
@@ -137,17 +148,71 @@
     },
   });
 
-  $effect.pre(() => {
+  const serializedValue = $derived.by(() => {
+    if (multiple) {
+      return '';
+    }
+    return stringifyAsValue(valueState.current, itemToStringValue);
+  });
+
+  const fieldStringValue = $derived.by(() => {
     const val = valueState.current;
-    fieldCtx.setFilled(
-      multiple ? Array.isArray(val) && val.length > 0 : val !== null && val !== undefined && val !== '',
-    );
+    if (multiple && Array.isArray(val)) {
+      return val.map((v) => stringifyAsValue(v, itemToStringValue));
+    }
+    return stringifyAsValue(val, itemToStringValue);
   });
 
   $effect.pre(() => {
-    if (fieldCtx.validityData.initialValue === null && valueState.current !== undefined) {
-      fieldCtx.validityData.initialValue = untrack(() => valueState.current);
+    fieldCtx.setFilled(store.hasSelectedValue);
+  });
+
+  // Highlight selected or first option when opened (mirrors upstream useListNavigation in SelectRoot)
+  $effect(() => {
+    if (openState.current && store.positionerElement) {
+      if (!store.highlightedElement && store.getConnectedItems().length > 0) {
+        store.highlightSelectedOrFirst(true);
+      } else {
+        queueMicrotask(() => {
+          if (store.open && !store.highlightedElement) {
+            store.highlightSelectedOrFirst(true);
+          }
+        });
+      }
     }
+  });
+
+  // Run post-DOM-commit (matching upstream `useEffect` in `SelectRoot.tsx`) so the hidden
+  // `<input value={serializedValue}>` has already been updated before validation inspects it.
+  let prevValidatedValue = untrack(() => valueState.current);
+  $effect(() => {
+    const current = valueState.current;
+    if (prevValidatedValue !== current) {
+      prevValidatedValue = current;
+      untrack(() => {
+        formCtx.clearErrors(name);
+        fieldCtx.setDirty(
+          isSelectedValueDirty(current, fieldCtx.validityData.initialValue, store.getComparer()),
+        );
+        fieldCtx.validation.change(current);
+      });
+    } else {
+      prevValidatedValue = current;
+    }
+  });
+
+  const interactionTracker = createOpenInteractionType(
+    () => openState.current,
+    (type) => {
+      if (type != null) {
+        store.openMethod = type;
+      }
+    },
+  );
+
+  const click = createClick(store.floatingRootContext, {
+    enabled: () => !disabled,
+    event: () => 'mousedown',
   });
 
   const dismiss = createDismiss(store.floatingRootContext, {
@@ -156,8 +221,38 @@
     externalTree: existingTree ? undefined : store.floatingTreeRoot,
   });
 
+  const typeahead = createTypeahead(store.floatingRootContext, {
+    enabled: () => !disabled && (openState.current || (!readOnly && !multiple)),
+    listRef: () => store.getItemLabels(),
+    activeIndex: () => store.getActiveIndex(),
+    selectedIndex: () => store.getSelectedIndex(),
+    disabledIndices: () => (index: number) => store.isItemDisabledAt(index),
+    onMatch(index, event) {
+      if (openState.current) {
+        store.highlightIndex(index, true);
+      } else {
+        const matchedVal = store.getItemValueAt(index);
+        store.setValue(matchedVal, createChangeEventDetails(REASONS.none, event));
+      }
+    },
+    onTyping(typing) {
+      store.setIsTyping(typing);
+    },
+  });
+
   $effect.pre(() => {
-    store.setFloatingInteractionProps(dismiss().floating ?? {});
+    const t = typeahead();
+    const d = dismiss();
+    const c = click();
+    store.setTriggerInteractionProps(
+      mergeProps(
+        t.reference ?? {},
+        d.reference ?? {},
+        c.reference ?? {},
+        interactionTracker.triggerProps,
+      ),
+    );
+    store.setFloatingInteractionProps(mergeProps(t.floating ?? {}, d.floating ?? {}));
   });
 
   const nodeId = createFloatingNodeId(
@@ -173,35 +268,79 @@
   createRegisterFieldControl({
     controlRef: fieldControlRef,
     id: () => labelableId(),
-    name: () => name,
+    name: () => nameProp,
     value: () => valueState.current,
+    getFormValue: () => fieldStringValue,
+    enabled: () => !disabled,
   });
 
   const hiddenInputAttachment: Attachment<HTMLInputElement> = (node) => {
     fieldCtx.validation.inputRef.current = node;
+    untrack(() => {
+      inputRef = node;
+    });
     return () => {
       if (fieldCtx.validation.inputRef.current === node) {
         fieldCtx.validation.inputRef.current = null;
       }
+      untrack(() => {
+        if (inputRef === node) {
+          inputRef = null;
+        }
+      });
     };
   };
 
   setSelectRootContext(store);
 
-  const hiddenStyle = serializeStyle(visuallyHiddenInput);
-  const showHiddenInput = $derived(Boolean(name || required || fieldCtx.name));
-  const serializedValues = $derived.by(() => {
+  const hiddenInputName = $derived(multiple ? undefined : name);
+  const hiddenInputId = $derived(
+    labelableId() && hiddenInputName == null ? `${labelableId()}-hidden-input` : undefined,
+  );
+  const hiddenInputStyle = $derived(
+    serializeStyle(name ? visuallyHiddenInput : visuallyHidden),
+  );
+
+  const multipleHiddenValues = $derived.by(() => {
     const val = valueState.current;
-    if (multiple) {
-      if (!Array.isArray(val) || val.length === 0) return required ? [''] : [];
-      return val.map((v) => store.getSerializedValue(v));
+    if (!multiple || !Array.isArray(val) || !name) {
+      return [];
     }
-    if (val === null || val === undefined) return [''];
-    return [store.getSerializedValue(val)];
+    return val.map((v) => stringifyAsValue(v, itemToStringValue));
   });
 
+  function handleHiddenInputChange(event: Event): void {
+    const target = event.currentTarget as HTMLInputElement;
+    if (event.defaultPrevented || disabled || readOnly) {
+      target.value = serializedValue;
+      return;
+    }
+    store.handleAutofill(target.value, event);
+    // Keep controlled DOM value aligned until/unless autofill commits a new value
+    if (target.value !== serializedValue) {
+      queueMicrotask(() => {
+        if (target.value !== serializedValue) {
+          target.value = serializedValue;
+        }
+      });
+    }
+  }
+
+  const hiddenInputValidationProps = $derived<Record<string, any>>(
+    fieldCtx.validation.getValidationProps(disabled, {
+      onfocus() {
+        store.triggerElement?.focus({
+          focusVisible: true,
+        } as Parameters<HTMLElement['focus']>[0]);
+      },
+      onchange: handleHiddenInputChange,
+    }),
+  );
+
   export function close(): void {
-    store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction));
+    if (store.open) {
+      store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction));
+    }
   }
 
   export function unmount(): void {
@@ -221,28 +360,28 @@
   </FloatingTree>
 {/if}
 
-{#if showHiddenInput}
-  {#each serializedValues as serialized, i (i)}
-    <input
-      {@attach i === 0 ? hiddenInputAttachment : undefined}
-      type="text"
-      {name}
-      value={serialized}
-      {disabled}
-      required={i === 0 ? required : undefined}
-      tabindex={-1}
-      aria-hidden="true"
-      onfocus={() => store.triggerElement?.focus()}
-      oninput={(e) => {
-        const target = e.currentTarget as HTMLInputElement;
-        const match = store.findOptionBySerializedValue(target.value);
-        if (match.found && !disabled && !readOnly) {
-          store.selectItem(match.value, e);
-        } else {
-          target.value = serialized;
-        }
-      }}
-      style={hiddenStyle}
-    />
-  {/each}
-{/if}
+<input
+  {@attach hiddenInputAttachment}
+  {...hiddenInputValidationProps}
+  id={hiddenInputId}
+  {form}
+  name={hiddenInputName}
+  autocomplete={autoComplete as any}
+  value={serializedValue}
+  {disabled}
+  required={required && !(multiple && store.hasSelectedValue)}
+  readonly={readOnly}
+  tabindex={-1}
+  aria-hidden="true"
+  style={hiddenInputStyle}
+/>
+
+{#each multipleHiddenValues as currentSerializedValue, i (`${currentSerializedValue}-${i}`)}
+  <input
+    type="hidden"
+    {form}
+    {name}
+    value={currentSerializedValue}
+    {disabled}
+  />
+{/each}

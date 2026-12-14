@@ -4,31 +4,30 @@
   import { isHTMLElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
   import { ownerDocument } from '../../utils/owner.js';
-  import { Timeout } from '../../utils/timeout.svelte.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
+  import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
-  import {
-    attachPreventUnmountOnClose,
-    PATIENT_CLICK_THRESHOLD,
-  } from '../../utils/popups/popupOpenState.js';
+  import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     activeElement,
     contains,
-    createDismiss,
     createFloatingNodeId,
     FloatingNode,
-    FloatingRootStore,
     FloatingTree,
     FloatingTreeStore,
-    getNextTabbable,
+    useFloatingParentNodeId,
     useFloatingTree,
+    type FloatingRootStore,
   } from '../../floating/index.js';
   import {
     setNavigationMenuRootContext,
+    setNavigationMenuTreeContext,
     useNavigationMenuRootContext,
+    type NavigationMenuPopupAutoSizeResetState,
   } from '../NavigationMenuContext.svelte.js';
+  import { POSITIONER_HEIGHT, POSITIONER_WIDTH, setSharedFixedSize } from '../utils/setSharedFixedSize.js';
   import type {
     NavigationMenuActivationDirection,
     NavigationMenuRootChangeEventDetails,
@@ -36,6 +35,21 @@
     NavigationMenuRootProps,
     NavigationMenuRootState,
   } from '../types.js';
+
+  const blockedReturnFocusReasons = new Set<string>([
+    REASONS.triggerHover,
+    REASONS.outsidePress,
+    REASONS.focusOut,
+  ]);
+
+  function getPositionerFixedSize(positionerElement: HTMLElement): { width: number; height: number } | null {
+    const width = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_WIDTH)) || 0;
+    const height = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_HEIGHT)) || 0;
+    if (width <= 0 || height <= 0) {
+      return null;
+    }
+    return { width, height };
+  }
 
   let {
     value = $bindable<Value>(),
@@ -53,10 +67,11 @@
     ...restProps
   }: NavigationMenuRootProps<Value> = $props();
 
-  const generatedPopupId = $props.id();
-  const parentRoot = useNavigationMenuRootContext(true);
+  const generatedId = $props.id();
+  const parentNodeId = useFloatingParentNodeId();
+  const parentRootContext = useNavigationMenuRootContext(true);
   const existingTree = useFloatingTree();
-  const nested = parentRoot !== null;
+  const nested = parentNodeId != null || parentRootContext !== null;
 
   const valueState = createControllableState<Value>({
     prop: () => value,
@@ -70,312 +85,264 @@
 
   const open = $derived(valueState.current != null);
 
-  const blockedReturnFocusReasons = new Set<string>([
-    REASONS.triggerHover,
-    REASONS.outsidePress,
-    REASONS.focusOut,
-  ]);
-
-  let rootElement = $state.raw<HTMLElement | null>(null);
-  let popupElement = $state.raw<HTMLElement | null>(null);
-  let positionerElement = $state.raw<HTMLElement | null>(null);
-  let viewportElement = $state.raw<HTMLElement | null>(null);
-  let activeTriggerElement = $state.raw<HTMLElement | null>(null);
-  let activationDirection = $state<NavigationMenuActivationDirection>(null);
-  let preventUnmountingOnClose = $state(false);
-  let floatingInteractionProps = $state.raw<Record<string, any>>({});
   let closeReason: NavigationMenuRootChangeEventReason | undefined;
+  const rootRef: { current: HTMLElement | null } = { current: null };
+  let currentContentElement = $state.raw<HTMLDivElement | null>(null);
+  const currentContentRef: { current: HTMLDivElement | null } = {
+    get current() {
+      return currentContentElement;
+    },
+    set current(el: HTMLDivElement | null) {
+      currentContentElement = el;
+    },
+  };
+  const beforeInsideRef: { current: HTMLSpanElement | null } = { current: null };
+  const afterInsideRef: { current: HTMLSpanElement | null } = { current: null };
+  const beforeOutsideRef: { current: HTMLSpanElement | null } = { current: null };
+  const afterOutsideRef: { current: HTMLSpanElement | null } = { current: null };
+  const prevTriggerElementRef: { current: Element | null | undefined } = { current: null };
+  const popupAutoSizeResetRef: { current: NavigationMenuPopupAutoSizeResetState } = {
+    current: {
+      abortController: null,
+      owner: null,
+    },
+  };
 
-  const triggers = new Map<any, HTMLElement>();
-  const openTimer = new Timeout();
-  const closeTimer = new Timeout();
-  const stickIfOpenTimer = new Timeout();
-  let stickIfOpen = false;
+  let positionerElement = $state.raw<HTMLElement | null>(null);
+  let popupElement = $state.raw<HTMLElement | null>(null);
+  let viewportElement = $state.raw<HTMLElement | null>(null);
+  let viewportTargetElement = $state.raw<HTMLElement | null>(null);
+  let activationDirection = $state<NavigationMenuActivationDirection>(null);
+  let floatingRootContext = $state.raw<FloatingRootStore | undefined>(undefined);
+  let viewportInert = $state(false);
+  let preventUnmountOnClose = $state(false);
+
   const floatingTreeRoot = new FloatingTreeStore();
 
-  let unmountLifecycle: ReturnType<typeof createUnmountAfterClose>;
-
-  function setValue(
-    nextValue: any,
-    reason: NavigationMenuRootChangeEventReason,
-    event?: Event,
-    triggerEl?: HTMLElement | null,
-  ): void {
-    openTimer.clear();
-    closeTimer.clear();
-
-    const rawDetails = createChangeEventDetails(reason, event, triggerEl ?? undefined);
-    const shouldPreventUnmount = attachPreventUnmountOnClose(rawDetails);
-    const details = rawDetails as NavigationMenuRootChangeEventDetails;
-
-    onValueChange?.(nextValue, details);
-    if (details.isCanceled) {
-      return;
-    }
-
-    const prevTrigger = activeTriggerElement;
-    const nextTrigger = triggerEl ?? (nextValue != null ? (triggers.get(nextValue) ?? null) : null);
-
-    if (nextValue != null && prevTrigger && nextTrigger && prevTrigger !== nextTrigger) {
-      const prevRect = prevTrigger.getBoundingClientRect();
-      const nextRect = nextTrigger.getBoundingClientRect();
-      if (orientation === 'horizontal') {
-        activationDirection = nextRect.left >= prevRect.left ? 'right' : 'left';
-      } else {
-        activationDirection = nextRect.top >= prevRect.top ? 'down' : 'up';
-      }
-    } else if (nextValue == null) {
-      closeReason = reason;
-      if (shouldPreventUnmount()) {
-        preventUnmountingOnClose = true;
-      }
-    } else {
-      closeReason = undefined;
-      preventUnmountingOnClose = false;
-      activationDirection = null;
-    }
-
-    if (nextTrigger) {
-      activeTriggerElement = nextTrigger;
-      floatingRootContext.setDomReferenceElement(nextTrigger);
-    }
-
-    if (reason === REASONS.triggerHover && nextValue != null) {
-      stickIfOpen = true;
-      stickIfOpenTimer.start(PATIENT_CLICK_THRESHOLD, () => {
-        stickIfOpen = false;
-      });
-    } else if (nextValue == null) {
-      stickIfOpen = false;
-      stickIfOpenTimer.clear();
-    }
-
-    floatingRootContext.dispatchOpenChange(nextValue != null, details);
-    valueState.set(nextValue);
-  }
-
-  const floatingRootContext = new FloatingRootStore({
+  const unmountLifecycle = createUnmountAfterClose({
     open: () => open,
-    transitionStatus: () => unmountLifecycle.transitionStatus,
-    floatingId: () => generatedPopupId,
-    nested,
-    syncOnly: true,
-    onOpenChange(nextOpen, details) {
-      if (!nextOpen) {
-        setValue(null, (details.reason as NavigationMenuRootChangeEventReason) ?? REASONS.none, details.event);
-      }
-    },
-  });
-
-  unmountLifecycle = createUnmountAfterClose({
-    open: () => open,
-    getElement: () => popupElement ?? viewportElement,
-    preventUnmountOnClose: () => preventUnmountingOnClose,
+    getElement: () => popupElement,
+    preventUnmountOnClose: () => preventUnmountOnClose,
     setPreventUnmountOnClose: (val) => {
-      preventUnmountingOnClose = val;
+      preventUnmountOnClose = val;
     },
     onUnmount() {
-      const doc = ownerDocument(rootElement ?? popupElement);
+      const doc = ownerDocument(rootRef.current);
       const activeEl = activeElement(doc);
+
       const isReturnFocusBlocked = closeReason ? blockedReturnFocusReasons.has(closeReason) : false;
 
       if (
         !isReturnFocusBlocked &&
-        isHTMLElement(activeTriggerElement) &&
-        (activeEl === doc.body || contains(popupElement, activeEl))
+        isHTMLElement(prevTriggerElementRef.current) &&
+        (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
+        popupElement
       ) {
-        activeTriggerElement.focus({ preventScroll: true });
+        prevTriggerElementRef.current.focus({ preventScroll: true });
+        prevTriggerElementRef.current = undefined;
       }
 
-      closeReason = undefined;
-      activationDirection = null;
       onOpenChangeComplete?.(false);
+      activationDirection = null;
+      floatingRootContext = undefined;
+
+      currentContentRef.current = null;
+      closeReason = undefined;
     },
   });
 
-  $effect(() => () => {
-    openTimer.clear();
-    closeTimer.clear();
-    stickIfOpenTimer.clear();
+  // The viewport target may be the animated element instead of the popup.
+  createOpenChangeComplete({
+    enabled: () => unmountLifecycle.mounted && !open && !unmountLifecycle.preventUnmountingOnClose,
+    open: () => open,
+    getElement: () => viewportTargetElement,
+    onComplete() {
+      if (!open) {
+        unmountLifecycle.forceUnmount();
+      }
+    },
   });
 
   $effect.pre(() => {
-    if (!unmountLifecycle.mounted) return;
-    if (positionerElement) {
-      floatingRootContext.setFloatingElement(positionerElement);
+    if (open || !positionerElement || !popupElement) {
+      return;
     }
-    if (activeTriggerElement) {
-      floatingRootContext.setDomReferenceElement(activeTriggerElement);
+
+    const closeTransitionSize = getPositionerFixedSize(positionerElement);
+    if (!closeTransitionSize) {
+      return;
     }
+
+    setSharedFixedSize(
+      popupElement,
+      positionerElement,
+      closeTransitionSize.width,
+      closeTransitionSize.height,
+    );
   });
 
-  const dismiss = createDismiss(floatingRootContext, {
-    enabled: () => open,
-    outsidePressEvent: () => ({ mouse: 'sloppy', touch: 'sloppy' }),
-    externalTree: existingTree ? undefined : floatingTreeRoot,
+  $effect(() => {
+    void valueState.current;
+    viewportInert = false;
   });
 
-  $effect.pre(() => {
-    floatingInteractionProps = dismiss().floating ?? {};
-  });
+  function setValue(
+    nextValue: any,
+    eventDetails: Omit<NavigationMenuRootChangeEventDetails, 'preventUnmountOnClose'>,
+  ): void {
+    if (nextValue == null) {
+      closeReason = eventDetails.reason;
+    }
+
+    const changeEventDetails = eventDetails as NavigationMenuRootChangeEventDetails;
+    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(changeEventDetails);
+
+    const currentVal = untrack(() => valueState.current);
+    if (nextValue !== currentVal) {
+      onValueChange?.(nextValue, changeEventDetails);
+    }
+
+    if (eventDetails.isCanceled) {
+      return;
+    }
+
+    if (nextValue == null) {
+      // A redundant close (for example the trigger's blur after an imperative close) skips
+      // `onValueChange`, so it can't opt out again and must not discard the recorded opt-out.
+      if (currentVal != null) {
+        preventUnmountOnClose = shouldPreventUnmountOnClose();
+      }
+      activationDirection = null;
+      floatingRootContext = undefined;
+    }
+
+    valueState.set(nextValue);
+
+    if (
+      nested &&
+      nextValue == null &&
+      eventDetails.reason === REASONS.linkPress &&
+      parentRootContext
+    ) {
+      parentRootContext.setValue(null, eventDetails);
+    }
+  }
 
   const nodeId = createFloatingNodeId(
-    `${generatedPopupId}-node`,
+    `${generatedId}-node`,
     existingTree ? undefined : floatingTreeRoot,
   );
 
+  setNavigationMenuTreeContext(nodeId);
+
+  const contextActivationDirection = $derived(open ? activationDirection : null);
+
   setNavigationMenuRootContext({
-    get value() {
-      return valueState.current;
-    },
     get open() {
       return open;
     },
+    get value() {
+      return valueState.current;
+    },
+    setValue,
     get mounted() {
       return unmountLifecycle.mounted;
     },
     get transitionStatus() {
       return unmountLifecycle.transitionStatus;
     },
-    get nested() {
-      return nested;
-    },
-    get orientation() {
-      return orientation;
-    },
-    get delay() {
-      return delay;
-    },
-    get closeDelay() {
-      return closeDelay;
-    },
-    get activationDirection() {
-      return activationDirection;
-    },
-    get floatingRootContext() {
-      return floatingRootContext;
-    },
-    get floatingInteractionProps() {
-      return floatingInteractionProps;
-    },
-    get activeTriggerElement() {
-      return activeTriggerElement;
-    },
-    get popupElement() {
-      return popupElement;
-    },
     get positionerElement() {
       return positionerElement;
-    },
-    get viewportElement() {
-      return viewportElement;
-    },
-    get popupId() {
-      return generatedPopupId;
-    },
-    get stickIfOpen() {
-      return stickIfOpen;
-    },
-    get rootElement() {
-      return rootElement;
-    },
-    get onOpenChangeComplete() {
-      return onOpenChangeComplete;
-    },
-    setValue,
-    scheduleOpen(val, triggerEl, event) {
-      closeTimer.clear();
-      if (open || delay <= 0) {
-        setValue(val, REASONS.triggerHover, event, triggerEl);
-      } else {
-        openTimer.start(delay, () => {
-          setValue(val, REASONS.triggerHover, event, triggerEl);
-        });
-      }
-    },
-    scheduleClose(event) {
-      openTimer.clear();
-      if (closeDelay <= 0) {
-        setValue(null, REASONS.triggerHover, event);
-      } else {
-        closeTimer.start(closeDelay, () => {
-          setValue(null, REASONS.triggerHover, event);
-        });
-      }
-    },
-    cancelTimers() {
-      openTimer.clear();
-      closeTimer.clear();
-    },
-    setPopupElement(el) {
-      untrack(() => {
-        popupElement = el;
-      });
     },
     setPositionerElement(el) {
       untrack(() => {
         positionerElement = el;
       });
     },
+    get popupElement() {
+      return popupElement;
+    },
+    setPopupElement(el) {
+      untrack(() => {
+        popupElement = el;
+      });
+    },
+    get viewportElement() {
+      return viewportElement;
+    },
     setViewportElement(el) {
       untrack(() => {
         viewportElement = el;
       });
     },
-    registerTrigger(val, el) {
-      triggers.set(val, el);
-      untrack(() => {
-        if (valueState.current === val) {
-          activeTriggerElement = el;
-          floatingRootContext.setDomReferenceElement(el);
-        }
-      });
-      return () => {
-        if (triggers.get(val) === el) {
-          triggers.delete(val);
-        }
-      };
+    get viewportTargetElement() {
+      return viewportTargetElement;
     },
-    focusTriggerNext() {
-      const triggerEl = activeTriggerElement;
-      if (!triggerEl) return;
-      // Skip the trigger's own FocusGuard sibling when locating the next tabbable element
-      let next = getNextTabbable(triggerEl);
-      while (next && next.hasAttribute('data-base-ui-focus-guard')) {
-        next = getNextTabbable(next);
-      }
-      setValue(null, REASONS.focusOut);
-      if (next && next.isConnected) {
-        next.focus();
-      }
+    setViewportTargetElement(el) {
+      untrack(() => {
+        viewportTargetElement = el;
+      });
+    },
+    get activationDirection() {
+      return contextActivationDirection;
+    },
+    setActivationDirection(dir) {
+      untrack(() => {
+        activationDirection = dir;
+      });
+    },
+    get floatingRootContext() {
+      return floatingRootContext;
+    },
+    setFloatingRootContext(ctx) {
+      untrack(() => {
+        floatingRootContext = ctx;
+      });
+    },
+    currentContentRef,
+    get nested() {
+      return nested;
+    },
+    rootRef,
+    beforeInsideRef,
+    afterInsideRef,
+    beforeOutsideRef,
+    afterOutsideRef,
+    prevTriggerElementRef,
+    popupAutoSizeResetRef,
+    get delay() {
+      return delay;
+    },
+    get closeDelay() {
+      return closeDelay;
+    },
+    get orientation() {
+      return orientation;
+    },
+    get viewportInert() {
+      return viewportInert;
+    },
+    setViewportInert(val) {
+      untrack(() => {
+        viewportInert = val;
+      });
+    },
+    get onOpenChangeComplete() {
+      return onOpenChangeComplete;
     },
   });
 
-  function onfocusout(event: FocusEvent): void {
-    if (!open) return;
-    const next = event.relatedTarget as Element | null;
-    if (!next) return;
-    if (contains(rootElement, next) || contains(popupElement, next) || contains(positionerElement, next)) {
-      return;
-    }
-    setValue(null, REASONS.focusOut, event);
-  }
-
   const rootAttachment: Attachment<HTMLElement> = (node) => {
-    untrack(() => {
-      rootElement = node;
-    });
+    rootRef.current = node;
     return () => {
-      untrack(() => {
-        if (rootElement === node) {
-          rootElement = null;
-        }
-      });
+      if (rootRef.current === node) {
+        rootRef.current = null;
+      }
     };
   };
 
   export function close(): void {
-    setValue(null, REASONS.imperativeAction);
+    setValue(null, createChangeEventDetails(REASONS.imperativeAction));
   }
 
   export function unmount(): void {
@@ -387,13 +354,7 @@
     nested,
   });
 
-  const renderProps = $derived([
-    {
-      'data-orientation': orientation,
-      onfocusout,
-    },
-    restProps,
-  ]);
+  const renderProps = $derived([restProps]);
 </script>
 
 {#if existingTree}

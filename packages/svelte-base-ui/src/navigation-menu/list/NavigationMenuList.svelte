@@ -1,7 +1,20 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
-  import { useDirection } from '../../direction-provider/index.js';
-  import { useNavigationMenuRootContext } from '../NavigationMenuContext.svelte.js';
+  import {
+    closest,
+    createDismiss,
+    createHoverFloatingInteraction,
+    FloatingRootStore,
+    getTarget,
+  } from '../../floating/index.js';
+  import { createCompositeRoot } from '../../internals/composite/index.js';
+  import {
+    setNavigationMenuDismissContext,
+    useNavigationMenuRootContext,
+    useNavigationMenuTreeContext,
+  } from '../NavigationMenuContext.svelte.js';
+  import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants.js';
   import type { NavigationMenuListProps, NavigationMenuListState } from '../types.js';
 
   let {
@@ -14,42 +27,59 @@
   }: NavigationMenuListProps = $props();
 
   const root = useNavigationMenuRootContext();
-  const direction = useDirection();
+  const nodeId = useNavigationMenuTreeContext();
+
+  const fallbackContext = new FloatingRootStore({ syncOnly: true });
+  const getContext = () => root.floatingRootContext ?? fallbackContext;
+
+  const interactionsEnabled = $derived(root.positionerElement != null || root.value == null);
+  const hoverInteractionsEnabled = $derived(
+    root.positionerElement != null || root.viewportElement != null || root.value == null,
+  );
+
+  createHoverFloatingInteraction(getContext, {
+    enabled: () => Boolean(root.floatingRootContext) && hoverInteractionsEnabled,
+    closeDelay: () => root.closeDelay,
+    nodeId: () => nodeId,
+  });
+
+  const dismiss = createDismiss(getContext, {
+    enabled: () => interactionsEnabled,
+    outsidePressEvent: () => 'intentional',
+    outsidePress: () => (event) => {
+      const target = getTarget(event) as Element | null;
+      const closestNavigationMenuTrigger = closest(
+        target,
+        `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`,
+      );
+      return closestNavigationMenuTrigger === null;
+    },
+  });
+
+  setNavigationMenuDismissContext({
+    get dismissProps() {
+      return root.floatingRootContext ? dismiss() : undefined;
+    },
+  });
+
+  const isNested = untrack(() => root.nested);
+  const composite = isNested
+    ? null
+    : createCompositeRoot({
+        orientation: () => root.orientation,
+        loopFocus: () => false,
+      });
 
   function onkeydown(event: KeyboardEvent): void {
-    const listEl = event.currentTarget as HTMLElement | null;
-    if (!listEl) return;
+    const shouldStop =
+      (root.orientation === 'horizontal' &&
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) ||
+      (root.orientation === 'vertical' &&
+        (event.key === 'ArrowUp' || event.key === 'ArrowDown'));
 
-    const isRtl = direction.current === 'rtl';
-    const isHorizontal = root.orientation === 'horizontal';
-    const nextKey = isHorizontal ? (isRtl ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
-    const prevKey = isHorizontal ? (isRtl ? 'ArrowRight' : 'ArrowLeft') : 'ArrowUp';
-
-    if (
-      event.key !== nextKey &&
-      event.key !== prevKey &&
-      event.key !== 'Home' &&
-      event.key !== 'End'
-    ) {
-      return;
+    if (shouldStop) {
+      event.stopPropagation();
     }
-
-    const focusables = Array.from(
-      listEl.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]'),
-    );
-    if (focusables.length === 0) return;
-
-    const currentIdx = focusables.indexOf(document.activeElement as HTMLElement);
-    if (currentIdx === -1) return;
-
-    event.preventDefault();
-    let nextIdx = currentIdx;
-    if (event.key === nextKey) nextIdx = (currentIdx + 1) % focusables.length;
-    else if (event.key === prevKey) nextIdx = (currentIdx - 1 + focusables.length) % focusables.length;
-    else if (event.key === 'Home') nextIdx = 0;
-    else if (event.key === 'End') nextIdx = focusables.length - 1;
-
-    focusables[nextIdx]?.focus();
   }
 
   const componentState = $derived<NavigationMenuListState>({
@@ -57,9 +87,9 @@
   });
 
   const renderProps = $derived([
-    {
-      onkeydown,
-    },
+    ...(composite ? [composite.props] : []),
+    root.floatingRootContext ? (dismiss().floating ?? {}) : {},
+    ...(isNested ? [] : [{ onkeydown }]),
     restProps,
   ]);
 </script>

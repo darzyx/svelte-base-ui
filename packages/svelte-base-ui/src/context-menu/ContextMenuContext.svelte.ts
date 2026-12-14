@@ -8,6 +8,10 @@ export interface ContextMenuRootContextValue {
   setAnchor(el: VirtualElement | null): void;
   readonly initialCursorPoint: { x: number; y: number } | null;
   setInitialCursorPoint(pt: { x: number; y: number } | null): void;
+  readonly backdropElement: HTMLElement | null;
+  setBackdropElement(el: HTMLElement | null): void;
+  readonly internalBackdropElement: HTMLElement | null;
+  setInternalBackdropElement(el: HTMLElement | null): void;
 }
 
 export function setContextMenuRootContext(value: ContextMenuRootContextValue): void {
@@ -19,7 +23,9 @@ export function useContextMenuRootContext(optional: true): ContextMenuRootContex
 export function useContextMenuRootContext(optional = false): ContextMenuRootContextValue | null {
   const ctx = getContext<ContextMenuRootContextValue | undefined>(CONTEXT_MENU_ROOT_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: ContextMenu parts must be rendered inside <ContextMenu.Root>.');
+    throw new Error(
+      'Base UI: ContextMenuRootContext is missing. ContextMenu parts must be placed within <ContextMenu.Root>.',
+    );
   }
   return ctx;
 }

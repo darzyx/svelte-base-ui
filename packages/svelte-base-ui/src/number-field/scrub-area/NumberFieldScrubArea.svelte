@@ -1,16 +1,21 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { ownerDocument, ownerWindow } from '../../utils/owner.js';
   import { platform } from '../../utils/platform/index.js';
   import { addEventListener } from '../../utils/addEventListener.js';
   import { mergeCleanups } from '../../utils/mergeCleanups.js';
+  import { Timeout } from '../../utils/timeout.svelte.js';
+  import { getTarget } from '../../floating/utils/element.js';
   import {
     numberFieldStateAttributesMapping,
     useNumberFieldContext,
   } from '../NumberFieldContext.svelte.js';
+  import { getViewportRect } from '../utils/getViewportRect.js';
+  import { setNumberFieldScrubAreaContext } from './NumberFieldScrubAreaContext.svelte.js';
   import type { NumberFieldScrubAreaProps } from '../types.js';
 
   let {
@@ -26,113 +31,249 @@
   }: NumberFieldScrubAreaProps = $props();
 
   const nf = useNumberFieldContext();
+
   let scrubEl = $state.raw<HTMLElement | null>(null);
-  let accumulatedDelta = 0;
-  let lastClientX = 0;
-  let lastClientY = 0;
-  let cursorX = 0;
-  let cursorY = 0;
-  let cleanupWindowListeners: (() => void) | null = null;
+  const scrubAreaCursorRef: { current: HTMLSpanElement | null } = { current: null };
 
-  $effect.pre(() => {
-    nf.setScrubDirection(direction);
-  });
+  let isScrubbingRef = false;
+  let didMoveRef = false;
+  let pointerDownTargetRef: EventTarget | null = null;
+  let nativeClickReceivedRef = false;
+  let virtualCursorCoords = { x: 0, y: 0 };
 
-  function stopScrub(event?: Event): void {
-    cleanupWindowListeners?.();
-    cleanupWindowListeners = null;
+  const exitPointerLockTimeout = Timeout.create();
+  const syntheticClickTimeout = Timeout.create();
 
-    const doc = ownerDocument(scrubEl);
-    if (doc.pointerLockElement && typeof doc.exitPointerLock === 'function') {
-      try {
-        doc.exitPointerLock();
-      } catch {
-        // Ignore
-      }
-    }
+  let isTouchInput = $state(false);
+  let isPointerLockDenied = $state(false);
+  let isScrubbing = $state(false);
 
-    if (nf.isScrubbing) {
-      nf.setScrubbing(false);
-      nf.setScrubCursorPosition(null);
-      nf.commitCurrentValue(REASONS.scrub, event);
-    }
+  function updateCursorTransform(virtualCursor: HTMLSpanElement, x: number, y: number): void {
+    const scale = ownerWindow(virtualCursor).visualViewport?.scale ?? 1;
+    virtualCursor.style.transform = `translate3d(${x}px,${y}px,0) scale(${1 / scale})`;
   }
 
-  $effect(() => () => stopScrub());
+  function onScrub({ movementX, movementY }: PointerEvent): void {
+    const virtualCursor = scrubAreaCursorRef.current;
+    const scrubAreaEl = scrubEl;
 
-  function onpointerdown(event: PointerEvent): void {
-    if (nf.disabled || nf.readOnly || event.button !== 0 || event.pointerType === 'touch') {
+    if (!virtualCursor || !scrubAreaEl) {
       return;
     }
 
-    event.preventDefault();
-    accumulatedDelta = 0;
-    lastClientX = event.clientX;
-    lastClientY = event.clientY;
-    cursorX = event.clientX;
-    cursorY = event.clientY;
-    nf.setScrubbing(true);
-    nf.setScrubCursorPosition({ x: cursorX, y: cursorY });
+    const rect = getViewportRect(teleportDistance, scrubAreaEl);
+    const coords = virtualCursorCoords;
 
-    const el = scrubEl;
-    // WebKit causes significant layout shift with the native pointer-lock banner, so skip it.
-    if (el && !platform.engine.webkit && typeof el.requestPointerLock === 'function') {
-      try {
-        Promise.resolve(el.requestPointerLock()).catch(() => {
-          // Pointer lock denied or unsupported; fall back to client deltas
-        });
-      } catch {
-        // Pointer lock may throw synchronously in restricted environments
+    const wrap = (coord: number, halfSize: number, low: number, high: number) => {
+      if (coord + halfSize < low) {
+        return high - halfSize;
+      }
+      if (coord + halfSize > high) {
+        return low - halfSize;
+      }
+      return coord;
+    };
+
+    const newCoords = {
+      x: wrap(
+        Math.round(coords.x + movementX),
+        virtualCursor.offsetWidth / 2,
+        rect.left,
+        rect.right,
+      ),
+      y: wrap(
+        Math.round(coords.y + movementY),
+        virtualCursor.offsetHeight / 2,
+        rect.top,
+        rect.bottom,
+      ),
+    };
+
+    virtualCursorCoords = newCoords;
+    updateCursorTransform(virtualCursor, newCoords.x, newCoords.y);
+  }
+
+  function onScrubbingChange(scrubbingValue: boolean, { clientX, clientY }: PointerEvent): void {
+    flushSync(() => {
+      isScrubbing = scrubbingValue;
+      nf.setIsScrubbing(scrubbingValue);
+    });
+
+    const virtualCursor = scrubAreaCursorRef.current;
+    if (!virtualCursor || !scrubbingValue) {
+      return;
+    }
+
+    const initialCoords = {
+      x: clientX - virtualCursor.offsetWidth / 2,
+      y: clientY - virtualCursor.offsetHeight / 2,
+    };
+
+    virtualCursorCoords = initialCoords;
+    updateCursorTransform(virtualCursor, initialCoords.x, initialCoords.y);
+  }
+
+  // Register global scrubbing listeners only while actively scrubbing
+  $effect(() => {
+    const anchor = nf.inputElement ?? scrubEl;
+    if (!anchor || nf.disabled || nf.readOnly || !isScrubbing) {
+      return undefined;
+    }
+
+    let cumulativeDelta = 0;
+
+    function handleScrubPointerUp(event: PointerEvent): void {
+      function handler(): void {
+        try {
+          ownerDocument(scrubEl).exitPointerLock?.();
+        } catch {
+          // Ignore errors.
+        } finally {
+          isScrubbingRef = false;
+          onScrubbingChange(false, event);
+          nf.onValueCommitted(
+            nf.lastChangedValue ?? nf.valueRef.current,
+            createGenericEventDetails(REASONS.scrub, event),
+          );
+
+          const pointerDownTarget = pointerDownTargetRef;
+          const currentAnchor = nf.inputElement ?? scrubEl;
+          if (!didMoveRef && pointerDownTarget != null && currentAnchor) {
+            const MouseEventConstructor = ownerWindow(currentAnchor).MouseEvent;
+            syntheticClickTimeout.start(0, () => {
+              if (nativeClickReceivedRef) {
+                return;
+              }
+              pointerDownTarget.dispatchEvent(
+                new MouseEventConstructor('click', {
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+            });
+          }
+
+          didMoveRef = false;
+          pointerDownTargetRef = null;
+        }
+      }
+
+      if (platform.engine.gecko) {
+        // Firefox needs a small delay here when soft-clicking as the pointer
+        // lock will not release otherwise.
+        exitPointerLockTimeout.start(20, handler);
+      } else {
+        handler();
       }
     }
 
-    const win = ownerWindow(el);
-
-    function handleMove(moveEvent: PointerEvent): void {
-      const dx = moveEvent.movementX || moveEvent.clientX - lastClientX;
-      const dy = moveEvent.movementY || moveEvent.clientY - lastClientY;
-      lastClientX = moveEvent.clientX;
-      lastClientY = moveEvent.clientY;
-
-      cursorX += dx;
-      cursorY += dy;
-      if (teleportDistance) {
-        const half = teleportDistance / 2;
-        if (Math.abs(cursorX - event.clientX) > half) cursorX = event.clientX;
-        if (Math.abs(cursorY - event.clientY) > half) cursorY = event.clientY;
+    function handleScrubPointerMove(event: PointerEvent): void {
+      if (!isScrubbingRef) {
+        return;
       }
-      nf.setScrubCursorPosition({ x: cursorX, y: cursorY });
 
-      const delta = direction === 'horizontal' ? dx : -dy;
-      accumulatedDelta += delta;
+      event.preventDefault();
+      onScrub(event);
 
-      const sensitivity = Math.max(1, pixelSensitivity);
-      const steps = Math.trunc(accumulatedDelta / sensitivity);
-      if (steps !== 0) {
-        accumulatedDelta -= steps * sensitivity;
-        const stepSize = moveEvent.shiftKey
-          ? nf.largeStep
-          : moveEvent.altKey
-            ? nf.smallStep
-            : nf.step;
-        nf.incrementValue(Math.abs(steps) * stepSize, {
-          direction: steps > 0 ? 1 : -1,
-          reason: REASONS.scrub,
-          event: moveEvent,
-          commit: false,
-        });
+      const { movementX, movementY } = event;
+      cumulativeDelta += direction === 'vertical' ? movementY : movementX;
+
+      if (Math.abs(cumulativeDelta) >= pixelSensitivity) {
+        cumulativeDelta = 0;
+        didMoveRef = true;
+        const dValue = direction === 'vertical' ? -movementY : movementX;
+        const stepAmount = nf.getStepAmount(event);
+        const rawAmount = dValue * stepAmount;
+
+        if (rawAmount !== 0) {
+          nf.allowInputSync = true;
+          nf.incrementValue(Math.abs(rawAmount), {
+            direction: rawAmount >= 0 ? 1 : -1,
+            event,
+            reason: REASONS.scrub,
+          });
+        }
       }
     }
 
-    function handleUp(upEvent: PointerEvent): void {
-      stopScrub(upEvent);
-    }
-
-    cleanupWindowListeners = mergeCleanups(
-      addEventListener(win, 'pointermove', handleMove),
-      addEventListener(win, 'pointerup', handleUp),
-      addEventListener(win, 'pointercancel', handleUp),
+    const win = ownerWindow(anchor);
+    const unsubscribe = mergeCleanups(
+      addEventListener(win, 'pointerup', handleScrubPointerUp, true),
+      addEventListener(win, 'pointermove', handleScrubPointerMove, true),
     );
+
+    return () => {
+      exitPointerLockTimeout.clear();
+      unsubscribe();
+    };
+  });
+
+  // If the scrub area unmounts mid-scrub, release pointer lock and clear root scrubbing without committing.
+  $effect(() => () => {
+    if (isScrubbingRef) {
+      isScrubbingRef = false;
+      nf.setIsScrubbing(false);
+      try {
+        ownerDocument(scrubEl).exitPointerLock?.();
+      } catch {
+        // Ignore errors.
+      }
+    }
+  });
+
+  // Prevent scrolling using single-touch input when scrubbing.
+  $effect(() => {
+    const element = scrubEl;
+    if (!element || nf.disabled || nf.readOnly) {
+      return undefined;
+    }
+
+    function handleTouchStart(event: TouchEvent): void {
+      if (event.touches.length === 1) {
+        event.preventDefault();
+      }
+    }
+
+    return addEventListener(element, 'touchstart', handleTouchStart, { passive: false });
+  });
+
+  function onclickcapture(): void {
+    nativeClickReceivedRef = true;
+  }
+
+  async function onpointerdown(event: PointerEvent): Promise<void> {
+    if (event.defaultPrevented || nf.readOnly || event.button !== 0 || nf.disabled) {
+      return;
+    }
+
+    const isTouch = event.pointerType === 'touch';
+    isTouchInput = isTouch;
+
+    if (event.pointerType === 'mouse') {
+      event.preventDefault();
+      nf.focusInput();
+    }
+
+    isScrubbingRef = true;
+    didMoveRef = false;
+    nativeClickReceivedRef = false;
+    syntheticClickTimeout.clear();
+    pointerDownTargetRef = getTarget(event);
+    onScrubbingChange(true, event);
+
+    // WebKit causes significant layout shift with the native message, so we can't use it.
+    if (!isTouch && !platform.engine.webkit) {
+      try {
+        await ownerDocument(scrubEl).body.requestPointerLock();
+        isPointerLockDenied = false;
+      } catch {
+        isPointerLockDenied = true;
+      } finally {
+        if (isScrubbingRef) {
+          onScrubbingChange(true, event);
+        }
+      }
+    }
   }
 
   const scrubAttachment: Attachment<HTMLElement> = (node) => {
@@ -148,15 +289,28 @@
     };
   };
 
+  setNumberFieldScrubAreaContext({
+    get isScrubbing() {
+      return isScrubbing;
+    },
+    get isTouchInput() {
+      return isTouchInput;
+    },
+    get isPointerLockDenied() {
+      return isPointerLockDenied;
+    },
+    scrubAreaCursorRef,
+  });
+
   const renderProps = $derived([
     {
       role: 'presentation',
+      onclickcapture,
       onpointerdown,
       style: {
         touchAction: 'none',
         userSelect: 'none',
         WebkitUserSelect: 'none',
-        cursor: nf.disabled || nf.readOnly ? undefined : direction === 'horizontal' ? 'ew-resize' : 'ns-resize',
       },
     },
     restProps,

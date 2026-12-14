@@ -3,7 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
-  import { useFloatingParentNodeId } from '../../floating/index.js';
+  import { createFloatingNodeId, FloatingNode } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
   import { POPUP_COLLISION_AVOIDANCE } from '../../utils/popups/popupOpenState.js';
@@ -13,6 +13,7 @@
     setPreviewCardPositionerContext,
     usePreviewCardRootContext,
   } from '../root/PreviewCardContext.svelte.js';
+  import { createInlineMiddleware } from '../utils/inlineRect.js';
   import type { PreviewCardPositionerProps, PreviewCardPositionerState } from '../types.js';
 
   let {
@@ -38,8 +39,13 @@
 
   const store = usePreviewCardRootContext();
   const portalContext = usePopupPortalContext();
-  const nodeId = useFloatingParentNodeId();
-  const keepMounted = $derived(portalContext?.keepMounted ?? false);
+  if (!portalContext) {
+    throw new Error('Base UI: <PreviewCard.Portal> is missing.');
+  }
+  const generatedNodeId = $props.id();
+  const nodeId = createFloatingNodeId(`${generatedNodeId}-node`);
+  const keepMounted = $derived(portalContext.keepMounted);
+  const inlineMiddleware = createInlineMiddleware(store.context.inlineRectCoordsRef);
 
   const positioning = createAnchorPositioning({
     floatingRootContext: store.floatingRootContext,
@@ -58,7 +64,15 @@
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking,
     adaptiveOrigin: () => store.adaptiveOrigin,
-    nodeId: () => nodeId ?? undefined,
+    inline: () => inlineMiddleware,
+    nodeId: () => nodeId,
+  });
+
+  $effect(() => {
+    void store.activeTriggerId;
+    if (store.open && store.mounted) {
+      positioning.update();
+    }
   });
 
   setPreviewCardPositionerContext({
@@ -101,6 +115,7 @@
     side: positioning.side,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
+    instant: store.instantType,
   });
 
   const renderProps = $derived([
@@ -118,16 +133,18 @@
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  stateAttributesMapping={popupStateMapping}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={positionerAttachment}
-  props={renderProps}
->
-  {@render children?.()}
-</Render>
+<FloatingNode id={nodeId}>
+  <Render
+    defaultTagName="div"
+    {render}
+    state={componentState}
+    stateAttributesMapping={popupStateMapping}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={positionerAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+</FloatingNode>

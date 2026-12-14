@@ -74,12 +74,14 @@ export interface NavigationMenuItemProps extends Omit<
 
 export interface NavigationMenuTriggerState {
   open: boolean;
+  disabled: boolean;
 }
 
 export interface NavigationMenuTriggerProps extends BaseUIComponentProps<
   'button',
   NavigationMenuTriggerState
 > {
+  disabled?: boolean | undefined;
   nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }
@@ -118,6 +120,7 @@ export interface NavigationMenuContentProps extends BaseUIComponentProps<
   'div',
   NavigationMenuContentState
 > {
+  keepMounted?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
@@ -147,6 +150,7 @@ export interface NavigationMenuPositionerState {
   side: Side;
   align: Align;
   anchorHidden: boolean;
+  instant: boolean;
 }
 
 export interface NavigationMenuPositionerProps extends BaseUIComponentProps<
@@ -172,11 +176,12 @@ export interface NavigationMenuPopupState {
   open: boolean;
   side: Side;
   align: Align;
+  anchorHidden: boolean;
   transitionStatus: TransitionStatus;
 }
 
 export interface NavigationMenuPopupProps extends BaseUIComponentProps<
-  'div',
+  'nav',
   NavigationMenuPopupState
 > {
   children?: Snippet | undefined;

@@ -110,7 +110,7 @@
     </Select.Root>
   </form>
 {:else if mode === 'readonly'}
-  <Select.Root defaultValue="cat" {readOnly}>
+  <Select.Root defaultValue="cat" {readOnly} items={{ cat: 'Cat', dog: 'Dog' }}>
     <Select.Trigger data-testid="trigger">
       <Select.Value />
     </Select.Trigger>

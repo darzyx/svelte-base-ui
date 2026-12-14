@@ -9,14 +9,14 @@ afterEach(() => {
 
 describe('Tier 5A: Menu, Menubar, ContextMenu, NavigationMenu', () => {
   describe('Menu', () => {
-    it('opens on click, navigates items with keyboard skipping disabled, and closes on item press', async () => {
+    it('opens on click, navigates items with keyboard including disabled, and closes on item press', async () => {
       const onSelect = vi.fn();
       render(Tier5AHost, { mode: 'menu', onSelect });
 
       const trigger = screen.getByTestId('menu-trigger');
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
 
-      await fireEvent.click(trigger);
+      await fireEvent.click(trigger, { detail: 1 });
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
       const popup = screen.getByTestId('menu-popup');
@@ -25,7 +25,10 @@ describe('Tier 5A: Menu, Menubar, ContextMenu, NavigationMenu', () => {
       await fireEvent.keyDown(popup, { key: 'ArrowDown' });
       expect(screen.getByTestId('item-copy')).toHaveAttribute('data-highlighted');
 
-      // Next ArrowDown skips disabled item and highlights Paste
+      // Disabled menu items remain focusable per WAI-ARIA/upstream Menu
+      await fireEvent.keyDown(popup, { key: 'ArrowDown' });
+      expect(screen.getByTestId('item-disabled')).toHaveAttribute('data-highlighted');
+
       await fireEvent.keyDown(popup, { key: 'ArrowDown' });
       expect(screen.getByTestId('item-paste')).toHaveAttribute('data-highlighted');
 
@@ -78,9 +81,9 @@ describe('Tier 5A: Menu, Menubar, ContextMenu, NavigationMenu', () => {
       expect(screen.queryByTestId('filter-empty')).toBeNull();
 
       await fireEvent.input(input, { target: { value: 'ban' } });
-      expect(screen.getByTestId('filter-apple').hidden).toBe(true);
-      expect(screen.getByTestId('filter-banana').hidden).toBe(false);
-      expect(screen.getByTestId('filter-cherry').hidden).toBe(true);
+      expect(screen.queryByTestId('filter-apple')).toBeNull();
+      expect(screen.getByTestId('filter-banana')).toBeTruthy();
+      expect(screen.queryByTestId('filter-cherry')).toBeNull();
 
       await fireEvent.input(input, { target: { value: 'zzz' } });
       expect(screen.getByTestId('filter-empty')).toBeTruthy();
@@ -88,7 +91,7 @@ describe('Tier 5A: Menu, Menubar, ContextMenu, NavigationMenu', () => {
       await fireEvent.click(screen.getByTestId('filter-clear'));
       expect(input.value).toBe('');
       expect(screen.queryByTestId('filter-empty')).toBeNull();
-      expect(screen.getByTestId('filter-apple').hidden).toBe(false);
+      expect(screen.getByTestId('filter-apple')).toBeTruthy();
     });
   });
 

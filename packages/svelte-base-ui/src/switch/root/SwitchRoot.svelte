@@ -211,12 +211,7 @@
       inputRef = node;
       fieldContext.validation.inputRef.current = node;
     });
-    const unregisterInput = fieldContext.validation.registerInput(node, {
-      controlRef: switchControlRef,
-      value: undefined,
-    });
     return () => {
-      unregisterInput();
       untrack(() => {
         hiddenInputEl = null;
         inputRef = null;

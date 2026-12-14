@@ -42,9 +42,12 @@
 
   const store = usePopoverRootContext();
   const portalContext = usePopupPortalContext();
+  if (portalContext == null) {
+    throw new Error('Base UI: <Popover.Portal> is missing.');
+  }
   const nodeId = useFloatingParentNodeId();
 
-  const keepMounted = $derived(portalContext?.keepMounted ?? false);
+  const keepMounted = $derived(portalContext.keepMounted);
   const trueModalNonHover = $derived(
     store.modal === true && store.openChangeReason !== REASONS.triggerHover,
   );

@@ -28,8 +28,15 @@ export type ComboboxRootChangeEventReason =
   | typeof REASONS.focusOut
   | typeof REASONS.listNavigation
   | typeof REASONS.clearPress
+  | typeof REASONS.cancelOpen
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
+
+export interface ComboboxHighlightEventDetails {
+  reason: 'keyboard' | 'pointer' | 'none';
+  event: Event | undefined;
+  index: number;
+}
 
 export type ComboboxRootChangeEventDetails =
   BaseUIChangeEventDetails<ComboboxRootChangeEventReason> & {
@@ -70,24 +77,34 @@ export interface ComboboxRootProps<Item = any, Multiple extends boolean = false>
     | ((open: boolean, eventDetails: ComboboxRootChangeEventDetails) => void)
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
+  onItemHighlighted?:
+    | ((itemValue: any, eventDetails: ComboboxHighlightEventDetails) => void)
+    | undefined;
   multiple?: Multiple | undefined;
   /** Provides a hint to the browser for autofill on the hidden form input. */
   autoComplete?: string | undefined;
   isItemEqualToValue?: ((itemValue: any, value: any) => boolean) | undefined;
   itemToStringLabel?: ((itemValue: any) => string) | undefined;
   itemToStringValue?: ((itemValue: any) => string) | undefined;
-  autoHighlight?: boolean | undefined;
+  autoHighlight?: boolean | 'always' | undefined;
+  keepHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
   openOnInputClick?: boolean | undefined;
   /** Whether keyboard navigation loops around list boundaries. @default true */
   loopFocus?: boolean | undefined;
   inline?: boolean | undefined;
+  grid?: boolean | undefined;
+  virtualized?: boolean | undefined;
+  locale?: Intl.LocalesArgument | undefined;
+  form?: string | undefined;
+  fillInputOnItemPress?: boolean | undefined;
   /** Internal mode flag used by Autocomplete to sync free-text string value with inputValue. */
   freeSolo?: boolean | undefined;
   /** Internal ARIA autocomplete mode passed by Autocomplete (`'list' | 'both' | 'inline' | 'none'`). */
   ariaAutoCompleteMode?: 'list' | 'both' | 'inline' | 'none' | undefined;
   name?: string | undefined;
   id?: string | undefined;
+  inputRef?: HTMLInputElement | null | undefined;
   disabled?: boolean | undefined;
   readOnly?: boolean | undefined;
   required?: boolean | undefined;
@@ -96,11 +113,12 @@ export interface ComboboxRootProps<Item = any, Multiple extends boolean = false>
   children?: Snippet | undefined;
 }
 
-export interface ComboboxLabelProps extends BaseUIComponentProps<'label', FieldRootState> {
+export interface ComboboxLabelProps extends BaseUIComponentProps<'div', FieldRootState> {
   children?: Snippet | undefined;
 }
 
 export interface ComboboxValueProps {
+  placeholder?: string | Snippet | undefined;
   children?: Snippet<[value: any]> | Snippet | undefined;
 }
 
@@ -108,6 +126,8 @@ export interface ComboboxInputState extends FieldRootState {
   open: boolean;
   disabled: boolean;
   readOnly: boolean;
+  popupSide: Side | null;
+  listEmpty: boolean;
 }
 
 export interface ComboboxInputProps extends Omit<
@@ -124,9 +144,13 @@ export interface ComboboxInputGroupProps extends BaseUIComponentProps<
   children?: Snippet | undefined;
 }
 
-export interface ComboboxTriggerState {
+export interface ComboboxTriggerState extends FieldRootState {
   open: boolean;
   disabled: boolean;
+  readOnly: boolean;
+  popupSide: Side | null;
+  listEmpty: boolean;
+  placeholder: boolean;
 }
 
 export interface ComboboxTriggerProps extends BaseUIComponentProps<'button', ComboboxTriggerState> {
@@ -145,6 +169,8 @@ export interface ComboboxIconProps extends BaseUIComponentProps<'span', Combobox
 
 export interface ComboboxClearState {
   disabled: boolean;
+  visible: boolean;
+  transitionStatus: TransitionStatus;
 }
 
 export interface ComboboxClearProps extends BaseUIComponentProps<'button', ComboboxClearState> {
@@ -194,6 +220,7 @@ export interface ComboboxPositionerState {
   side: Side;
   align: Align;
   anchorHidden: boolean;
+  empty: boolean;
 }
 
 export interface ComboboxPositionerProps extends BaseUIComponentProps<
@@ -219,11 +246,26 @@ export interface ComboboxPopupState {
   open: boolean;
   side: Side;
   align: Align;
+  anchorHidden: boolean;
   transitionStatus: TransitionStatus;
   empty: boolean;
 }
 
 export interface ComboboxPopupProps extends BaseUIComponentProps<'div', ComboboxPopupState> {
+  initialFocus?:
+    | boolean
+    | HTMLElement
+    | null
+    | { current: HTMLElement | null }
+    | ((interactionType: string) => boolean | HTMLElement | null | undefined)
+    | undefined;
+  finalFocus?:
+    | boolean
+    | HTMLElement
+    | null
+    | { current: HTMLElement | null }
+    | ((interactionType: string) => boolean | HTMLElement | null | undefined)
+    | undefined;
   children?: Snippet | undefined;
 }
 
@@ -263,7 +305,7 @@ export interface ComboboxItemProps<Value = any> extends BaseUIComponentProps<
   'div',
   ComboboxItemState
 > {
-  value: Value;
+  value?: Value;
   index?: number | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;
@@ -301,6 +343,7 @@ export interface ComboboxChipRemoveProps extends BaseUIComponentProps<
   'button',
   Record<string, never>
 > {
+  disabled?: boolean | undefined;
   nativeButton?: boolean | undefined;
   children?: Snippet | undefined;
 }

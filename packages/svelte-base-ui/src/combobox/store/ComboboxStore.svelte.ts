@@ -1,8 +1,11 @@
 import { untrack } from 'svelte';
+import { getOverflowAncestors, isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
+import { contains } from '../../floating/index.js';
+import type { Side } from '../../internals/createAnchorPositioning.svelte.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
-import { getFilter } from '../../internals/filter.js';
+import { getFilter, type Filter } from '../../internals/filter.js';
 import { defaultItemEquality } from '../../internals/itemEquality.js';
 import { stringifyAsLabel, stringifyAsValue } from '../../internals/serializeValue.js';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
@@ -10,11 +13,15 @@ import { REASONS } from '../../internals/reasons.js';
 import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
 import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
 import {
+  findCollectionItem,
+  flattenLeafItems,
   isComboboxItemCollection,
   isGroupedItems,
   type ComboboxItemCollection,
 } from '../items/createItems.js';
+import { getComboboxPopupId, type FilterItemToString } from '../root/utils/index.js';
 import type {
+  ComboboxHighlightEventDetails,
   ComboboxItemsSource,
   ComboboxRootChangeEventDetails,
   ComboboxRootChangeEventReason,
@@ -26,6 +33,7 @@ export interface ComboboxOptionEntry {
   getValue: () => any;
   getLabel: () => string;
   isDisabled: () => boolean;
+  getIndex?: () => number | undefined;
 }
 
 export interface ComboboxStoreOptions {
@@ -37,6 +45,7 @@ export interface ComboboxStoreOptions {
     | undefined;
   value: () => any;
   inputValue: () => string;
+  hasInputValue?: () => boolean;
   open: () => boolean;
   mounted: () => boolean;
   transitionStatus: () => TransitionStatus;
@@ -45,9 +54,14 @@ export interface ComboboxStoreOptions {
   ariaAutoCompleteMode?: () => 'list' | 'both' | 'inline' | 'none';
   loopFocus?: () => boolean;
   inline: () => boolean;
-  autoHighlight: () => boolean;
+  grid?: () => boolean;
+  virtualized?: () => boolean;
+  locale?: () => Intl.LocalesArgument | undefined;
+  autoHighlight: () => boolean | 'always';
+  keepHighlight?: () => boolean;
   highlightItemOnHover: () => boolean;
   openOnInputClick: () => boolean;
+  fillInputOnItemPress?: () => boolean;
   isItemEqualToValue: () => ((a: any, b: any) => boolean) | undefined;
   itemToStringLabel: () => ((v: any) => string) | undefined;
   itemToStringValue: () => ((v: any) => string) | undefined;
@@ -57,8 +71,10 @@ export interface ComboboxStoreOptions {
   modal: () => boolean;
   limit: () => number;
   floatingId: () => string;
+  rootId: () => string;
   inputId: () => string;
   name: () => string | undefined;
+  form?: () => string | undefined;
   onValueChange: (
     value: any,
     eventDetails: ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>>,
@@ -72,6 +88,7 @@ export interface ComboboxStoreOptions {
   onOpenChange: (open: boolean, eventDetails: ComboboxRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
+  onItemHighlighted?: (itemValue: any, eventDetails: ComboboxHighlightEventDetails) => void;
   onForceUnmount: () => void;
 }
 
@@ -82,26 +99,55 @@ export class ComboboxStore {
 
   #options: ComboboxStoreOptions;
   #inputElement = $state.raw<HTMLInputElement | null>(null);
+  #inputInsidePopup = $state(true);
+  #hydrated = $state(false);
   #inputGroupElement = $state.raw<HTMLElement | null>(null);
   #triggerElement = $state.raw<HTMLElement | null>(null);
   #clearElement = $state.raw<HTMLElement | null>(null);
   #popupElement = $state.raw<HTMLElement | null>(null);
   #positionerElement = $state.raw<HTMLElement | null>(null);
+  #listElement = $state.raw<HTMLElement | null>(null);
+  #startDismissElement = $state.raw<HTMLElement | null>(null);
+  #endDismissElement = $state.raw<HTMLElement | null>(null);
+  #popupIdOverride = $state<string | undefined>(undefined);
   #chipsElement = $state.raw<HTMLElement | null>(null);
+  #popupSide = $state<Side>('bottom');
   #labelId = $state<string | undefined>(undefined);
   #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
+  #referenceInteractionProps = $state.raw<Record<string, any>>({});
+  #emptyPresent = $state(false);
+  #forceMounted = $state(false);
+  #openMethod = $state<'mouse' | 'touch' | 'pen' | 'keyboard' | null>(null);
+  #closeQuery = $state<string | null>(null);
+  #hadInputClear = false;
+  pendingQueryHighlight: {
+    hasQuery: boolean;
+    selection?: boolean | undefined;
+    toggledValue?: any;
+  } | null = null;
+
+  // Drag-selection & event attribution state
+  selectionEvent: Event | null = null;
+  pointerDownItemElement: HTMLElement | null = null;
+  dragSelectFromTrigger = false;
+  pendingFocusInputOnOpen = false;
 
   // O(1) highlight state keyed by element identity
   #items: ComboboxOptionEntry[] = [];
   #itemsDirty = false;
   #mountedItemCount = $state(0);
+  #listElements: Array<HTMLElement | null> = [];
+  #lastKnownItems: Array<{ value: any; label: string; index?: number }> = [];
   #highlight = new HighlightTracker();
   #highlightedId = $state<string | undefined>(undefined);
+  #activeIndex = $state<number | null>(null);
+  #selectedIndex = $state<number | null>(null);
+  #pendingVirtualizedIndex: number | null = null;
+  #lastEmittedIndex = -1;
   #hasEditedInput = $state(false);
   #inlineInputValue = $state('');
-
-  readonly #defaultFilter = getFilter();
+  #hasHighlightFromPointer = false;
 
   constructor(options: ComboboxStoreOptions) {
     this.#options = options;
@@ -119,6 +165,11 @@ export class ComboboxStore {
     });
   }
 
+  get collatorFilter(): Filter {
+    const locale = this.#options.locale?.();
+    return getFilter(locale !== undefined ? { locale } : undefined);
+  }
+
   get value(): any {
     return this.#options.value();
   }
@@ -127,12 +178,40 @@ export class ComboboxStore {
     return this.#options.inputValue();
   }
 
+  get hasInputValue(): boolean {
+    return this.#options.hasInputValue?.() ?? false;
+  }
+
   get autoComplete(): 'list' | 'both' | 'inline' | 'none' {
     return this.#options.ariaAutoCompleteMode?.() ?? 'list';
   }
 
   get loopFocus(): boolean {
     return this.#options.loopFocus?.() ?? true;
+  }
+
+  get grid(): boolean {
+    return this.#options.grid?.() ?? false;
+  }
+
+  get virtualized(): boolean {
+    return this.#options.virtualized?.() ?? false;
+  }
+
+  get keepHighlight(): boolean {
+    return this.#options.keepHighlight?.() ?? false;
+  }
+
+  get fillInputOnItemPress(): boolean {
+    return this.#options.fillInputOnItemPress?.() ?? true;
+  }
+
+  get locale(): Intl.LocalesArgument | undefined {
+    return this.#options.locale?.();
+  }
+
+  get form(): string | undefined {
+    return this.#options.form?.();
   }
 
   get enableInlineCompletion(): boolean {
@@ -177,6 +256,10 @@ export class ComboboxStore {
   }
 
   get autoHighlight(): boolean {
+    return Boolean(this.#options.autoHighlight());
+  }
+
+  get autoHighlightMode(): boolean | 'always' {
     return this.#options.autoHighlight();
   }
 
@@ -208,6 +291,100 @@ export class ComboboxStore {
     return this.#options.floatingId();
   }
 
+  get rootId(): string {
+    return this.#options.rootId();
+  }
+
+  get defaultPopupId(): string | undefined {
+    return this.#inputInsidePopup ? getComboboxPopupId(this.rootId) : undefined;
+  }
+
+  get popupId(): string | undefined {
+    return this.#popupIdOverride ?? this.defaultPopupId;
+  }
+
+  setPopupId(id: string | undefined): void {
+    untrack(() => {
+      this.#popupIdOverride = id;
+    });
+  }
+
+  get listId(): string {
+    return this.#listElement?.id || this.floatingId;
+  }
+
+  get listElement(): HTMLElement | null {
+    return this.#listElement;
+  }
+
+  setListElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#listElement = el;
+    });
+  }
+
+  get startDismissElement(): HTMLElement | null {
+    return this.#startDismissElement;
+  }
+
+  setStartDismissElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#startDismissElement = el;
+    });
+  }
+
+  get endDismissElement(): HTMLElement | null {
+    return this.#endDismissElement;
+  }
+
+  setEndDismissElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#endDismissElement = el;
+    });
+  }
+
+  get activeIndex(): number | null {
+    return this.#activeIndex;
+  }
+
+  get selectedIndex(): number | null {
+    return this.#selectedIndex;
+  }
+
+  get mountedItemCount(): number {
+    return this.#mountedItemCount;
+  }
+
+  get closeQuery(): string | null {
+    return this.#closeQuery;
+  }
+
+  syncSelectedIndex(allowClearWhenUnmounted = true): void {
+    if (this.freeSolo) {
+      untrack(() => {
+        this.#selectedIndex = null;
+      });
+      return;
+    }
+    const registry: readonly any[] =
+      this.rawItems !== undefined
+        ? this.flatFilteredValues
+        : this.getConnectedItems().map((e) => e.getValue());
+    if (this.rawItems === undefined && registry.length === 0 && !allowClearWhenUnmounted) {
+      return;
+    }
+    let next: number | null = null;
+    for (let i = 0; i < registry.length; i += 1) {
+      if (this.isSelected(registry[i])) {
+        next = i;
+        break;
+      }
+    }
+    untrack(() => {
+      this.#selectedIndex = next;
+    });
+  }
+
   get inputId(): string {
     return this.#options.inputId();
   }
@@ -218,6 +395,30 @@ export class ComboboxStore {
 
   get inputElement(): HTMLInputElement | null {
     return this.#inputElement;
+  }
+
+  get inputInsidePopup(): boolean {
+    return this.#inputInsidePopup;
+  }
+
+  get inputOwnsFormValue(): boolean {
+    return (
+      this.#options.freeSolo() &&
+      (this.#options.inline() || !this.#hydrated || !this.#inputInsidePopup)
+    );
+  }
+
+  markHydrated(): void {
+    untrack(() => {
+      this.#hydrated = true;
+    });
+  }
+
+  setInputInsidePopup(value: boolean): void {
+    untrack(() => {
+      this.#inputInsidePopup = value;
+      this.#syncAnchor();
+    });
   }
 
   setInputElement(el: HTMLInputElement | null): void {
@@ -271,11 +472,22 @@ export class ComboboxStore {
   }
 
   get anchorElement(): HTMLElement | null {
-    return this.#chipsElement ?? this.#inputGroupElement ?? this.#inputElement ?? this.#triggerElement;
+    return this.#inputInsidePopup
+      ? this.#triggerElement
+      : (this.#chipsElement ??
+          this.#inputGroupElement ??
+          this.#inputElement ??
+          this.#triggerElement);
+  }
+
+  get domReferenceElement(): HTMLElement | null {
+    return this.#inputInsidePopup
+      ? this.#triggerElement
+      : (this.#inputElement ?? this.#triggerElement);
   }
 
   #syncAnchor(): void {
-    this.floatingRootContext.setDomReferenceElement(this.anchorElement);
+    this.floatingRootContext.setDomReferenceElement(this.domReferenceElement);
   }
 
   get popupElement(): HTMLElement | null {
@@ -297,6 +509,48 @@ export class ComboboxStore {
       this.#positionerElement = el;
       this.floatingRootContext.setFloatingElement(el);
     });
+  }
+
+  get popupSide(): Side {
+    return this.#popupSide;
+  }
+
+  setPopupSide(side: Side): void {
+    untrack(() => {
+      this.#popupSide = side;
+    });
+  }
+
+  get openMethod(): 'mouse' | 'touch' | 'pen' | 'keyboard' | null {
+    return this.#openMethod;
+  }
+
+  setOpenMethod(method: 'mouse' | 'touch' | 'pen' | 'keyboard' | null): void {
+    untrack(() => {
+      this.#openMethod = method;
+    });
+  }
+
+  get emptyPresent(): boolean {
+    return this.#emptyPresent;
+  }
+
+  setEmptyPresent(val: boolean): void {
+    untrack(() => {
+      this.#emptyPresent = val;
+    });
+  }
+
+  get forceMounted(): boolean {
+    return this.#forceMounted;
+  }
+
+  forceMount(force = false): void {
+    if (force || this.rawItems === undefined) {
+      untrack(() => {
+        this.#forceMounted = true;
+      });
+    }
   }
 
   get labelId(): string | undefined {
@@ -329,6 +583,16 @@ export class ComboboxStore {
     });
   }
 
+  get referenceInteractionProps(): Record<string, any> {
+    return this.#referenceInteractionProps;
+  }
+
+  setReferenceInteractionProps(props: Record<string, any>): void {
+    untrack(() => {
+      this.#referenceInteractionProps = props;
+    });
+  }
+
   get highlightedElement(): HTMLElement | null {
     return this.#highlight.current;
   }
@@ -339,6 +603,16 @@ export class ComboboxStore {
 
   get highlightedId(): string | undefined {
     return this.#highlightedId;
+  }
+
+  get hasEditedInput(): boolean {
+    return this.#hasEditedInput;
+  }
+
+  setHasEditedInput(val: boolean): void {
+    untrack(() => {
+      this.#hasEditedInput = val;
+    });
   }
 
   get itemCollection(): ComboboxItemCollection<any, any> | null {
@@ -352,51 +626,115 @@ export class ComboboxStore {
     return isComboboxItemCollection(src) ? src.data : src;
   }
 
-  get filteredItems(): readonly any[] {
+  get rawFilteredItems(): readonly any[] | undefined {
     const explicit = this.#options.filteredItems();
-    if (explicit !== undefined) {
-      return isComboboxItemCollection(explicit) ? (explicit.data ?? []) : explicit;
+    if (explicit === undefined) return undefined;
+    return isComboboxItemCollection(explicit) ? explicit.data : explicit;
+  }
+
+  #findInExternalWindow(itemValue: any): any {
+    const col = this.itemCollection;
+    const ext = this.rawFilteredItems;
+    if (!col || !ext) return undefined;
+    const flat = flattenLeafItems(ext);
+    const map = new Map<any, any>();
+    for (const item of flat) {
+      if (item == null) continue;
+      const v = col.value(item);
+      if (!map.has(v)) {
+        map.set(v, item);
+      }
     }
+    return findCollectionItem(map, itemValue, (a, b) => this.isEqual(a, b));
+  }
 
+  get filteredItems(): readonly any[] {
+    const explicit = this.rawFilteredItems;
     const raw = this.rawItems;
-    if (!raw) return [];
-
-    const query = this.inputValue;
+    const query =
+      !this.open && this.#closeQuery !== null ? this.#closeQuery : this.inputValue.trim();
     const filterProp = this.#options.filter();
     const limit = this.#options.limit();
+    const col = this.itemCollection;
+    const collator = this.collatorFilter;
 
-    // In single-select Combobox, reopening with the selected item's label shows all options until edited
-    const skipFilterForSelectedLabel =
-      !this.freeSolo &&
-      !this.multiple &&
+    const single = !this.freeSolo && !this.multiple;
+    const selectedLabel = single && this.value != null ? this.getItemLabel(this.value) : '';
+
+    const shouldBypassFiltering =
+      single &&
       !this.#hasEditedInput &&
-      this.value != null &&
-      query === this.getItemLabel(this.value);
+      query !== '' &&
+      selectedLabel.length === query.length &&
+      collator.contains(selectedLabel, query);
 
-    if (filterProp === null || !query || skipFilterForSelectedLabel) {
-      if (limit > 0 && !isGroupedItems(raw)) {
+    const shouldIgnoreExternalFiltering =
+      raw !== undefined &&
+      explicit !== undefined &&
+      shouldBypassFiltering &&
+      (!col || col.hasValue(this.value, (a, b) => this.isEqual(a, b)));
+
+    if (explicit !== undefined && !shouldIgnoreExternalFiltering) {
+      return explicit;
+    }
+
+    if (!raw) return [];
+
+    const effectiveQuery = shouldBypassFiltering ? '' : query;
+
+    if (filterProp === null || effectiveQuery === '') {
+      if (isGroupedItems(raw)) {
+        if (limit > -1) {
+          const groups: any[] = [];
+          let total = 0;
+          for (const group of raw) {
+            if (total >= limit) break;
+            const remaining = limit - total;
+            const slice = group.items.slice(0, remaining);
+            if (slice.length > 0) {
+              groups.push({ ...group, items: slice });
+              total += slice.length;
+            }
+          }
+          return groups;
+        }
+        return raw;
+      }
+      if (limit > -1) {
         return raw.slice(0, limit);
       }
       return raw;
     }
 
-    const itemToStr = (item: any) => this.getItemLabel(item);
+    const filterItemToString: FilterItemToString | undefined = col
+      ? Object.assign((item: any) => col.itemLabel(item), {
+          selected: (val: any) => this.getItemLabel(val),
+        })
+      : this.#options.itemToStringLabel();
+
     const matcher =
       filterProp ??
-      ((item: any, q: string) => this.#defaultFilter.contains(item, q, itemToStr));
+      ((item: any, q: string) => {
+        if (item == null) return false;
+        return collator.contains(item, q, filterItemToString);
+      });
 
     if (isGroupedItems(raw)) {
       const groups: any[] = [];
       let total = 0;
       for (const group of raw) {
-        const matched = group.items.filter((it: any) => matcher(it, query, itemToStr));
-        if (matched.length > 0) {
-          const slice = limit > 0 ? matched.slice(0, Math.max(0, limit - total)) : matched;
-          if (slice.length > 0) {
-            groups.push({ ...group, items: slice });
-            total += slice.length;
+        if (limit > -1 && total >= limit) break;
+        const remaining = limit > -1 ? limit - total : Infinity;
+        const matched: any[] = [];
+        for (const it of group.items) {
+          if (matched.length >= remaining) break;
+          if (it != null && matcher(it, effectiveQuery, filterItemToString)) {
+            matched.push(it);
           }
-          if (limit > 0 && total >= limit) break;
+        }
+        if (matched.length > 0) {
+          groups.push({ ...group, items: matched });
+          total += matched.length;
         }
       }
       return groups;
@@ -404,23 +742,43 @@ export class ComboboxStore {
 
     const matched: any[] = [];
     for (const item of raw) {
-      if (matcher(item, query, itemToStr)) {
+      if (limit > -1 && matched.length >= limit) break;
+      if (item != null && matcher(item, effectiveQuery, filterItemToString)) {
         matched.push(item);
-        if (limit > 0 && matched.length >= limit) break;
       }
     }
     return matched;
   }
 
+  get flatFilteredValues(): any[] {
+    const col = this.itemCollection;
+    const flat = flattenLeafItems(this.filteredItems);
+    if (col) {
+      return flat.map((item) => (item == null ? item : col.value(item)));
+    }
+    return flat;
+  }
+
   get isEmpty(): boolean {
     const raw = this.rawItems;
-    if (raw !== undefined || this.#options.filteredItems() !== undefined) {
+    if (raw !== undefined || this.rawFilteredItems !== undefined) {
       return this.filteredItems.length === 0;
     }
     return this.#mountedItemCount === 0;
   }
 
+  get isListEmpty(): boolean {
+    const raw = this.rawItems;
+    if (raw !== undefined || this.rawFilteredItems !== undefined) {
+      return this.filteredItems.length === 0;
+    }
+    return this.mounted && this.#mountedItemCount === 0;
+  }
+
   isEqual(a: any, b: any): boolean {
+    if (a == null || b == null) {
+      return Object.is(a, b);
+    }
     const cmp = this.#options.isItemEqualToValue();
     return cmp ? cmp(a, b) : defaultItemEquality(a, b);
   }
@@ -435,9 +793,58 @@ export class ComboboxStore {
           // fall through to value label lookup
         }
       }
-      return col.label(item, (a, b) => this.isEqual(a, b), this.#options.itemToStringLabel());
+      if (item === null || item === undefined) {
+        return '';
+      }
+      const fromCollection = col.findItem(item, (a, b) => this.isEqual(a, b));
+      if (fromCollection !== undefined) {
+        return col.itemLabel(fromCollection);
+      }
+      const fromWindow = this.#findInExternalWindow(item);
+      if (fromWindow !== undefined) {
+        return col.itemLabel(fromWindow);
+      }
+      return stringifyAsLabel(item, this.#options.itemToStringLabel());
     }
-    return stringifyAsLabel(item, this.#options.itemToStringLabel());
+    if (item === null || item === undefined) {
+      return '';
+    }
+    const toLabel = this.#options.itemToStringLabel();
+    if (
+      !toLabel &&
+      typeof item === 'object' &&
+      'label' in item &&
+      typeof (item as any).label === 'function'
+    ) {
+      return (item as any).value != null ? String((item as any).value) : '';
+    }
+    return stringifyAsLabel(item, toLabel);
+  }
+
+  /**
+   * Resolves a display label for `<Combobox.Value />` when `value` is null/undefined and `items`
+   * contains a plain `{ value: null, label }` entry (never for `createItems` collections).
+   */
+  getNullItemLabel(): any {
+    if (this.itemCollection) {
+      return undefined;
+    }
+    const raw = this.rawItems;
+    if (!raw) return undefined;
+    const flat = flattenLeafItems(raw);
+    for (const item of flat) {
+      if (
+        item != null &&
+        typeof item === 'object' &&
+        'value' in item &&
+        item.value === null &&
+        'label' in item &&
+        item.label != null
+      ) {
+        return item.label;
+      }
+    }
+    return undefined;
   }
 
   getItemValue(item: any): any {
@@ -452,9 +859,20 @@ export class ComboboxStore {
     return stringifyAsValue(val, this.#options.itemToStringValue());
   }
 
+  get hasSelectedValue(): boolean {
+    if (this.freeSolo) {
+      return this.inputValue.length > 0;
+    }
+    const val = this.value;
+    if (this.multiple) {
+      return Array.isArray(val) && val.length > 0;
+    }
+    return val !== null && val !== undefined;
+  }
+
   isSelected(itemValue: any): boolean {
     if (this.freeSolo) {
-      return this.getItemLabel(itemValue) === this.inputValue;
+      return false;
     }
     const val = this.value;
     if (this.multiple) {
@@ -472,22 +890,163 @@ export class ComboboxStore {
     if (this.multiple) {
       return (Array.isArray(this.value) && this.value.length > 0) || this.inputValue.length > 0;
     }
-    return (this.value !== null && this.value !== undefined && this.value !== '') || this.inputValue.length > 0;
+    return (this.value !== null && this.value !== undefined) || this.inputValue.length > 0;
+  }
+
+  /**
+   * Resolves a browser-autofilled string from the hidden `<input>` to a matching item value.
+   * Priority: serialized value match before rendered label match (case-insensitive fallback).
+   */
+  findAutofillMatch(rawText: string): { found: boolean; value: any } {
+    const col = this.itemCollection;
+    const raw = this.rawItems;
+    const lower = rawText.toLowerCase();
+
+    // Pass 1: serialized value match across rawItems and mounted items
+    if (raw) {
+      const flat = flattenLeafItems(raw);
+      for (const item of flat) {
+        if (item == null) continue;
+        const candidateValue = col ? col.value(item) : item;
+        const serialized = this.getSerializedValue(candidateValue);
+        if (serialized === rawText || (serialized !== '' && serialized.toLowerCase() === lower)) {
+          return { found: true, value: candidateValue };
+        }
+      }
+    }
+    this.#ensureSorted();
+    for (const entry of this.#items) {
+      const candidateValue = entry.getValue();
+      const serialized = this.getSerializedValue(candidateValue);
+      if (serialized === rawText || (serialized !== '' && serialized.toLowerCase() === lower)) {
+        return { found: true, value: candidateValue };
+      }
+    }
+
+    // Pass 2: label match across rawItems and mounted item textContent
+    if (raw) {
+      const flat = flattenLeafItems(raw);
+      for (const item of flat) {
+        if (item == null) continue;
+        const candidateValue = col ? col.value(item) : item;
+        const candidateLabel = col ? col.itemLabel(item) : this.getItemLabel(item);
+        if (
+          candidateLabel !== '' &&
+          (candidateLabel === rawText || candidateLabel.toLowerCase() === lower)
+        ) {
+          return { found: true, value: candidateValue };
+        }
+      }
+    }
+    for (const entry of this.#items) {
+      const textLabel = entry.element.textContent?.trim() ?? '';
+      const entryLabel = entry.getLabel();
+      if (
+        (textLabel !== '' && (textLabel === rawText || textLabel.toLowerCase() === lower)) ||
+        (entryLabel !== '' && (entryLabel === rawText || entryLabel.toLowerCase() === lower))
+      ) {
+        return { found: true, value: entry.getValue() };
+      }
+    }
+
+    return { found: false, value: undefined };
+  }
+
+  #commitAutofillMatch(matchedValue: any, event?: Event): void {
+    const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
+      REASONS.none,
+      event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+    );
+    this.#options.onValueChange(matchedValue, details);
+    if (!details.isCanceled) {
+      const accepted = this.#options.commitValue(matchedValue);
+      if (accepted) {
+        untrack(() => {
+          this.#hasEditedInput = false;
+        });
+        if (!this.#inputInsidePopup) {
+          this.setInputValue(this.getItemLabel(matchedValue), REASONS.none, event);
+        }
+      }
+    }
+  }
+
+  applyAutofill(rawText: string, event?: Event): boolean {
+    if (this.disabled || this.readOnly || this.multiple) return false;
+    if (rawText === '') return false;
+    const match = this.findAutofillMatch(rawText);
+    if (match.found) {
+      this.#commitAutofillMatch(match.value, event);
+      return true;
+    }
+    if (!this.mounted && !this.#forceMounted) {
+      this.forceMount(true);
+      queueMicrotask(() => {
+        if (this.disabled || this.readOnly || this.multiple) return;
+        const retry = this.findAutofillMatch(rawText);
+        if (retry.found) {
+          this.#commitAutofillMatch(retry.value, event);
+        }
+      });
+    }
+    return false;
+  }
+
+  #resetListScrollTop(): void {
+    const list = this.#listElement;
+    if (this.virtualized || !list) return;
+    const popup = this.#popupElement;
+    for (const ancestor of getOverflowAncestors(list.firstElementChild ?? list)) {
+      if (
+        !isHTMLElement(ancestor) ||
+        (popup ? !contains(popup, ancestor) : ancestor.getAttribute('role') === 'dialog')
+      ) {
+        break;
+      }
+      const overflowY = ancestor.ownerDocument.defaultView?.getComputedStyle(ancestor).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && ancestor.scrollHeight > ancestor.clientHeight) {
+        ancestor.scrollTop = 0;
+        break;
+      }
+    }
   }
 
   setInputValue(
     next: string,
     reason: ComboboxRootChangeEventReason = REASONS.inputChange,
     event?: Event,
+    options?: { isTypedInput?: boolean; isItemPress?: boolean },
   ): boolean {
     this.clearInlineInputValue();
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       reason,
       event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+      undefined,
+      options?.isItemPress !== undefined ? { isItemPress: options.isItemPress } : undefined,
     );
     this.#options.onInputValueChange(next, details);
     if (details.isCanceled) {
       return false;
+    }
+
+    const isTypedInput = options?.isTypedInput ?? true;
+    this.#hadInputClear = reason === REASONS.inputClear;
+
+    if (reason === REASONS.inputChange) {
+      if (this.open && this.#closeQuery !== null) {
+        untrack(() => {
+          this.#closeQuery = null;
+        });
+      }
+      if (isTypedInput) {
+        this.pendingQueryHighlight = { hasQuery: next.trim() !== '' };
+        this.#resetListScrollTop();
+        if (!this.autoHighlight && this.#highlight.current) {
+          this.setHighlightedEntry(null, 'none', event);
+        }
+      }
+    } else if (reason === REASONS.inputClear && next === '' && this.#inputInsidePopup) {
+      this.pendingQueryHighlight = { hasQuery: false, selection: true };
     }
 
     if (this.freeSolo) {
@@ -499,9 +1058,9 @@ export class ComboboxStore {
       if (valDetails.isCanceled) {
         return false;
       }
-      if (reason === REASONS.inputChange) {
+      if (reason === REASONS.inputChange && isTypedInput) {
         untrack(() => {
-          this.#hasEditedInput = true;
+          this.#hasEditedInput = next.trim() !== '';
         });
       }
       const valueAccepted = this.#options.commitValue(next);
@@ -512,9 +1071,9 @@ export class ComboboxStore {
       return true;
     }
 
-    if (reason === REASONS.inputChange) {
+    if (reason === REASONS.inputChange && isTypedInput) {
       untrack(() => {
-        this.#hasEditedInput = true;
+        this.#hasEditedInput = next.trim() !== '';
       });
     }
     const inputAccepted = this.#options.commitInputValue(next);
@@ -523,6 +1082,7 @@ export class ComboboxStore {
     }
     if (
       !this.multiple &&
+      !this.#inputInsidePopup &&
       next === '' &&
       (reason === REASONS.inputChange || reason === REASONS.inputClear) &&
       this.value !== null &&
@@ -545,6 +1105,15 @@ export class ComboboxStore {
     event?: Event,
   ): void {
     if (this.freeSolo) return;
+    if (this.#inputInsidePopup) {
+      untrack(() => {
+        this.#hasEditedInput = false;
+      });
+      if (this.inputValue !== '') {
+        this.setInputValue('', REASONS.inputClear, event);
+      }
+      return;
+    }
     const targetText = this.multiple
       ? ''
       : this.value != null
@@ -554,32 +1123,36 @@ export class ComboboxStore {
       this.#hasEditedInput = false;
     });
     if (this.inputValue !== targetText) {
-      this.setInputValue(targetText, reason, event);
+      this.setInputValue(targetText, targetText === '' && !this.multiple ? REASONS.inputClear : reason, event);
     }
   }
 
   selectItem(itemValue: any, event?: Event): void {
     if (this.disabled || this.readOnly) return;
+    const originatingEvent = this.selectionEvent ?? event;
     this.clearInlineInputValue();
 
     if (this.freeSolo) {
       const label = this.getItemLabel(itemValue);
-      this.setInputValue(label, REASONS.itemPress, event);
+      if (this.fillInputOnItemPress) {
+        this.setInputValue(label, REASONS.itemPress, originatingEvent);
+      }
       this.setOpen(
         false,
         createChangeEventDetails(
           REASONS.itemPress,
-          event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+          originatingEvent as MouseEvent | PointerEvent | KeyboardEvent | undefined,
         ),
       );
       return;
     }
 
     let nextValue: any;
+    let wasSelected = false;
     if (this.multiple) {
       const current = Array.isArray(this.value) ? this.value : [];
-      const exists = current.some((v) => this.isEqual(itemValue, v));
-      nextValue = exists
+      wasSelected = current.some((v) => this.isEqual(itemValue, v));
+      nextValue = wasSelected
         ? current.filter((v) => !this.isEqual(itemValue, v))
         : [...current, itemValue];
     } else {
@@ -588,59 +1161,93 @@ export class ComboboxStore {
 
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       REASONS.itemPress,
-      event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+      originatingEvent as MouseEvent | PointerEvent | KeyboardEvent | undefined,
     );
     this.#options.onValueChange(nextValue, details);
-    if (!details.isCanceled) {
-      const accepted = this.#options.commitValue(nextValue);
-      untrack(() => {
-        this.#hasEditedInput = false;
-      });
-      if (accepted) {
-        if (this.multiple) {
-          this.setInputValue('', REASONS.itemPress, event);
-        } else {
-          this.setInputValue(this.getItemLabel(itemValue), REASONS.itemPress, event);
-        }
-      } else {
-        this.syncInputToSelectedValue(REASONS.none, event);
-      }
+    if (details.isCanceled) {
+      return;
     }
 
-    if (!this.multiple) {
+    const accepted = this.#options.commitValue(nextValue);
+    if (this.multiple) {
+      const wasFiltering = this.inputValue.trim() !== '';
+      if (wasFiltering) {
+        if (this.#inputInsidePopup) {
+          untrack(() => {
+            this.#hasEditedInput = false;
+          });
+          this.setInputValue('', REASONS.inputClear, originatingEvent, { isItemPress: true });
+          if (this.pendingQueryHighlight && !wasSelected) {
+            this.pendingQueryHighlight.toggledValue = itemValue;
+          }
+        } else {
+          this.setOpen(
+            false,
+            createChangeEventDetails(
+              REASONS.itemPress,
+              originatingEvent as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+            ),
+          );
+        }
+      } else {
+        untrack(() => {
+          this.#hasEditedInput = false;
+        });
+        const entry = this.getConnectedItems().find((e) => this.isEqual(e.getValue(), itemValue));
+        if (entry) {
+          this.setHighlightedEntry(entry, 'pointer', originatingEvent);
+        }
+      }
+    } else {
+      const hadEdited = this.#hasEditedInput;
+      const prevQuery = this.inputValue.trim();
+      if (!this.#inputInsidePopup && this.fillInputOnItemPress) {
+        this.setInputValue(this.getItemLabel(itemValue), REASONS.itemPress, originatingEvent);
+        if (!accepted) {
+          this.syncInputToSelectedValue(REASONS.none, originatingEvent);
+        }
+      }
       this.setOpen(
         false,
         createChangeEventDetails(
           REASONS.itemPress,
-          event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+          originatingEvent as MouseEvent | PointerEvent | KeyboardEvent | undefined,
         ),
+        hadEdited ? prevQuery : undefined,
       );
+      untrack(() => {
+        this.#hasEditedInput = false;
+      });
+      return;
     }
   }
 
-  removeChipValue(chipValue: any, event?: Event): void {
-    if (this.disabled || this.readOnly || !this.multiple) return;
-    const current = Array.isArray(this.value) ? this.value : [];
-    const nextValue = current.filter((v) => !this.isEqual(chipValue, v));
+  selectByTypeahead(itemValue: any, event?: Event): void {
+    if (this.disabled || this.readOnly || this.multiple) return;
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
-      REASONS.chipRemovePress,
-      event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+      REASONS.none,
+      event as KeyboardEvent | undefined,
     );
-    this.#options.onValueChange(nextValue, details);
+    this.#options.onValueChange(itemValue, details);
     if (!details.isCanceled) {
-      this.#options.commitValue(nextValue);
+      const accepted = this.#options.commitValue(itemValue);
+      if (accepted) {
+        untrack(() => {
+          this.#hasEditedInput = false;
+        });
+        this.setInputValue(this.getItemLabel(itemValue), REASONS.none, event);
+      }
     }
   }
 
-  removeChipAtIndex(
-    index: number,
+  removeChipValue(
+    chipValue: any,
     event?: Event,
     reason: ComboboxRootChangeEventReason = REASONS.chipRemovePress,
-  ): void {
-    if (this.disabled || this.readOnly || !this.multiple) return;
+  ): ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>> | null {
+    if (this.disabled || this.readOnly || !this.multiple) return null;
     const current = Array.isArray(this.value) ? this.value : [];
-    if (index < 0 || index >= current.length) return;
-    const nextValue = current.filter((_, i) => i !== index);
+    const nextValue = current.filter((v) => !this.isEqual(chipValue, v));
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       reason,
       event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
@@ -648,11 +1255,46 @@ export class ComboboxStore {
     this.#options.onValueChange(nextValue, details);
     if (!details.isCanceled) {
       this.#options.commitValue(nextValue);
+      this.#clearHighlightIfMatchesValue(chipValue, event);
+    }
+    return details;
+  }
+
+  removeChipAtIndex(
+    index: number,
+    event?: Event,
+    reason: ComboboxRootChangeEventReason = REASONS.chipRemovePress,
+  ): ReturnType<typeof createChangeEventDetails<ComboboxRootChangeEventReason>> | null {
+    if (this.disabled || this.readOnly || !this.multiple) return null;
+    const current = Array.isArray(this.value) ? this.value : [];
+    const inRange = index >= 0 && index < current.length;
+    const removedVal = inRange ? current[index] : undefined;
+    const nextValue = inRange ? current.filter((_, i) => i !== index) : [...current];
+    const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
+      reason,
+      event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
+    );
+    this.#options.onValueChange(nextValue, details);
+    if (!details.isCanceled && inRange) {
+      this.#options.commitValue(nextValue);
+      this.#clearHighlightIfMatchesValue(removedVal, event);
+    }
+    return details;
+  }
+
+  #clearHighlightIfMatchesValue(removedVal: any, event?: Event): void {
+    const currentEl = this.#highlight.current;
+    if (!currentEl) return;
+    const entry = this.#items.find((i) => i.element === currentEl);
+    if (entry && this.isEqual(entry.getValue(), removedVal)) {
+      const origin = this.#hasHighlightFromPointer ? 'pointer' : 'none';
+      this.setHighlightedEntry(null, origin, event);
     }
   }
 
   clear(event?: Event): void {
     if (this.disabled || this.readOnly) return;
+    this.setHighlightedEntry(null, 'none', event);
     const nextValue = this.freeSolo ? '' : this.multiple ? [] : null;
     const details = createChangeEventDetails<ComboboxRootChangeEventReason>(
       REASONS.clearPress,
@@ -666,6 +1308,10 @@ export class ComboboxStore {
     this.#inputElement?.focus();
   }
 
+  markItemsDirty(): void {
+    this.#itemsDirty = true;
+  }
+
   #ensureSorted(): void {
     if (!this.#itemsDirty) return;
     this.#itemsDirty = false;
@@ -676,6 +1322,78 @@ export class ComboboxStore {
       if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
       return 0;
     });
+    this.#rebuildListElements();
+  }
+
+  #rebuildListElements(): void {
+    if (this.virtualized) {
+      const next: Array<HTMLElement | null> = [];
+      for (const entry of this.#items) {
+        const idx = entry.getIndex?.();
+        if (idx !== undefined && idx >= 0) {
+          next[idx] = entry.element;
+        }
+      }
+      this.#listElements = next;
+    } else {
+      this.#listElements = this.#items.map((e) => e.element);
+    }
+  }
+
+  getListElements(): Array<HTMLElement | null> {
+    this.#ensureSorted();
+    return this.#listElements;
+  }
+
+  getListElementAt(index: number): HTMLElement | null | undefined {
+    this.#ensureSorted();
+    return this.#listElements[index];
+  }
+
+  resolveVirtualizedIndex(itemValue: any): number {
+    if (itemValue === undefined) return -1;
+    const vals = this.flatFilteredValues;
+    for (let i = 0; i < vals.length; i += 1) {
+      if (this.isEqual(vals[i], itemValue)) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  snapshotTypeaheadItems(): void {
+    if (this.rawItems !== undefined) return;
+    this.#ensureSorted();
+    if (this.#items.length > 0) {
+      this.#lastKnownItems = this.#items
+        .filter((e) => !e.isDisabled())
+        .map((e) => ({
+          value: e.getValue(),
+          label: e.getLabel(),
+          index: e.getIndex?.(),
+        }));
+    }
+  }
+
+  getTypeaheadEntries(): Array<{ value: any; label: string }> {
+    const col = this.itemCollection;
+    const raw = this.rawItems;
+    if (raw !== undefined) {
+      const flat = flattenLeafItems(raw);
+      return flat
+        .filter((item) => item != null)
+        .map((item) => ({
+          value: col ? col.value(item) : item,
+          label: col ? col.itemLabel(item) : this.getItemLabel(item),
+        }));
+    }
+    this.#ensureSorted();
+    if (this.#items.length > 0) {
+      return this.#items
+        .filter((e) => !e.isDisabled())
+        .map((e) => ({ value: e.getValue(), label: e.getLabel() }));
+    }
+    return this.#lastKnownItems;
   }
 
   registerItem(entry: ComboboxOptionEntry): () => void {
@@ -683,19 +1401,37 @@ export class ComboboxStore {
     this.#itemsDirty = true;
     untrack(() => {
       this.#mountedItemCount = this.#items.length;
+      this.syncSelectedIndex(false);
+      if (
+        this.virtualized &&
+        this.#pendingVirtualizedIndex !== null &&
+        entry.getIndex?.() === this.#pendingVirtualizedIndex
+      ) {
+        this.#pendingVirtualizedIndex = null;
+        this.setHighlightedEntry(entry, 'none');
+      }
     });
 
     return () => {
       const idx = this.#items.indexOf(entry);
       if (idx !== -1) this.#items.splice(idx, 1);
+      this.#itemsDirty = true;
       untrack(() => {
         this.#mountedItemCount = this.#items.length;
         if (this.#highlight.current === entry.element) {
           this.#highlight.set(null);
+    this.#lastEmittedIndex = -1;
           this.#highlightedId = undefined;
+          this.#activeIndex = null;
         }
+        this.syncSelectedIndex(false);
       });
     };
+  }
+
+  getConnectedItems(): ComboboxOptionEntry[] {
+    this.#ensureSorted();
+    return this.#items.filter((i) => i.element.isConnected);
   }
 
   getEnabledItems(): ComboboxOptionEntry[] {
@@ -703,96 +1439,279 @@ export class ComboboxStore {
     return this.#items.filter((i) => !i.isDisabled() && i.element.isConnected);
   }
 
+  setVirtualizedActiveIndex(
+    index: number,
+    itemValue: any,
+    reason: 'keyboard' | 'pointer' | 'none' = 'none',
+    event?: Event,
+  ): void {
+    this.#pendingVirtualizedIndex = index;
+    untrack(() => {
+      this.#activeIndex = index;
+    });
+    if (this.#lastEmittedIndex !== index) {
+      this.#lastEmittedIndex = index;
+      this.#options.onItemHighlighted?.(itemValue, {
+        reason,
+        event,
+        index,
+      });
+    }
+  }
+
   setHighlightedEntry(
     entry: ComboboxOptionEntry | null,
     reason: 'keyboard' | 'pointer' | 'none' = 'keyboard',
+    event?: Event,
   ): void {
-    this.#highlight.set(entry?.element ?? null);
+    this.#pendingVirtualizedIndex = null;
+    const prevElement = this.#highlight.current;
+    const nextElement = entry?.element ?? null;
+    this.#highlight.set(nextElement);
+    this.#hasHighlightFromPointer = nextElement !== null && reason === 'pointer';
+
+    let nextIndex = -1;
+    if (entry) {
+      this.#ensureSorted();
+      const explicitIdx = entry.getIndex?.();
+      nextIndex =
+        explicitIdx !== undefined && explicitIdx >= 0
+          ? explicitIdx
+          : this.#items.findIndex((i) => i.element === entry.element);
+    }
+
     untrack(() => {
       this.#highlightedId = entry?.id;
+      this.#activeIndex = entry ? nextIndex : null;
       if (this.enableInlineCompletion && reason !== 'pointer') {
         this.#inlineInputValue = entry ? entry.getLabel() : '';
       }
     });
-    if (entry?.element) {
-      entry.element.scrollIntoView?.({ block: 'nearest' });
+
+    const prevIndex = this.#lastEmittedIndex;
+    if (prevElement !== nextElement || prevIndex !== nextIndex) {
+      this.#lastEmittedIndex = nextIndex;
+      this.#options.onItemHighlighted?.(entry ? entry.getValue() : undefined, {
+        reason,
+        event,
+        index: nextIndex,
+      });
+    }
+
+    if (entry?.element && reason !== 'pointer') {
+      entry.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
   }
 
-  highlightSelectedOr(fallback: 'first' | 'last'): void {
+  highlightSelectedOr(fallback: 'first' | 'last', event?: Event): void {
     const enabled = this.getEnabledItems();
     if (enabled.length === 0) {
-      this.setHighlightedEntry(null, 'keyboard');
+      this.setHighlightedEntry(null, 'keyboard', event);
       return;
     }
     const selected = enabled.find((e) => this.isSelected(e.getValue()));
     if (selected) {
-      this.setHighlightedEntry(selected, 'keyboard');
+      this.setHighlightedEntry(selected, 'keyboard', event);
       return;
     }
     this.setHighlightedEntry(
       fallback === 'first' ? enabled[0]! : enabled[enabled.length - 1]!,
       'keyboard',
+      event,
     );
   }
 
-  moveHighlight(delta: 1 | -1 | 'first' | 'last'): void {
-    const enabled = this.getEnabledItems();
-    if (enabled.length === 0) {
-      this.setHighlightedEntry(null, 'keyboard');
+  moveGridHighlight(
+    dir: 'up' | 'down' | 'left' | 'right',
+    isRtl: boolean,
+    event?: Event,
+  ): boolean {
+    const items = this.getConnectedItems();
+    if (items.length === 0) return false;
+
+    const current = this.#highlight.current;
+    if (!current) {
+      if (dir === 'down') {
+        this.setHighlightedEntry(items[0]!, 'keyboard', event);
+        return true;
+      }
+      if (dir === 'up') {
+        this.setHighlightedEntry(items[items.length - 1]!, 'keyboard', event);
+        return true;
+      }
+      // When nothing is highlighted in grid mode, ArrowLeft/ArrowRight move the input caret instead.
+      return false;
+    }
+
+    // Group connected items by their enclosing `[role="row"]` element in DOM order
+    const rowMap = new Map<Element | null, ComboboxOptionEntry[]>();
+    const rows: ComboboxOptionEntry[][] = [];
+    for (const entry of items) {
+      const rowEl = entry.element.closest('[role="row"]');
+      let row = rowMap.get(rowEl);
+      if (!row) {
+        row = [];
+        rowMap.set(rowEl, row);
+        rows.push(row);
+      }
+      row.push(entry);
+    }
+
+    let rIdx = -1;
+    let cIdx = -1;
+    for (let r = 0; r < rows.length; r += 1) {
+      const c = rows[r]!.findIndex((e) => e.element === current);
+      if (c !== -1) {
+        rIdx = r;
+        cIdx = c;
+        break;
+      }
+    }
+    if (rIdx === -1) return false;
+
+    if (dir === 'left' || dir === 'right') {
+      const step = (dir === 'right' ? 1 : -1) * (isRtl ? -1 : 1);
+      const row = rows[rIdx]!;
+      const nextCol = cIdx + step;
+      if (nextCol >= 0 && nextCol < row.length) {
+        this.setHighlightedEntry(row[nextCol]!, 'keyboard', event);
+      } else if (this.loopFocus) {
+        const nextRowIdx = (rIdx + (step > 0 ? 1 : -1) + rows.length) % rows.length;
+        const nextRow = rows[nextRowIdx]!;
+        this.setHighlightedEntry(step > 0 ? nextRow[0]! : nextRow[nextRow.length - 1]!, 'keyboard', event);
+      }
+      return true;
+    }
+
+    const rowStep = dir === 'down' ? 1 : -1;
+    const rawNextRow = rIdx + rowStep;
+    let targetRowIdx: number;
+    if (rawNextRow < 0 || rawNextRow >= rows.length) {
+      if (!this.loopFocus) return true;
+      if (!this.autoHighlight) {
+        this.setHighlightedEntry(null, 'keyboard', event);
+        return true;
+      }
+      targetRowIdx = (rawNextRow + rows.length) % rows.length;
+    } else {
+      targetRowIdx = rawNextRow;
+    }
+    const targetRow = rows[targetRowIdx]!;
+    const targetCol = Math.min(cIdx, targetRow.length - 1);
+    this.setHighlightedEntry(targetRow[targetCol]!, 'keyboard', event);
+    return true;
+  }
+
+  moveHighlight(delta: 1 | -1 | 'first' | 'last', event?: Event): void {
+    const list = this.getConnectedItems();
+    if (list.length === 0) {
+      this.setHighlightedEntry(null, 'keyboard', event);
       return;
     }
     if (delta === 'first') {
-      this.setHighlightedEntry(enabled[0]!, 'keyboard');
+      this.setHighlightedEntry(list[0]!, 'keyboard', event);
       return;
     }
     if (delta === 'last') {
-      this.setHighlightedEntry(enabled[enabled.length - 1]!, 'keyboard');
+      this.setHighlightedEntry(list[list.length - 1]!, 'keyboard', event);
       return;
     }
     const current = this.#highlight.current;
-    const currentIdx = current
-      ? enabled.findIndex((i) => i.element === current)
-      : -1;
+    const currentIdx = current ? list.findIndex((i) => i.element === current) : -1;
     let nextIdx: number;
     if (currentIdx === -1) {
-      nextIdx = delta > 0 ? 0 : enabled.length - 1;
+      nextIdx = delta > 0 ? 0 : list.length - 1;
     } else {
       const rawNext = currentIdx + delta;
-      if (rawNext < 0 || rawNext >= enabled.length) {
+      if (rawNext < 0 || rawNext >= list.length) {
         if (!this.loopFocus) {
           return;
         }
         // Match upstream AriaCombobox `allowEscape: loopFocus && !autoHighlight`:
         // moving past first/last item clears highlight back to the input before wrapping on next press.
         if (!this.autoHighlight) {
-          this.setHighlightedEntry(null, 'keyboard');
+          this.setHighlightedEntry(null, 'keyboard', event);
           return;
         }
-        nextIdx = (rawNext + enabled.length) % enabled.length;
+        nextIdx = (rawNext + list.length) % list.length;
       } else {
         nextIdx = rawNext;
       }
     }
-    this.setHighlightedEntry(enabled[nextIdx]!, 'keyboard');
+    this.setHighlightedEntry(list[nextIdx]!, 'keyboard', event);
   }
 
   selectHighlighted(event?: Event): boolean {
+    if (this.disabled || this.readOnly) return false;
     const current = this.#highlight.current;
     if (!current) return false;
     const entry = this.#items.find((i) => i.element === current);
     if (!entry || entry.isDisabled()) return false;
-    this.selectItem(entry.getValue(), event);
+    this.selectionEvent = event ?? null;
+    try {
+      entry.element.click();
+    } finally {
+      this.selectionEvent = null;
+    }
     return true;
   }
 
+  handleInterruptedReopen(isInputChange: boolean): void {
+    const selectedLabel =
+      !this.freeSolo && !this.multiple && this.value != null ? this.getItemLabel(this.value) : '';
+    const clearsPendingInput =
+      !isInputChange &&
+      this.#inputInsidePopup &&
+      !this.inline &&
+      this.inputValue !== '' &&
+      (this.inputValue.trim() === this.#closeQuery || this.inputValue === selectedLabel);
+
+    if (
+      !isInputChange &&
+      (clearsPendingInput || this.inputValue === '' || this.inputValue === selectedLabel)
+    ) {
+      untrack(() => {
+        this.#hasEditedInput = false;
+      });
+    }
+
+    untrack(() => {
+      this.#closeQuery = null;
+    });
+
+    if (clearsPendingInput) {
+      this.setInputValue('', REASONS.inputClear);
+    }
+  }
+
   clearAfterUnmount(): void {
-    this.#highlight.set(null);
+    this.#pendingVirtualizedIndex = null;
+    this.setHighlightedEntry(null, 'none');
+    this.pointerDownItemElement = null;
+    this.dragSelectFromTrigger = false;
     untrack(() => {
       this.#highlightedId = undefined;
+      this.#activeIndex = null;
       this.#inlineInputValue = '';
       this.#preventUnmountingOnClose = false;
+      this.#hasEditedInput = false;
+      this.#closeQuery = null;
     });
+
+    if (this.multiple && this.inputValue !== '' && !this.#hadInputClear) {
+      this.setInputValue('', REASONS.inputClear);
+    } else if (!this.freeSolo && !this.multiple) {
+      if (this.#inputInsidePopup) {
+        if (this.inputValue !== '') {
+          this.setInputValue('', REASONS.inputClear);
+        }
+      } else {
+        const expected = this.value != null ? this.getItemLabel(this.value) : '';
+        if (this.inputValue !== expected) {
+          this.setInputValue(expected, expected === '' ? REASONS.inputClear : REASONS.none);
+        }
+      }
+    }
   }
 
   setOpen = (
@@ -800,17 +1719,66 @@ export class ComboboxStore {
     eventDetails: Omit<ComboboxRootChangeEventDetails, 'preventUnmountOnClose'> & {
       preventUnmountOnClose?: () => void;
     },
+    closeQueryOverride?: string,
   ): void => {
+    if (this.open === nextOpen) {
+      return;
+    }
     if (nextOpen && this.disabled) {
       return;
+    }
+
+    if (
+      eventDetails.reason === REASONS.escapeKey &&
+      this.rawItems !== undefined &&
+      this.flatFilteredValues.length === 0 &&
+      !this.#emptyPresent
+    ) {
+      eventDetails.allowPropagation();
     }
 
     const shouldPreventUnmount = attachPreventUnmountOnClose(eventDetails);
     const details = eventDetails as ComboboxRootChangeEventDetails;
 
     this.#options.onOpenChange(nextOpen, details);
+
+    if (
+      this.pendingQueryHighlight?.hasQuery &&
+      (details.reason === REASONS.inputChange) === details.isCanceled
+    ) {
+      this.pendingQueryHighlight = null;
+    }
+
     if (details.isCanceled) {
       return;
+    }
+
+    if (nextOpen && this.#closeQuery !== null) {
+      this.handleInterruptedReopen(details.reason === REASONS.inputChange);
+    }
+
+    if (!nextOpen) {
+      this.syncSelectedIndex(false);
+      this.snapshotTypeaheadItems();
+      this.pointerDownItemElement = null;
+      this.dragSelectFromTrigger = false;
+      if (this.#hasEditedInput || closeQueryOverride !== undefined) {
+        const currentQuery = closeQueryOverride ?? this.inputValue.trim();
+        if (!this.inline) {
+          untrack(() => {
+            this.#closeQuery = currentQuery;
+          });
+        }
+        if (!this.freeSolo && !this.multiple && currentQuery === '') {
+          untrack(() => {
+            this.#hasEditedInput = false;
+          });
+        } else if (this.multiple && (!this.#inputInsidePopup || this.inline)) {
+          this.setInputValue('', REASONS.inputClear, details.event, {
+            isItemPress: details.reason === REASONS.itemPress,
+          });
+        }
+      }
     }
 
     this.floatingRootContext.dispatchOpenChange(nextOpen, details);
@@ -822,15 +1790,13 @@ export class ComboboxStore {
       if (shouldPreventUnmount()) {
         this.#preventUnmountingOnClose = true;
       }
-      if (!this.freeSolo && details.reason !== REASONS.itemPress) {
-        this.syncInputToSelectedValue(details.reason, details.event);
-      }
     }
 
     this.#options.commitOpen(nextOpen);
   };
 
   forceUnmount(): void {
+    if (this.open) return;
     this.#options.onForceUnmount();
   }
 }

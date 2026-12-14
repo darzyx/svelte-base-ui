@@ -20,8 +20,6 @@
     sizes,
     srcset,
     src,
-    crossorigin,
-    referrerpolicy,
     class: classProp,
     style: styleProp,
     render,
@@ -42,8 +40,8 @@
     const currentSrc = src;
     const currentSrcSet = srcset;
     const currentSizes = sizes;
-    const currentCrossOrigin = crossorigin;
-    const currentReferrerPolicy = referrerpolicy;
+    const currentCrossOrigin = restProps.crossorigin;
+    const currentReferrerPolicy = restProps.referrerpolicy;
 
     if (!currentSrc && !currentSrcSet) {
       imageLoadingStatus = 'error';
@@ -87,36 +85,54 @@
   const isVisible = $derived(imageLoadingStatus === 'loaded');
   const transition = createTransitionStatus(() => isVisible);
 
-  // Sync keepMounted image status from the live <img> element
-  $effect.pre(() => {
-    if (!keepMounted) {
-      return;
-    }
-    void src;
-    void srcset;
-    void sizes;
-    void crossorigin;
-    void referrerpolicy;
-
-    const isFirst = initialCommit;
-    initialCommit = false;
-
-    const image = imageEl;
-    if (!image) {
-      return;
-    }
-
+  function syncKeepMountedImage(image: HTMLImageElement, isFirst: boolean): void {
     if (!image.complete) {
       imageLoadingStatus = 'loading';
       return;
     }
 
     const status: ImageLoadingStatus = image.naturalWidth > 0 ? 'loaded' : 'error';
-    imageLoadingStatus = status;
-
     if (status === 'loaded' && isFirst) {
       transition.setMounted(true);
     }
+    imageLoadingStatus = status;
+  }
+
+  // Sync keepMounted image status from the live <img> element
+  $effect.pre(() => {
+    if (!keepMounted) {
+      return undefined;
+    }
+    void src;
+    void srcset;
+    void sizes;
+    void restProps.crossorigin;
+    void restProps.referrerpolicy;
+
+    const image = imageEl;
+    if (!image) {
+      return undefined;
+    }
+
+    const isFirst = initialCommit;
+    initialCommit = false;
+    syncKeepMountedImage(image, isFirst);
+
+    if (typeof MutationObserver === 'undefined') {
+      return undefined;
+    }
+
+    const observer = new MutationObserver(() => {
+      syncKeepMountedImage(image, false);
+    });
+    observer.observe(image, {
+      attributes: true,
+      attributeFilter: ['src', 'srcset', 'sizes', 'crossorigin', 'referrerpolicy'],
+    });
+
+    return () => {
+      observer.disconnect();
+    };
   });
 
   // Notify root context & consumer callback
@@ -173,14 +189,14 @@
         }
       : undefined;
 
+    // Applied after every other prop so attributes configuring the request (`loading`, `crossorigin`,
+    // `referrerpolicy`, `sizes`, `srcset`) precede `src`.
     const sourceProps: Record<string, any> = {};
-    if (crossorigin !== undefined) sourceProps.crossorigin = crossorigin;
-    if (referrerpolicy !== undefined) sourceProps.referrerpolicy = referrerpolicy;
     if (sizes !== undefined) sourceProps.sizes = sizes;
     if (srcset !== undefined) sourceProps.srcset = srcset;
     if (src !== undefined) sourceProps.src = src;
 
-    return [statusProps, sourceProps, restProps];
+    return [statusProps, restProps, sourceProps];
   });
 </script>
 
@@ -195,6 +211,10 @@
   bind:ref
   onRef={(node) => {
     imageEl = node;
+    if (node && keepMounted && initialCommit) {
+      initialCommit = false;
+      syncKeepMountedImage(node, true);
+    }
   }}
   props={renderProps}
 />

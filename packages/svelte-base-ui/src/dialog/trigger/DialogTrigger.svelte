@@ -46,25 +46,54 @@
       return contextStore;
     }
     throw new Error(
-      'Base UI: <Dialog.Trigger> must be rendered inside <Dialog.Root> or given a `handle` prop.',
+      'Base UI: <Dialog.Trigger> must be used within <Dialog.Root> or provided with a handle.',
     );
   });
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
+  let registrationCleanup: (() => void) | null = null;
+  let registeredKey: { store: DialogStore<Payload>; id: string; el: HTMLElement } | null = null;
 
-  const isActiveTrigger = $derived(
-    store.open &&
-      (store.activeTriggerId === id ||
-        (store.activeTriggerElement != null && store.activeTriggerElement === triggerElement) ||
-        (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
-  );
+  function syncTriggerRegistration(el: HTMLElement | null): void {
+    if (!el) {
+      registrationCleanup?.();
+      registrationCleanup = null;
+      registeredKey = null;
+      return;
+    }
+    const currentStore = untrack(() => store);
+    const currentId = untrack(() => id);
+    if (
+      registeredKey &&
+      registeredKey.el === el &&
+      registeredKey.store === currentStore &&
+      registeredKey.id === currentId
+    ) {
+      return;
+    }
+    registrationCleanup?.();
+    registrationCleanup = null;
+    registeredKey = null;
+
+    registeredKey = { store: currentStore, id: currentId, el };
+    registrationCleanup = currentStore.registerTrigger(
+      currentId,
+      el,
+      untrack(() => payload),
+    );
+  }
+
+  const isActiveTrigger = $derived(store.isOpenedByTrigger(id));
+  const controlsId = $derived(store.getTriggerPopupId(id));
 
   $effect.pre(() => {
+    void store;
+    void id;
     const el = triggerElement;
-    if (!el) {
-      return undefined;
-    }
-    return store.registerTrigger(id, el, untrack(() => payload));
+    syncTriggerRegistration(el);
+    return () => {
+      syncTriggerRegistration(null);
+    };
   });
 
   $effect.pre(() => {
@@ -92,6 +121,7 @@
   const triggerAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       triggerElement = node;
+      syncTriggerRegistration(node);
     });
     const cleanBtn = buttonAttachment(node);
     return () => {
@@ -99,6 +129,7 @@
       untrack(() => {
         if (triggerElement === node) {
           triggerElement = null;
+          syncTriggerRegistration(null);
         }
       });
     };
@@ -111,12 +142,13 @@
 
   const renderProps = $derived([
     click().reference,
+    store.triggerInteractionProps,
     interactionTracker.triggerProps,
     {
       id,
       'aria-haspopup': 'dialog' as const,
       'aria-expanded': isActiveTrigger,
-      'aria-controls': isActiveTrigger ? store.floatingId : undefined,
+      'aria-controls': controlsId,
       [CLICK_TRIGGER_IDENTIFIER]: '',
     },
     restProps,

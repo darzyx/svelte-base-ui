@@ -18,7 +18,7 @@
   } from '../types.js';
 
   let {
-    defaultValue: defaultValueProp = 0,
+    defaultValue: rawDefaultValue,
     onValueChange: onValueChangeProp,
     orientation = 'horizontal',
     value = $bindable<TabsTabValue | undefined>(),
@@ -31,6 +31,8 @@
   }: TabsRootProps = $props();
 
   const isInitiallyControlled = untrack(() => value !== undefined);
+  const hasExplicitDefaultValueProp = untrack(() => rawDefaultValue !== undefined);
+  const defaultValueProp = $derived(rawDefaultValue === undefined ? 0 : rawDefaultValue);
   const initialDefaultValue = untrack(() => defaultValueProp);
 
   const valueState = createControllableState<TabsTabValue>({
@@ -44,11 +46,12 @@
   });
 
   let tabMap = $state.raw(new Map<HTMLElement, CompositeMetadata<TabsTabMetadata>>());
+  const mountedTabPanelsBacking = new Map<TabsTabValue, string>();
   let mountedTabPanels = $state.raw(new Map<TabsTabValue, string>());
   let lastKnownTabElement: HTMLElement | undefined = undefined;
 
-  let previousValue = $state<TabsTabValue>(untrack(() => valueState.current));
-  let tabActivationDirection = $state<TabsTabActivationDirection>('none');
+  let previousValue = $state.raw<TabsTabValue>(untrack(() => valueState.current));
+  let committedTabActivationDirection = $state<TabsTabActivationDirection>('none');
 
   function findTabElement(
     map: Map<HTMLElement, CompositeMetadata<TabsTabMetadata>>,
@@ -97,17 +100,32 @@
     return 'none';
   }
 
-  // Sync activation direction when value changes externally
-  $effect.pre(() => {
+  const activationState = $derived.by(() => {
     const current = valueState.current;
     if (!Object.is(previousValue, current)) {
       const dir = computeActivationDirection(previousValue, current);
-      tabActivationDirection = dir;
       const incomplete =
         previousValue != null && current != null && findTabElement(tabMap, current) == null;
-      if (!incomplete) {
-        previousValue = current;
-      }
+      return {
+        direction: dir,
+        nextPreviousValue: incomplete ? previousValue : current,
+      };
+    }
+    return {
+      direction: committedTabActivationDirection,
+      nextPreviousValue: previousValue,
+    };
+  });
+
+  const tabActivationDirection = $derived(activationState.direction);
+
+  // Sync activation direction state after value changes
+  $effect.pre(() => {
+    const nextPrev = activationState.nextPreviousValue;
+    const nextDir = activationState.direction;
+    if (!Object.is(previousValue, nextPrev) || committedTabActivationDirection !== nextDir) {
+      previousValue = nextPrev;
+      committedTabActivationDirection = nextDir;
     }
   });
 
@@ -120,8 +138,6 @@
       return;
     }
 
-    tabActivationDirection = dir;
-    previousValue = newValue;
     valueState.set(newValue);
   }
 
@@ -156,8 +172,9 @@
     return undefined;
   });
 
+  let shouldNotifyInitialValueChange = !hasExplicitDefaultValueProp;
+  let shouldHonorDisabledDefault = hasExplicitDefaultValueProp;
   let didRegisterTabs = false;
-  let shouldHonorDisabledDefault = !isInitiallyControlled && initialDefaultValue !== 0;
 
   // Automatic fallback in uncontrolled mode when selected tab is disabled or missing
   $effect.pre(() => {
@@ -167,12 +184,20 @@
 
     const current = valueState.current;
 
+    function commitAutomaticValueChange(
+      fallbackValue: TabsTabValue,
+      fallbackReason: TabsRootChangeEventReason,
+    ): void {
+      valueState.set(fallbackValue);
+      previousValue = fallbackValue;
+      committedTabActivationDirection = 'none';
+      notifyAutomaticValueChange(fallbackValue, fallbackReason);
+      shouldNotifyInitialValueChange = false;
+    }
+
     if (tabMap.size === 0) {
       if (didRegisterTabs && current !== null && !lastKnownTabElement?.isConnected) {
-        tabActivationDirection = 'none';
-        previousValue = null;
-        valueState.set(null);
-        notifyAutomaticValueChange(null, REASONS.missing);
+        commitAutomaticValueChange(null, REASONS.missing);
       }
       return;
     }
@@ -198,32 +223,39 @@
     if (selectionIsDisabled || selectionIsMissing) {
       const fallbackValue = firstEnabledTabValue ?? null;
       if (Object.is(current, fallbackValue)) {
+        shouldNotifyInitialValueChange = false;
         return;
       }
-      const reason: TabsRootChangeEventReason = selectionIsDisabled
-        ? REASONS.disabled
-        : REASONS.missing;
-      tabActivationDirection = 'none';
-      previousValue = fallbackValue;
-      valueState.set(fallbackValue);
-      notifyAutomaticValueChange(fallbackValue, reason);
+
+      let fallbackReason: TabsRootChangeEventReason = REASONS.missing;
+      if (shouldNotifyInitialValueChange) {
+        fallbackReason = REASONS.initial;
+      } else if (selectionIsDisabled) {
+        fallbackReason = REASONS.disabled;
+      }
+
+      commitAutomaticValueChange(fallbackValue, fallbackReason);
+      return;
+    }
+
+    if (shouldNotifyInitialValueChange && selectedTabMetadata != null) {
+      notifyAutomaticValueChange(current, REASONS.initial);
+      shouldNotifyInitialValueChange = false;
     }
   });
 
   function registerMountedTabPanel(panelValue: TabsTabValue, panelId: string): () => void {
+    mountedTabPanelsBacking.set(panelValue, panelId);
     untrack(() => {
-      const next = new Map(mountedTabPanels);
-      next.set(panelValue, panelId);
-      mountedTabPanels = next;
+      mountedTabPanels = new Map(mountedTabPanelsBacking);
     });
     return () => {
+      if (mountedTabPanelsBacking.get(panelValue) !== panelId) {
+        return;
+      }
+      mountedTabPanelsBacking.delete(panelValue);
       untrack(() => {
-        if (mountedTabPanels.get(panelValue) !== panelId) {
-          return;
-        }
-        const next = new Map(mountedTabPanels);
-        next.delete(panelValue);
-        mountedTabPanels = next;
+        mountedTabPanels = new Map(mountedTabPanelsBacking);
       });
     };
   }

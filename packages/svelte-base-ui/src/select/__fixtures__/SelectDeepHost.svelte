@@ -21,7 +21,7 @@
 </script>
 
 {#snippet widget()}
-  <Select.Root {defaultValue} {multiple} {disabled} {name} {onValueChange}>
+  <Select.Root {defaultValue} {multiple} {disabled} {name} {onValueChange} items={{ lemon: 'Lemon', orange: 'Orange', mango: 'Mango' }}>
     <Select.Trigger data-testid="sel-trigger" style={triggerStyle}>
       <Select.Value placeholder="Choose fruit" data-testid="sel-value" />
     </Select.Trigger>

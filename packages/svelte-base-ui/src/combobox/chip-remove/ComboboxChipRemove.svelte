@@ -8,6 +8,7 @@
   import type { ComboboxChipRemoveProps } from '../types.js';
 
   let {
+    disabled: disabledProp = false,
     nativeButton = true,
     class: classProp,
     style: styleProp,
@@ -19,22 +20,41 @@
 
   const store = useComboboxRootContext();
   const chip = useComboboxChipContext();
-  const disabled = $derived(store.disabled || store.readOnly);
+  const disabled = $derived(disabledProp || store.disabled);
+  const blocked = $derived(disabled || store.readOnly);
 
   const button = createButton({
     disabled: () => disabled,
+    focusableWhenDisabled: () => true,
+    tabIndex: () => -1,
     native: () => nativeButton,
   });
 
   function onmousedown(event: MouseEvent): void {
-    // Keep focus inside Combobox.Input when removing a chip
+    // Keep focus inside Combobox.Input when removing a chip and avoid triggering Chips mousedown
     event.preventDefault();
+    event.stopPropagation();
   }
 
   function onclick(event: MouseEvent): void {
-    if (disabled) return;
-    chip.remove(event);
+    if (blocked) return;
+    const details = chip.remove(event);
+    if (!details?.isPropagationAllowed) {
+      event.stopPropagation();
+    }
     store.inputElement?.focus();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (blocked) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const details = chip.remove(event);
+      if (!details?.isPropagationAllowed) {
+        event.stopPropagation();
+      }
+      store.inputElement?.focus();
+    }
   }
 
   const componentState: Record<string, never> = {};
@@ -43,8 +63,10 @@
       type: nativeButton ? 'button' : undefined,
       tabindex: -1,
       'aria-label': 'Remove',
+      'aria-disabled': disabled ? 'true' : undefined,
       onmousedown,
       onclick,
+      onkeydown,
     },
     restProps,
     button.getButtonProps,

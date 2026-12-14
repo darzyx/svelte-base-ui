@@ -210,7 +210,12 @@
   }
 
   function handleKeyDownCapture(event: KeyboardEvent): void {
-    if (event.key.startsWith('Arrow')) {
+    if (
+      event.key.startsWith('Arrow') &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
       touched = true;
     }
   }
@@ -224,7 +229,16 @@
       'aria-disabled': disabled || undefined,
       'aria-readonly': readOnly || undefined,
       'aria-labelledby': ariaLabelledby,
-      onblur: handleBlur,
+      onblur: (event: FocusEvent) => {
+        if (event.target === event.currentTarget) {
+          handleBlur(event);
+        }
+      },
+      onfocusout: (event: FocusEvent) => {
+        if (event.target !== event.currentTarget) {
+          handleBlur(event);
+        }
+      },
       onkeydowncapture: handleKeyDownCapture,
     },
     restProps,

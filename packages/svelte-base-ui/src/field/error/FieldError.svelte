@@ -1,9 +1,22 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
-  import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import {
+    useFieldRootContext,
+    type FieldValidityData,
+  } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
-  import type { FieldErrorProps } from '../types.js';
+  import { useFormContext } from '../../internals/form-context/index.js';
+  import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
+  import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
+  import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
+  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import type { FieldErrorProps, FieldErrorState } from '../types.js';
+
+  const stateAttributesMapping: StateAttributesMapping<FieldErrorState> = {
+    ...fieldValidityMapping,
+    ...transitionStatusMapping,
+  };
 
   let {
     id: idProp,
@@ -21,25 +34,35 @@
   const id = $derived(idProp ?? generatedId);
   const field = useFieldRootContext();
   const labelable = useLabelableContext();
+  const form = useFormContext();
+
+  const formError = $derived.by(() => {
+    if (!field.name || !Object.prototype.hasOwnProperty.call(form.errors, field.name)) {
+      return null;
+    }
+    return form.errors[field.name] ?? null;
+  });
+  const hasFormError = $derived(Boolean(Array.isArray(formError) ? formError.length : formError));
+  const hasSpecificMatch = $derived(typeof match === 'string');
 
   const rendered = $derived.by(() => {
-    if (forceShow) {
+    if (forceShow || match === true) {
       return true;
     }
-    if (match === true) {
-      return true;
-    }
-    if (match === false) {
+    if (field.disabled) {
       return false;
     }
-    if (typeof match === 'string') {
-      return Boolean(field.validityData.state[match]);
+    if (hasSpecificMatch) {
+      return Boolean(field.validityData.state[match as keyof FieldValidityData['state']]);
     }
-    return field.valid === false;
+    return hasFormError || field.validityData.state.valid === false;
   });
 
+  const transition = createTransitionStatus(() => rendered);
+  let errorEl = $state.raw<HTMLDivElement | null>(null);
+
   $effect.pre(() => {
-    if (!rendered) {
+    if (!rendered || !id) {
       return undefined;
     }
     labelable.setMessageIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -48,23 +71,70 @@
     };
   });
 
+  const currentError = $derived.by<string | string[] | null | undefined>(() => {
+    if (!hasSpecificMatch && hasFormError) {
+      return formError;
+    }
+    if (field.validityData.errors.length > 1) {
+      return field.validityData.errors;
+    }
+    return field.validityData.error;
+  });
+
+  let lastRenderedError = $state<string | string[] | null | undefined>(null);
+  $effect.pre(() => {
+    if (rendered) {
+      lastRenderedError = currentError;
+    }
+  });
+
+  const displayedError = $derived(rendered ? currentError : lastRenderedError);
+
+  createOpenChangeComplete({
+    open: () => rendered,
+    getElement: () => errorEl,
+    onComplete() {
+      if (!rendered) {
+        transition.setMounted(false);
+      }
+    },
+  });
+
+  const componentState = $derived<FieldErrorState>({
+    ...field.state,
+    transitionStatus: transition.transitionStatus,
+  });
+
   const renderProps = $derived([{ id }, restProps]);
 </script>
 
 <Render
   defaultTagName="div"
-  enabled={rendered}
+  enabled={transition.mounted}
   {render}
-  state={field.state}
-  stateAttributesMapping={fieldValidityMapping}
+  state={componentState}
+  {stateAttributesMapping}
   class={classProp}
   style={styleProp}
   bind:ref
+  onRef={(node) => {
+    errorEl = node;
+  }}
   props={renderProps}
 >
   {#if children}
     {@render children()}
-  {:else if field.validityData.error}
-    {field.validityData.error}
+  {:else if Array.isArray(displayedError)}
+    {#if displayedError.length > 1}
+      <ul>
+        {#each displayedError as message, i (i)}
+          <li>{message}</li>
+        {/each}
+      </ul>
+    {:else if displayedError.length === 1}
+      {displayedError[0]}
+    {/if}
+  {:else if displayedError}
+    {displayedError}
   {/if}
 </Render>

@@ -2,6 +2,8 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { popupStateMapping } from '../../utils/popupStateMapping.js';
+  import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
   import {
     useNavigationMenuPositionerContext,
     useNavigationMenuRootContext,
@@ -43,6 +45,7 @@
       'aria-hidden': 'true' as const,
       style: positioner.arrowStyles,
     },
+    getDisabledMountTransitionStyles(root.transitionStatus),
     restProps,
   ]);
 </script>
@@ -51,6 +54,7 @@
   defaultTagName="div"
   {render}
   state={componentState}
+  stateAttributesMapping={popupStateMapping}
   class={classProp}
   style={styleProp}
   bind:ref

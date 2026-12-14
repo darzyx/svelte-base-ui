@@ -213,4 +213,228 @@ describe('mergeProps', () => {
     expect(result).toEqual({ class: 'next base' });
     expect(shared).toEqual({ class: 'base' });
   });
+
+  // Remaining 1:1 upstream mergeProps.test.ts cases
+  it('makes a lone obscure DOM event handler preventable', () => {
+    let prevented = false;
+    const merged = mergeProps<'button'>(
+      {},
+      {
+        oncontextmenu(event) {
+          event.preventBaseUIHandler();
+          prevented = event.baseUIHandlerPrevented === true;
+        },
+      },
+    );
+    merged.oncontextmenu?.(new MouseEvent('contextmenu') as any);
+    expect(prevented).toBe(true);
+  });
+
+  it('merges styles with undefined and omits style when both are undefined', () => {
+    expect(mergeProps<'button'>({}, { style: { color: 'red' } }).style).toBe('color: red');
+    expect(mergeProps<'button'>({}, {}).style).toBe(undefined);
+  });
+
+  it('merges multiple classes rightmost first, handles undefined, and omits when both undefined', () => {
+    expect(
+      mergeProps<'div'>({ class: 'class-1' }, { class: 'class-2' }, { class: 'class-3' }).class,
+    ).toBe('class-3 class-2 class-1');
+    expect(mergeProps<'button'>({}, { class: 'external-class' }).class).toBe('external-class');
+    expect(mergeProps<'button'>({}, {}).class).toBe(undefined);
+  });
+
+  it('does not prevent internal handler if event.preventBaseUIHandler() is not called', () => {
+    let ran = false;
+    const merged = mergeProps<'button'>(
+      { onclick() {} },
+      {
+        onclick() {
+          ran = true;
+        },
+      },
+    );
+    merged.onclick?.(new MouseEvent('click') as any);
+    expect(ran).toBe(true);
+  });
+
+  it('prevents all earlier internal handlers if event.preventBaseUIHandler() is called', () => {
+    let ran = false;
+    const merged = mergeProps<'button'>(
+      {
+        onclick() {
+          ran = true;
+        },
+      },
+      {
+        onclick() {
+          ran = true;
+        },
+      },
+      {
+        onclick(event) {
+          event.preventBaseUIHandler();
+        },
+      },
+    );
+    merged.onclick?.(new MouseEvent('click') as any);
+    expect(ran).toBe(false);
+  });
+
+  it.each([
+    { name: 'a boolean', eventArgument: true },
+    { name: 'a number', eventArgument: 13 },
+    { name: 'a string', eventArgument: 'newValue' },
+    { name: 'an object', eventArgument: { key: 'value' } },
+    { name: 'an array', eventArgument: ['value'] },
+    { name: 'a function', eventArgument: () => 'value' },
+  ])('handles non-standard event handlers called with $name', ({ eventArgument }) => {
+    const log: string[] = [];
+    const merged = mergeProps<any>(
+      { onValueChange: () => log.push('1') },
+      { onValueChange: () => log.push('0') },
+    );
+    merged.onValueChange(eventArgument);
+    expect(log).toEqual(['0', '1']);
+  });
+
+  it('forwards all arguments for a lone non-standard event handler', () => {
+    const handler = vi.fn();
+    const merged = mergeProps<any>({}, { onOpenChange: handler });
+    const eventDetails = { reason: 'test' };
+    merged.onOpenChange?.(true, eventDetails);
+    expect(handler).toHaveBeenCalledWith(true, eventDetails);
+  });
+
+  it('forwards additional arguments for DOM event handlers', () => {
+    const log: Array<[string, string]> = [];
+    const merged = mergeProps<any>(
+      {
+        onmousedown(_event: BaseUIEvent<MouseEvent>, details: { reason: string }) {
+          log.push(['ours', details.reason]);
+        },
+      },
+      {
+        onmousedown(_event: BaseUIEvent<MouseEvent>, details: { reason: string }) {
+          log.push(['theirs', details.reason]);
+        },
+      },
+    );
+    merged.onmousedown?.(new MouseEvent('mousedown') as any, { reason: 'pointer' });
+    expect(log).toEqual([
+      ['theirs', 'pointer'],
+      ['ours', 'pointer'],
+    ]);
+  });
+
+  it('merges internal props so later arguments override earlier ones', () => {
+    const merged = mergeProps<'button'>(
+      { title: 'internal title 2' },
+      { title: 'internal title 1' },
+      {},
+    );
+    expect(merged.title).toBe('internal title 1');
+  });
+
+  it('sets baseUIHandlerPrevented to true after calling preventBaseUIHandler()', () => {
+    let observedFlag: boolean | undefined;
+    const merged = mergeProps<'button'>(
+      { onclick() {} },
+      {
+        onclick(event) {
+          event.preventBaseUIHandler();
+          observedFlag = event.baseUIHandlerPrevented;
+        },
+      },
+    );
+    merged.onclick?.(new MouseEvent('click') as any);
+    expect(observedFlag).toBe(true);
+  });
+
+  describe('props getters', () => {
+    it('calls the props getter with the props accumulated before it', () => {
+      let observedProps: Record<string, any> | undefined;
+      const propsGetter = vi.fn((props: Record<string, any>) => {
+        observedProps = { ...props };
+        return props;
+      });
+
+      mergeProps<'div'>({ id: '2', class: 'test-class' }, propsGetter, { id: '1', role: 'button' });
+      expect(propsGetter).toHaveBeenCalledTimes(1);
+      expect(observedProps).toEqual({ id: '2', class: 'test-class' });
+    });
+
+    it('calls the props getter with merged props accumulated before it', () => {
+      let observedProps: Record<string, any> | undefined;
+      const propsGetter = vi.fn((props: Record<string, any>) => {
+        observedProps = { ...props };
+        return props;
+      });
+
+      mergeProps<'div'>(
+        { role: 'button', class: 'test-class' },
+        { role: 'tab' },
+        propsGetter,
+        { id: 'one' },
+      );
+      expect(propsGetter).toHaveBeenCalledTimes(1);
+      expect(observedProps).toEqual({ role: 'tab', class: 'test-class' });
+    });
+
+    it('calls the props getter with an empty object if no props precede it', () => {
+      let observedProps: Record<string, any> | undefined;
+      const propsGetter = vi.fn((props: Record<string, any>) => {
+        observedProps = { ...props };
+        return props;
+      });
+
+      mergeProps<'div'>(propsGetter, { id: '1' });
+      expect(propsGetter).toHaveBeenCalledTimes(1);
+      expect(observedProps).toEqual({});
+    });
+
+    it('accepts the result of the props getter as replacement', () => {
+      const result = mergeProps<'div'>(
+        { id: 'two', role: 'tab' },
+        { id: 'one' },
+        () => ({ class: 'test-class' }),
+      );
+      expect(result).toEqual({ class: 'test-class' });
+    });
+
+    it('does not automatically prevent handlers manually called by getter handlers', () => {
+      const log: string[] = [];
+      const merged = mergeProps<'button'>(
+        { onclick: () => log.push('first-handler') },
+        (props) => ({
+          onclick(event: BaseUIEvent<MouseEvent>) {
+            event.preventBaseUIHandler();
+            log.push('getter-handler');
+            props.onclick?.(new MouseEvent('click') as any);
+          },
+        }),
+        { onclick: () => log.push('last-handler') },
+      );
+      merged.onclick?.(new MouseEvent('click') as any);
+      expect(log).toEqual(['last-handler', 'getter-handler', 'first-handler']);
+    });
+
+    it('allows props getter handlers to check baseUIHandlerPrevented manually', () => {
+      const log: string[] = [];
+      const merged = mergeProps<'button'>(
+        { onclick: () => log.push('first-handler') },
+        (props) => ({
+          onclick(event: BaseUIEvent<MouseEvent>) {
+            event.preventBaseUIHandler();
+            log.push('getter-handler');
+            if (!event.baseUIHandlerPrevented) {
+              props.onclick?.(new MouseEvent('click') as any);
+            }
+          },
+        }),
+        { onclick: () => log.push('last-handler') },
+      );
+      merged.onclick?.(new MouseEvent('click') as any);
+      expect(log).toEqual(['last-handler', 'getter-handler']);
+    });
+  });
 });

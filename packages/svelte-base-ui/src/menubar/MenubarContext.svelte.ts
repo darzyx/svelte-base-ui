@@ -1,12 +1,21 @@
 import { getContext, setContext } from 'svelte';
 import type { Orientation } from '../types/index.js';
+import type { MenuStore } from '../menu/store/MenuStore.svelte.js';
+import type { MenuRootChangeEventReason } from '../menu/types.js';
 
-export interface MenubarMenuEntry {
+export interface MenubarTriggerEntry {
   id: string;
-  getTrigger: () => HTMLElement | null;
-  setOpen: (open: boolean) => void;
+  getElement: () => HTMLElement | null;
+  getStore: () => MenuStore<any>;
   isOpen: () => boolean;
   isDisabled: () => boolean;
+  openFromMenubar: (reason: MenuRootChangeEventReason, event?: Event) => void;
+  closeFromMenubar: (reason: MenuRootChangeEventReason, event?: Event) => void;
+}
+
+export interface MenubarRootMenuEntry {
+  id: string;
+  isOpen: () => boolean;
 }
 
 export interface MenubarContextValue {
@@ -15,13 +24,23 @@ export interface MenubarContextValue {
   readonly orientation: Orientation;
   readonly loopFocus: boolean;
   readonly hasSubmenuOpen: boolean;
-  readonly activeMenuId: string | null;
+  readonly activeTriggerId: string | null;
   readonly menubarElement: HTMLElement | null;
-  setActiveMenuId(id: string | null): void;
-  setFocusedMenuId(id: string): void;
+  registerTrigger(entry: MenubarTriggerEntry): () => void;
+  registerRootMenu(entry: MenubarRootMenuEntry): () => void;
+  notifyTriggerOpenChange(
+    triggerId: string,
+    open: boolean,
+    reason: MenuRootChangeEventReason | null,
+  ): void;
+  setFocusedTriggerId(id: string): void;
   isRovingActive(id: string): boolean;
-  registerMenu(entry: MenubarMenuEntry): () => void;
-  focusAdjacentMenu(currentId: string, delta: 1 | -1 | 'first' | 'last', openTarget: boolean): void;
+  focusAdjacentTrigger(
+    currentTriggerId: string | null,
+    delta: 1 | -1 | 'first' | 'last',
+    openTarget: boolean,
+    event?: Event,
+  ): void;
 }
 
 const MENUBAR_KEY = Symbol('BaseUIMenubarContext');
@@ -35,7 +54,9 @@ export function useMenubarContext(optional: true): MenubarContextValue | null;
 export function useMenubarContext(optional = false): MenubarContextValue | null {
   const ctx = getContext<MenubarContextValue | undefined>(MENUBAR_KEY) ?? null;
   if (!ctx && !optional) {
-    throw new Error('Base UI: MenubarContext is missing.');
+    throw new Error(
+      'Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.',
+    );
   }
   return ctx;
 }

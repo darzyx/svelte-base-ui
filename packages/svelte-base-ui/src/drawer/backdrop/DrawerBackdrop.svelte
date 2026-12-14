@@ -1,18 +1,14 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
-  import { inertValue } from '../../utils/inertValue.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { useDialogRootContext } from '../../dialog/root/DialogRootContext.svelte.js';
-  import { useDrawerRootContext } from '../DrawerContext.svelte.js';
   import type { DrawerBackdropProps, DrawerBackdropState } from '../types.js';
-
-  const backdropMapping: StateAttributesMapping<DrawerBackdropState> = {
-    ...popupTransitionStateMapping,
-    swiping(value) {
-      return value ? { 'data-swiping': '' } : null;
-    },
-  };
+  import {
+    DRAWER_SWIPE_PROGRESS_VAR,
+    DRAWER_SWIPE_STRENGTH_VAR,
+  } from '../utils/constants.js';
 
   let {
     forceRender = false,
@@ -24,26 +20,39 @@
     ...restProps
   }: DrawerBackdropProps = $props();
 
-  const dialog = useDialogRootContext();
-  const drawer = useDrawerRootContext();
+  const store = useDialogRootContext();
 
-  const enabled = $derived(forceRender || !dialog.nested);
+  const enabled = $derived(forceRender || !store.nested);
+
+  const backdropAttachment: Attachment<HTMLElement> = (node) => {
+    const divNode = node as HTMLDivElement;
+    untrack(() => {
+      store.setBackdropElement(divNode);
+    });
+    return () => {
+      untrack(() => {
+        if (store.backdropElement === divNode) {
+          store.setBackdropElement(null);
+        }
+      });
+    };
+  };
 
   const componentState = $derived<DrawerBackdropState>({
-    open: dialog.open,
-    swiping: drawer.swiping,
-    transitionStatus: dialog.transitionStatus,
+    open: store.open,
+    transitionStatus: store.transitionStatus,
   });
 
   const renderProps = $derived([
     {
       role: 'presentation',
-      hidden: !dialog.mounted,
-      inert: inertValue(!dialog.open),
+      hidden: !store.mounted,
       style: {
+        pointerEvents: !store.open ? 'none' : undefined,
         userSelect: 'none',
         WebkitUserSelect: 'none',
-        '--drawer-swipe-progress': String(drawer.swipeProgress),
+        [DRAWER_SWIPE_PROGRESS_VAR]: '0',
+        [DRAWER_SWIPE_STRENGTH_VAR]: '1',
       },
     },
     restProps,
@@ -55,10 +64,11 @@
   {enabled}
   {render}
   state={componentState}
-  stateAttributesMapping={backdropMapping}
+  stateAttributesMapping={popupTransitionStateMapping}
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={backdropAttachment}
   props={renderProps}
 >
   {@render children?.()}

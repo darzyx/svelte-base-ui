@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { useToastRootContext } from '../ToastContext.svelte.js';
-  import type { ToastTitleProps } from '../types.js';
+  import { isRenderableNode } from '../utils/isRenderableNode.js';
+  import type { ToastTitleProps, ToastTitleState } from '../types.js';
 
   let {
     id: idProp,
@@ -17,22 +18,26 @@
   const id = $derived(idProp ?? generatedId);
   const root = useToastRootContext();
 
+  const fallbackContent = $derived(root.toast.title);
+  const shouldRender = $derived(children !== undefined || isRenderableNode(fallbackContent));
+
   $effect.pre(() => {
-    root.setTitleId(id);
+    if (!shouldRender) {
+      return undefined;
+    }
+    const currentId = id;
+    root.setTitleId(currentId);
     return () => {
-      if (root.titleId === id) {
-        root.setTitleId(undefined);
-      }
+      root.clearTitleId(currentId);
     };
   });
 
-  const componentState = $derived({ type: root.toast.type });
-  const hasContent = $derived(Boolean(children || root.toast.title));
+  const componentState = $derived<ToastTitleState>({ type: root.toast.type });
 </script>
 
 <Render
   defaultTagName="h2"
-  enabled={hasContent}
+  enabled={shouldRender}
   {render}
   state={componentState}
   class={classProp}
@@ -43,6 +48,6 @@
   {#if children}
     {@render children()}
   {:else}
-    {root.toast.title}
+    {fallbackContent}
   {/if}
 </Render>

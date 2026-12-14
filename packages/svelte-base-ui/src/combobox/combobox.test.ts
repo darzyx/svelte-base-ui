@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { Combobox } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import { describePopupConformance } from '../test/popupConformanceTests.js';
@@ -112,8 +112,10 @@ describe('<Combobox />', () => {
     await fireEvent.click(input);
     expect(screen.getByTestId('popup')).toBeTruthy();
 
-    await fireEvent.blur(input, { relatedTarget: outside });
-    expect(screen.queryByTestId('popup')).toBeNull();
+    await fireEvent.focusOut(input, { relatedTarget: outside });
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBeNull();
+    });
     const closeCall = onOpenChange.mock.calls.find(([open]) => open === false);
     expect(closeCall?.[1]?.reason).toBe('focus-out');
   });
@@ -142,6 +144,7 @@ describe('<Combobox />', () => {
     itemRole: 'option',
     focusModel: 'virtual',
     homeEnd: false,
+    typeahead: false,
     selectable: true,
     spaceActivates: false,
     enterSpaceOpen: false,

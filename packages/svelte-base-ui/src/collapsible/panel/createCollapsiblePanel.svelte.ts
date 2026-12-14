@@ -119,7 +119,7 @@ export function createCollapsiblePanel(options: CreateCollapsiblePanelOptions) {
   let dimensions = $state<Dimensions>(EMPTY_DIMENSIONS);
   let lastMeasuredDimensions: Dimensions = EMPTY_DIMENSIONS;
   let shouldSkipNextOpen = false;
-  let shouldPreventMountAnimation = untrack(() => options.getOpen());
+  let shouldPreventMountAnimation = $state(untrack(() => options.getOpen()));
   let forcePanelIdle = $state(false);
   let pendingTemporaryStyleRestore: (() => void) | null = null;
 
@@ -178,7 +178,7 @@ export function createCollapsiblePanel(options: CreateCollapsiblePanelOptions) {
     };
   });
 
-  $effect.pre(() => {
+  $effect(() => {
     const open = options.getOpen();
     const mounted = options.getMounted();
     const transitionStatus = options.getTransitionStatus();
@@ -200,7 +200,12 @@ export function createCollapsiblePanel(options: CreateCollapsiblePanelOptions) {
     const detected = getAnimationType(panel, preventOpenAnim);
     animationType = detected;
 
-    if (open && transitionStatus === 'idle' && shouldPreventMountAnimation && detected === 'css-animation') {
+    if (
+      open &&
+      transitionStatus === 'idle' &&
+      shouldPreventMountAnimation &&
+      detected === 'css-animation'
+    ) {
       lastMeasuredDimensions = getDimensions(panel);
       return undefined;
     }

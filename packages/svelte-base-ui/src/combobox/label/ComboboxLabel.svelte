@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
+  import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { createLabel } from '../../internals/labelable-provider/index.js';
+  import { error } from '../../utils/log.js';
   import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxLabelProps } from '../types.js';
 
@@ -15,15 +17,28 @@
     ...restProps
   }: ComboboxLabelProps = $props();
 
-  const generatedId = $props.id();
   const store = useComboboxRootContext();
   const fieldCtx = useFieldRootContext();
-  const id = $derived(idProp ?? generatedId);
+  const id = $derived(idProp ?? `${store.rootId}-label`);
+
+  $effect(() => {
+    const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+    if (proc?.env?.NODE_ENV === 'production') {
+      return;
+    }
+    if (!store.inputElement || store.inputInsidePopup) {
+      return;
+    }
+    error(
+      '<Combobox.Label> labels <Combobox.Trigger> only. When <Combobox.Input> is the form control, use a native <label> or <Field.Label> instead.',
+    );
+  });
 
   const label = createLabel({
     id: () => id,
-    fallbackControlId: () => store.inputId,
-    native: () => true,
+    fallbackControlId: () =>
+      store.triggerElement?.id ?? (store.inputInsidePopup ? store.inputId : undefined),
+    native: () => false,
     setLabelId: (nextId) => store.setLabelId(nextId),
   });
 
@@ -31,9 +46,10 @@
 </script>
 
 <Render
-  defaultTagName="label"
+  defaultTagName="div"
   {render}
   state={fieldCtx.state}
+  stateAttributesMapping={fieldValidityMapping}
   class={classProp}
   style={styleProp}
   bind:ref

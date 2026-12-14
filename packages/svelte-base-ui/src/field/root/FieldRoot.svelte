@@ -21,6 +21,16 @@
   import type { HTMLProps } from '../../types/index.js';
   import type { FieldRootProps } from '../types.js';
 
+  const validityKeys = Object.keys(DEFAULT_VALIDITY_STATE) as Array<keyof ValidityState>;
+
+  function makeState(customError: boolean): Record<keyof ValidityState, boolean> {
+    return { ...DEFAULT_VALIDITY_STATE, valid: !customError, customError };
+  }
+
+  function getNativeErrors(element: HTMLInputElement | null): string[] {
+    return element && element.validationMessage ? [element.validationMessage] : [];
+  }
+
   let {
     validate: validateProp,
     validationDebounceTime = 0,
@@ -39,7 +49,6 @@
   }: FieldRootProps = $props();
 
   const uid = $props.id();
-  const fieldRegistrationId = `${uid}-field`;
   const formContext = useFormContext();
   const fieldsetContext = useFieldsetRootContext(true);
   const labelableContext = createLabelableProvider({ defaultId: `${uid}-control` });
@@ -52,16 +61,33 @@
   let dirtyInternal = $state(false);
   let filled = $state(false);
   let focused = $state(false);
-  let markedDirty = false;
 
   const touched = $derived(touchedProp ?? touchedInternal);
   const dirty = $derived(dirtyProp ?? dirtyInternal);
 
+  let markedDirty = untrack(() => Boolean(dirtyProp));
+  $effect.pre(() => {
+    if (dirtyProp !== undefined) {
+      markedDirty = dirtyProp;
+    }
+  });
+
+  let registeredFieldName = $state<string | undefined>(undefined);
+  const effectiveName = $derived(name ?? registeredFieldName);
+
   const focusOwnerRef: { current: unknown } = { current: undefined };
   const inputRef: { current: HTMLInputElement | null } = { current: null };
   const registeredInputs: RegisteredInputs = new Map();
-  const controlRegistrations = new Map<symbol, FieldControlRegistration>();
   let validationCommitId = 0;
+  let customValidityRecord: [element: HTMLInputElement, message: string, displaced: string] | null =
+    null;
+
+  let activeControlSource: symbol | null = null;
+  let activeRegistration: FieldControlRegistration | null = null;
+  const replacedControlRefs = new WeakSet<{ current: HTMLElement | null }>();
+  let initialValueCaptured = false;
+  let registeredFormId: string | undefined = undefined;
+  let unregisterFormField: (() => void) | undefined = undefined;
 
   let validityData = $state<FieldValidityData>({
     state: { ...DEFAULT_VALIDITY_STATE },
@@ -72,30 +98,14 @@
   });
 
   const formError = $derived.by(() => {
-    if (!name || !Object.prototype.hasOwnProperty.call(formContext.errors, name)) {
+    if (!effectiveName || !Object.prototype.hasOwnProperty.call(formContext.errors, effectiveName)) {
       return null;
     }
-    return formContext.errors[name] ?? null;
+    return formContext.errors[effectiveName] ?? null;
   });
 
   const hasFormError = $derived(Boolean(Array.isArray(formError) ? formError.length : formError));
   const invalid = $derived(invalidProp === true || hasFormError);
-
-  const effectiveValidityData = $derived.by<FieldValidityData>(() => {
-    if (!hasFormError) {
-      return validityData;
-    }
-    const formErrorsList = Array.isArray(formError) ? formError : formError ? [formError] : [];
-    return {
-      ...validityData,
-      state: {
-        ...validityData.state,
-        valid: false,
-      },
-      error: formErrorsList[0] ?? '',
-      errors: formErrorsList,
-    };
-  });
 
   const valid = $derived<boolean | null>(
     invalid ? false : disabled ? null : validityData.state.valid,
@@ -110,19 +120,11 @@
     focused,
   });
 
-  function getActiveControlRegistration(): FieldControlRegistration | undefined {
-    let last: FieldControlRegistration | undefined;
-    for (const reg of controlRegistrations.values()) {
-      last = reg;
-    }
-    return last;
-  }
-
   function findRepresentativeInput(): HTMLInputElement | null {
     const formElement = formContext.elementRef.current;
     let fallback: HTMLInputElement | null = null;
-    for (const input of registeredInputs.keys()) {
-      if (!isEligibleInput(input, formElement)) {
+    for (const [input, reg] of registeredInputs) {
+      if (replacedControlRefs.has(reg.controlRef) || !isEligibleInput(input, formElement)) {
         continue;
       }
       if (!input.validity.valid) {
@@ -156,129 +158,174 @@
     );
   }
 
-  function readNativeValidity(
-    el: HTMLInputElement | null,
-  ): FieldValidityData['state'] & { message: string } {
-    if (el && el.willValidate && !el.disabled) {
-      const v = el.validity;
-      const computed = {
-        badInput: v.badInput,
-        customError: v.customError,
-        patternMismatch: v.patternMismatch,
-        rangeOverflow: v.rangeOverflow,
-        rangeUnderflow: v.rangeUnderflow,
-        stepMismatch: v.stepMismatch,
-        tooLong: v.tooLong,
-        tooShort: v.tooShort,
-        typeMismatch: v.typeMismatch,
-        valueMissing: v.valueMissing,
-        valid: v.valid as boolean | null,
-        message: el.validationMessage,
-      };
-      if (
-        computed.valueMissing &&
-        !markedDirty &&
-        !computed.badInput &&
-        !computed.customError &&
-        !computed.patternMismatch &&
-        !computed.rangeOverflow &&
-        !computed.rangeUnderflow &&
-        !computed.stepMismatch &&
-        !computed.tooLong &&
-        !computed.tooShort &&
-        !computed.typeMismatch
-      ) {
-        computed.valid = true;
-        computed.valueMissing = false;
-        computed.message = '';
+  function setCustomValidity(element: HTMLInputElement, message: string): void {
+    // Never reinstall a native constraint message as custom validity.
+    const displaced = element.validity.customError ? element.validationMessage : '';
+    const ownedMessage = message.replace(/\r\n?/g, '\n');
+    element.setCustomValidity(ownedMessage);
+    customValidityRecord = [element, ownedMessage, displaced];
+  }
+
+  function clearCustomValidity(): void {
+    const record = customValidityRecord;
+    customValidityRecord = null;
+    // Replacement transfers ownership; barred controls hide `validationMessage`.
+    if (record && (!record[0].willValidate || record[0].validationMessage === record[1])) {
+      record[0].setCustomValidity(record[2]);
+    }
+  }
+
+  function getNativeState(el: HTMLInputElement): Record<keyof ValidityState, boolean> {
+    const computedState = validityKeys.reduce(
+      (acc, key) => {
+        acc[key] = el.validity[key];
+        return acc;
+      },
+      {} as Record<keyof ValidityState, boolean>,
+    );
+
+    let hasOnlyValueMissingError = false;
+
+    for (const key of validityKeys) {
+      if (key === 'valid') {
+        continue;
       }
-      return computed;
+      if (key === 'valueMissing' && computedState[key]) {
+        hasOnlyValueMissingError = true;
+      } else if (computedState[key]) {
+        return computedState;
+      }
     }
-    return { ...DEFAULT_VALIDITY_STATE, valid: true, message: '' };
+
+    // Only make `valueMissing` mark the field invalid if it's been changed to reduce error noise.
+    if (hasOnlyValueMissingError && !markedDirty) {
+      computedState.valid = true;
+      computedState.valueMissing = false;
+    }
+    return computedState;
   }
 
-  function applyValidationResult(
-    val: unknown,
-    nativeState: FieldValidityData['state'] & { message: string },
-    customResult: string | string[] | null | void,
-  ): void {
-    const customErrors = Array.isArray(customResult)
-      ? customResult.filter(Boolean)
-      : customResult
-        ? [customResult]
-        : [];
-    const hasCustomError = customErrors.length > 0;
-    const isNativeValid = nativeState.valid !== false;
-    const isValid = isNativeValid && !hasCustomError;
-
-    const errors: string[] = [];
-    if (!isNativeValid && nativeState.message) {
-      errors.push(nativeState.message);
-    }
-    errors.push(...customErrors);
-
-    const nextState: FieldValidityData['state'] = {
-      badInput: nativeState.badInput,
-      customError: nativeState.customError || hasCustomError,
-      patternMismatch: nativeState.patternMismatch,
-      rangeOverflow: nativeState.rangeOverflow,
-      rangeUnderflow: nativeState.rangeUnderflow,
-      stepMismatch: nativeState.stepMismatch,
-      tooLong: nativeState.tooLong,
-      tooShort: nativeState.tooShort,
-      typeMismatch: nativeState.typeMismatch,
-      valueMissing: nativeState.valueMissing,
-      valid: isValid,
-    };
-
-    validityData = {
-      state: nextState,
-      error: errors[0] ?? '',
-      errors,
-      value: val,
-      initialValue: validityData.initialValue,
-    };
-  }
-
-  function commit(value: unknown, revalidate = false): Promise<void> | void {
-    if (disabled) {
-      return;
-    }
-
+  async function commit(value: unknown, revalidate = false): Promise<void> {
     validationCommitId += 1;
     const commitId = validationCommitId;
 
-    const targetEl = resolveRepresentativeInput();
+    function publish(validityState: FieldValidityData['state'], errorMessages: string[]): void {
+      // `valueMissing` may be suppressed while the native message remains non-empty.
+      const errors = validityState.valid === false ? errorMessages : [];
+      validityData = {
+        value,
+        state: validityState,
+        error: errors[0] ?? '',
+        errors,
+        initialValue: validityData.initialValue,
+      };
+    }
+
+    let element = resolveRepresentativeInput();
+
+    function refreshState(): FieldValidityData['state'] {
+      element = resolveRepresentativeInput();
+      // Barred controls expose no usable native constraint state.
+      return element?.willValidate ? getNativeState(element) : makeState(false);
+    }
 
     if (revalidate) {
-      if (valid !== false || !targetEl) {
+      if (valid !== false || !element) {
         return;
       }
-      if (!targetEl.validity.valueMissing) {
-        applyValidationResult(value, { ...DEFAULT_VALIDITY_STATE, valid: true, message: '' }, null);
+
+      if (!element.validity.valueMissing) {
+        // The 'valueMissing' (required) condition has been resolved by the user typing.
+        // Temporarily mark the field as valid for this onChange event.
+        // Other native errors (e.g., typeMismatch) will be caught by full validation on blur or submit.
+        clearCustomValidity();
+        // Clearing can make another registered input with a custom error representative.
+        const currentElement = resolveRepresentativeInput();
+        const foreign = currentElement?.validity.customError ? getNativeErrors(currentElement) : [];
+        publish(makeState(foreign.length > 0), foreign);
         return;
       }
+
+      // A stale custom error can coexist with valueMissing, but defer any other native errors.
+      for (const key of validityKeys) {
+        if (
+          key !== 'valid' &&
+          key !== 'valueMissing' &&
+          key !== 'customError' &&
+          element.validity[key]
+        ) {
+          return;
+        }
+      }
+
+      // Value is still missing: publish the current native state so valueMissing and the changed
+      // value are observable immediately. Full custom validation still waits for its boundary.
     }
 
     debounceTimeout.clear();
 
-    const nativeState = readNativeValidity(targetEl);
+    // Do not read Base UI's previous message back as a native constraint.
+    clearCustomValidity();
 
-    if (!validateProp) {
-      applyValidationResult(value, nativeState, null);
-      return;
-    }
+    let nextState: FieldValidityData['state'] = refreshState();
+    let validationErrors = element?.willValidate ? getNativeErrors(element) : [];
 
-    const result = validateProp(value, formContext.getFormValues());
-    if (result && typeof (result as Promise<any>).then === 'function') {
-      return (result as Promise<string | string[] | null | void>).then((resolved) => {
+    const isValidatingOnChange = shouldValidateOnChange();
+
+    // Native or externally set errors take precedence outside onChange validation.
+    if (validationErrors.length === 0 || isValidatingOnChange) {
+      const rawFormValues = formContext.getFormValues();
+      const formValues =
+        effectiveName && !(effectiveName in rawFormValues)
+          ? { ...rawFormValues, [effectiveName]: value }
+          : rawFormValues;
+      const resultOrPromise = validateProp ? validateProp(value, formValues) : null;
+      let result: string | string[] | null | void;
+
+      if (
+        typeof resultOrPromise === 'object' &&
+        resultOrPromise !== null &&
+        'then' in resultOrPromise
+      ) {
+        // Validity is unknown while the validator runs, so go neutral, but keep what must block
+        // submission synchronously: native failures, and a previous custom error outside onSubmit
+        // mode. A previous native error is never kept, since `nextState` already carries the fresh
+        // native verdict.
+        if (nextState.valid === false) {
+          publish(nextState, validationErrors);
+        } else if (validationMode === 'onSubmit' || !validityData.state.customError) {
+          nextState.valid = null;
+          publish(nextState, validationErrors);
+        }
+
+        // A rejected validator keeps the previously published state, so a transient
+        // failure can't retire an error and unblock submission.
+        result = await resultOrPromise;
+
         if (commitId !== validationCommitId) {
           return;
         }
-        applyValidationResult(value, readNativeValidity(resolveRepresentativeInput()), resolved);
-      });
+        nextState = refreshState();
+      } else {
+        result = resultOrPromise;
+      }
+
+      // Empty results and empty array entries are valid.
+      validationErrors = result ? ([] as string[]).concat(result).filter(Boolean) : [];
+
+      if (validationErrors.length > 0) {
+        nextState.valid = false;
+        nextState.customError = true;
+        // Keep custom errors for barred controls in field state only.
+        if (element?.willValidate) {
+          setCustomValidity(element, validationErrors.join('\n'));
+        }
+      } else {
+        validationErrors = element?.willValidate ? getNativeErrors(element) : [];
+      }
     }
-    applyValidationResult(value, nativeState, result as string | string[] | null | void);
+
+    publish(nextState, validationErrors);
   }
 
   function change(value: unknown, cancelPending = false): void {
@@ -289,7 +336,7 @@
     }
 
     const validateOnChange = shouldValidateOnChange();
-    if (validateOnChange && value !== '' && validationDebounceTime > 0) {
+    if (validateOnChange && value !== '' && validationDebounceTime) {
       debounceTimeout.start(validationDebounceTime, () => {
         void commit(value);
       });
@@ -298,16 +345,29 @@
     }
   }
 
-  function getCurrentValue(): unknown {
-    const reg = getActiveControlRegistration();
-    if (reg) {
-      return reg.getValue ? reg.getValue() : reg.value;
+  function getValueForForm(): unknown {
+    if (!activeRegistration) {
+      return undefined;
     }
-    const el = resolveRepresentativeInput();
-    if (el && 'value' in el) {
-      return el.value;
+    if (activeRegistration.getValue) {
+      return activeRegistration.getValue();
     }
-    return null;
+    return activeRegistration.value;
+  }
+
+  function getRegistrationValue(registration: FieldControlRegistration): unknown {
+    return registration.value === undefined ? getValueForForm() : registration.value;
+  }
+
+  function captureInitialValue(registration: FieldControlRegistration): void {
+    if (initialValueCaptured) {
+      return;
+    }
+    initialValueCaptured = true;
+    const initialValue = getRegistrationValue(registration);
+    if (validityData.initialValue !== initialValue) {
+      validityData = { ...validityData, initialValue };
+    }
   }
 
   /**
@@ -315,8 +375,74 @@
    */
   export function validate(): void {
     markedDirty = true;
-    void commit(getCurrentValue(), false);
+    if (!activeRegistration) {
+      void commit(validityData.value);
+      return;
+    }
+    void commit(getRegistrationValue(activeRegistration));
   }
+
+  function syncFormRegistration(): void {
+    const id = activeRegistration?.id;
+    if (!id) {
+      if (unregisterFormField) {
+        unregisterFormField();
+        unregisterFormField = undefined;
+        registeredFormId = undefined;
+      }
+      return;
+    }
+
+    // Preserve Map insertion order in Form when updating an existing field registration.
+    if (registeredFormId === id && unregisterFormField) {
+      return;
+    }
+
+    if (unregisterFormField) {
+      unregisterFormField();
+      unregisterFormField = undefined;
+    }
+
+    registeredFormId = id;
+    unregisterFormField = formContext.registerField(id, {
+      get name() {
+        return name ?? activeRegistration?.name;
+      },
+      validate,
+      getValue: getValueForForm,
+      getControlEl: () =>
+        activeRegistration?.controlRef.current ?? getInputControl() ?? inputRef.current,
+      getValidityData: () => ({
+        state: {
+          valid: !invalid && validityData.state.valid,
+        },
+        errors: hasFormError
+          ? Array.isArray(formError)
+            ? formError
+            : formError
+              ? [formError]
+              : []
+          : validityData.errors,
+      }),
+    });
+  }
+
+  $effect(() => {
+    const rootName = name;
+    if (activeRegistration) {
+      registeredFieldName = rootName ? undefined : activeRegistration.name;
+    }
+  });
+
+  $effect.pre(() => {
+    return () => {
+      if (unregisterFormField) {
+        unregisterFormField();
+        unregisterFormField = undefined;
+        registeredFormId = undefined;
+      }
+    };
+  });
 
   function getValidationProps(controlDisabled: boolean, externalProps: HTMLProps = {}): HTMLProps {
     const withDesc = labelableContext.getDescriptionProps(externalProps);
@@ -344,40 +470,40 @@
   ): void {
     untrack(() => {
       if (registration === undefined) {
-        controlRegistrations.delete(source);
+        if (activeControlSource === source) {
+          activeControlSource = null;
+          change(undefined, true);
+          activeRegistration = null;
+          registeredFieldName = undefined;
+          syncFormRegistration();
+        }
         return;
       }
-      controlRegistrations.set(source, registration);
-      if (validityData.initialValue === null && registration.value !== undefined) {
-        validityData = { ...validityData, initialValue: registration.value };
+
+      const previousSource = activeControlSource;
+      // Drop work owned by a replaced control, but not on first registration.
+      if (previousSource && previousSource !== source) {
+        change(undefined, true);
+        const previousControlRef = activeRegistration?.controlRef;
+        if (previousControlRef && previousControlRef !== registration.controlRef) {
+          replacedControlRefs.add(previousControlRef);
+        }
       }
+
+      activeControlSource = source;
+      activeRegistration = registration;
+      registeredFieldName = name ? undefined : registration.name;
+      captureInitialValue(registration);
+      syncFormRegistration();
     });
   }
-
-  // Register field with ancestor Form
-  $effect(() => {
-    const fieldName = name;
-    return formContext.registerField(fieldRegistrationId, {
-      name: fieldName,
-      validate,
-      getValue: getCurrentValue,
-      getControlEl: () =>
-        getActiveControlRegistration()?.controlRef.current ??
-        getInputControl() ??
-        inputRef.current,
-      getValidityData: () => ({
-        state: { valid },
-        errors: effectiveValidityData.errors,
-      }),
-    });
-  });
 
   setFieldRootContext({
     get invalid() {
       return invalid;
     },
     get name() {
-      return name;
+      return effectiveName;
     },
     get disabled() {
       return disabled;
@@ -401,7 +527,7 @@
       return componentState;
     },
     get validityData() {
-      return effectiveValidityData;
+      return validityData;
     },
     get validationMode() {
       return validationMode;
@@ -417,14 +543,15 @@
       }
     },
     setDirty(v) {
+      if (dirtyProp !== undefined) {
+        return;
+      }
       if (v) {
         markedDirty = true;
       }
-      if (dirtyProp === undefined) {
-        untrack(() => {
-          dirtyInternal = v;
-        });
-      }
+      untrack(() => {
+        dirtyInternal = v;
+      });
     },
     setFilled(v) {
       untrack(() => {

@@ -4,25 +4,36 @@ import { Timeout } from '../../utils/timeout.svelte.js';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
 import type { InteractionType } from '../../floating/types.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
+import { contains } from '../../floating/utils/element.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import { REASONS } from '../../internals/reasons.js';
+import {
+  createChangeEventDetails,
+  createGenericEventDetails,
+} from '../../internals/createBaseUIEventDetails.js';
 import type { Orientation } from '../../types/index.js';
+import type { MenubarContextValue } from '../../menubar/MenubarContext.svelte.js';
 import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
+import { platform } from '../../utils/platform/index.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
 import {
   attachPreventUnmountOnClose,
   PATIENT_CLICK_THRESHOLD,
 } from '../../utils/popups/popupOpenState.js';
+import { isKeyboardClick, isKeyboardOpen } from '../utils/isKeyboardOpen.js';
 import type {
   MenuInstantType,
   MenuRootChangeEventDetails,
   MenuRootChangeEventReason,
+  MenuRootHighlightEventDetails,
+  MenuRootHighlightEventReason,
 } from '../types.js';
 
 export interface MenuItemEntry {
   element: HTMLElement;
   getLabel: () => string;
   isDisabled: () => boolean;
+  isNativelyDisabled?: () => boolean;
   isSubmenuTrigger?: boolean;
   openSubmenu?: () => void;
 }
@@ -38,6 +49,8 @@ export interface MenuStoreOptions<Payload = unknown> {
   highlightItemOnHover: () => boolean;
   closeParentOnEsc: () => boolean;
   nested: () => boolean;
+  parentMenu?: MenuStore<any> | null;
+  initialMenubar?: MenubarContextValue | null;
   isContextMenu?: () => boolean;
   floatingId: () => string;
   rootId?: () => string;
@@ -45,9 +58,18 @@ export interface MenuStoreOptions<Payload = unknown> {
   onOpenChange: (open: boolean, eventDetails: MenuRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
+  onItemHighlighted?: (
+    highlightedItem: HTMLElement | undefined,
+    eventDetails: MenuRootHighlightEventDetails,
+  ) => void;
   onForceUnmount: () => void;
   onActiveTriggerChange?: (triggerId: string | null) => void;
   initialTriggerId?: string | null;
+  initialInstantType?: MenuInstantType;
+  virtualFocus?: () => boolean;
+  allowEscape?: () => boolean;
+  resetOnPointerLeave?: () => boolean;
+  floatingTreeRoot?: FloatingTreeStore;
   _payloadType?: Payload;
 }
 
@@ -71,26 +93,48 @@ export class MenuStore<Payload = unknown> {
   #activeTriggerElement = $state.raw<Element | null>(null);
   #payload = $state.raw<Payload | undefined>(undefined);
   #openChangeReason = $state<MenuRootChangeEventReason | null>(null);
+  #openEvent: Event | null = null;
   #openMethod = $state<InteractionType | null>(null);
+  #menubar = $state.raw<MenubarContextValue | null>(null);
+  #allowTouchToClose = true;
+  #allowTouchToCloseTimeout = new Timeout();
+  #siblingCloseTimeout = new Timeout();
+  #siblingClosePending = false;
   #instantType = $state<MenuInstantType>(undefined);
+  #keyboardOpen = $state(false);
+  #virtualFocusElement = $state.raw<HTMLElement | null>(null);
+  #inputFocused = $state(false);
   #popupElement = $state.raw<HTMLElement | null>(null);
   #positionerElement = $state.raw<HTMLElement | null>(null);
+  #listElement = $state.raw<HTMLElement | null>(null);
+  #listId = $state<string | undefined>(undefined);
+  #itemsVersion = $state(0);
   #adaptiveOrigin = $state.raw<Middleware | undefined>(undefined);
   #openOnHover = $state(false);
   #closeDelay = $state(0);
+  #allowMouseEnter = false;
   #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
+  #submenus = new Set<MenuStore<any>>();
+  #lastReportedHighlightedItem: HTMLElement | undefined = undefined;
 
   // O(1) per-element highlight state via HighlightTracker
   #items: MenuItemEntry[] = [];
   #itemsDirty = false;
   #highlight = new HighlightTracker();
+  #highlightedElement = $state.raw<HTMLElement | null>(null);
+  #isTyping = false;
+  pointerModality = false;
+  virtualPress = false;
+  nestedFocusElement: Element | null = null;
   readonly allowMouseUpTriggerRef: { current: boolean };
 
   constructor(options: MenuStoreOptions<Payload>) {
     this.#options = options;
     this.#activeTriggerId = options.initialTriggerId ?? null;
+    this.#menubar = options.initialMenubar ?? null;
+    this.#instantType = options.initialInstantType;
     this.allowMouseUpTriggerRef = options.allowMouseUpTriggerRef ?? { current: false };
 
     const triggerElements = new PopupTriggerMap();
@@ -98,7 +142,7 @@ export class MenuStore<Payload = unknown> {
       triggerElements,
       payloads: new Map(),
       onOpenChangeComplete: options.onOpenChangeComplete,
-      floatingTreeRoot: new FloatingTreeStore(),
+      floatingTreeRoot: options.floatingTreeRoot ?? new FloatingTreeStore(),
       stickIfOpenTimeout: new Timeout(),
       stickIfOpen: true,
       beforeTriggerFocusGuardEl: null,
@@ -132,11 +176,11 @@ export class MenuStore<Payload = unknown> {
   }
 
   get modal(): boolean {
-    return this.#options.modal();
+    return this.#options.modal() && (this.#menubar ? this.#menubar.modal : true);
   }
 
   get disabled(): boolean {
-    return this.#options.disabled();
+    return this.#options.disabled() || (this.#menubar?.disabled ?? false);
   }
 
   get orientation(): Orientation {
@@ -157,6 +201,58 @@ export class MenuStore<Payload = unknown> {
 
   get nested(): boolean {
     return this.#options.nested();
+  }
+
+  get parentMenu(): MenuStore<any> | null {
+    return this.#options.parentMenu ?? null;
+  }
+
+  get rootStore(): MenuStore<any> {
+    let curr = this.parentMenu;
+    if (!curr) {
+      return this;
+    }
+    while (curr.parentMenu) {
+      curr = curr.parentMenu;
+    }
+    return curr;
+  }
+
+  get menubar(): MenubarContextValue | null {
+    return this.#menubar;
+  }
+
+  get rootMenubar(): MenubarContextValue | null {
+    return this.rootStore.menubar;
+  }
+
+  setMenubar(menubar: MenubarContextValue | null): void {
+    untrack(() => {
+      this.#menubar = menubar;
+    });
+  }
+
+  dispose(): void {
+    this.context.stickIfOpenTimeout.clear();
+    this.#allowTouchToCloseTimeout.clear();
+    this.#siblingCloseTimeout.clear();
+    this.#siblingClosePending = false;
+  }
+
+  scheduleCloseFromSibling(reason: MenuRootChangeEventReason, event?: Event): void {
+    if (this.#siblingClosePending || !this.open) return;
+    this.#siblingClosePending = true;
+    this.#siblingCloseTimeout.start(this.#closeDelay, () => {
+      this.#siblingClosePending = false;
+      if (this.open) {
+        this.setOpen(false, createChangeEventDetails(reason, event as any));
+      }
+    });
+  }
+
+  cancelSiblingClose(): void {
+    this.#siblingClosePending = false;
+    this.#siblingCloseTimeout.clear();
   }
 
   get isContextMenu(): boolean {
@@ -203,6 +299,14 @@ export class MenuStore<Payload = unknown> {
     return this.#openChangeReason;
   }
 
+  get openEvent(): Event | null {
+    return this.#openEvent;
+  }
+
+  set openEvent(val: Event | null) {
+    this.#openEvent = val;
+  }
+
   get openMethod(): InteractionType | null {
     return this.#openMethod;
   }
@@ -225,6 +329,119 @@ export class MenuStore<Payload = unknown> {
     untrack(() => {
       this.#instantType = val;
     });
+  }
+
+  get keyboardOpen(): boolean {
+    return this.#keyboardOpen;
+  }
+
+  set keyboardOpen(val: boolean) {
+    untrack(() => {
+      this.#keyboardOpen = val;
+    });
+  }
+
+  get virtualFocus(): boolean {
+    return this.#options.virtualFocus?.() ?? false;
+  }
+
+  get allowEscape(): boolean {
+    return this.#options.allowEscape?.() ?? false;
+  }
+
+  get resetOnPointerLeave(): boolean {
+    return this.#options.resetOnPointerLeave?.() ?? true;
+  }
+
+  get virtualFocusElement(): HTMLElement | null {
+    return this.#virtualFocusElement;
+  }
+
+  setVirtualFocusElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#virtualFocusElement = el;
+    });
+  }
+
+  get inputFocused(): boolean {
+    return this.#inputFocused;
+  }
+
+  setInputFocused(focused: boolean): void {
+    untrack(() => {
+      this.#inputFocused = focused;
+    });
+  }
+
+  get highlightedItemId(): string | undefined {
+    const el = this.#highlightedElement;
+    return el?.id || undefined;
+  }
+
+  getWebkitAriaSelected(highlighted: boolean): true | undefined {
+    return platform.engine.webkit && this.#inputFocused && highlighted ? true : undefined;
+  }
+
+  get listElement(): HTMLElement | null {
+    return this.#listElement;
+  }
+
+  setListElement(el: HTMLElement | null): void {
+    untrack(() => {
+      this.#listElement = el;
+    });
+  }
+
+  get listId(): string | undefined {
+    return this.#listId;
+  }
+
+  setListId(id: string | undefined): void {
+    untrack(() => {
+      this.#listId = id;
+    });
+  }
+
+  get itemsVersion(): number {
+    return this.#itemsVersion;
+  }
+
+  registerSubmenu(submenu: MenuStore<any>): () => void {
+    this.#submenus.add(submenu);
+    return () => {
+      this.#submenus.delete(submenu);
+    };
+  }
+
+  get hasOpenSubmenu(): boolean {
+    for (const sub of this.#submenus) {
+      if (sub.open) return true;
+    }
+    return false;
+  }
+
+  getOpenSubmenuShadowHosts(): Element[] {
+    const hosts: Element[] = [];
+    for (const sub of this.#submenus) {
+      if (!sub.open || !sub.positionerElement) continue;
+      const root = sub.positionerElement.getRootNode();
+      if (
+        typeof ShadowRoot !== 'undefined' &&
+        root instanceof ShadowRoot &&
+        contains(sub.positionerElement, root.activeElement)
+      ) {
+        hosts.push(root.host);
+      }
+    }
+    return hosts;
+  }
+
+  notifySubmenuOpen(openedSubmenu: MenuStore<any>): void {
+    for (const sub of this.#submenus) {
+      if (sub !== openedSubmenu && sub.open) {
+        sub.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+      }
+    }
   }
 
   get popupElement(): HTMLElement | null {
@@ -277,6 +494,14 @@ export class MenuStore<Payload = unknown> {
     });
   }
 
+  get allowMouseEnter(): boolean {
+    return this.#allowMouseEnter;
+  }
+
+  set allowMouseEnter(val: boolean) {
+    this.#allowMouseEnter = val;
+  }
+
   get preventUnmountingOnClose(): boolean {
     return this.#preventUnmountingOnClose;
   }
@@ -307,18 +532,72 @@ export class MenuStore<Payload = unknown> {
     });
   }
 
+  get isTyping(): boolean {
+    return this.#isTyping;
+  }
+
+  set isTyping(val: boolean) {
+    this.#isTyping = val;
+  }
+
   get highlightedElement(): HTMLElement | null {
-    return this.#highlight.current;
+    return this.#highlightedElement;
   }
 
   isHighlighted(el: HTMLElement | null): boolean {
     return this.#highlight.isHighlighted(el);
   }
 
-  setHighlightedElement(el: HTMLElement | null, focus = false): void {
+  setHighlightedElement(
+    el: HTMLElement | null,
+    focus = false,
+    scroll = focus,
+    reason: MenuRootHighlightEventReason = REASONS.none,
+    event?: Event,
+  ): void {
+    if (reason === REASONS.pointer && el != null) {
+      this.pointerModality = true;
+    } else if (reason !== REASONS.pointer) {
+      this.pointerModality = false;
+    }
     this.#highlight.set(el);
-    if (focus && el) {
-      el.focus({ preventScroll: false });
+    untrack(() => {
+      this.#highlightedElement = el;
+    });
+    const nextReported = el ?? undefined;
+    if (nextReported !== this.#lastReportedHighlightedItem) {
+      this.#lastReportedHighlightedItem = nextReported;
+      if (this.#options.onItemHighlighted) {
+        const entry = el ? this.#items.find((i) => i.element === el) : undefined;
+        const label = entry ? entry.getLabel() : undefined;
+        this.#options.onItemHighlighted(
+          nextReported,
+          createGenericEventDetails(reason, event as any, { label }) as MenuRootHighlightEventDetails,
+        );
+      }
+    }
+    if (el && (reason === REASONS.pointer || reason === REASONS.keyboard)) {
+      for (const sub of this.#submenus) {
+        if (!sub.open) continue;
+        if (sub.activeTriggerElement === el) {
+          sub.cancelSiblingClose();
+        } else if (reason === REASONS.pointer && sub.openOnHover && sub.closeDelay > 0) {
+          sub.scheduleCloseFromSibling(REASONS.triggerHover, event);
+        } else {
+          sub.cancelSiblingClose();
+          sub.setOpen(false, createChangeEventDetails(REASONS.siblingOpen, event as any));
+        }
+      }
+    }
+    if (this.virtualFocus) {
+      if (scroll && el) {
+        el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
+    } else if (focus && el) {
+      el.focus({ preventScroll: true });
+      if (scroll) {
+        el.scrollIntoView?.({ block: 'nearest' });
+      }
     }
   }
 
@@ -337,24 +616,78 @@ export class MenuStore<Payload = unknown> {
   registerItem(entry: MenuItemEntry): () => void {
     this.#items.push(entry);
     this.#itemsDirty = true;
+    untrack(() => {
+      this.#itemsVersion += 1;
+    });
 
     return () => {
       const idx = this.#items.indexOf(entry);
       if (idx !== -1) this.#items.splice(idx, 1);
-      if (this.#highlight.current === entry.element) {
+      if (!this.virtualFocus && this.#highlight.current === entry.element) {
         this.#highlight.set(null);
+        untrack(() => {
+          this.#highlightedElement = null;
+        });
       }
+      untrack(() => {
+        this.#itemsVersion += 1;
+      });
     };
+  }
+
+  #isItemElementVisible(el: HTMLElement): boolean {
+    if (!el.isConnected || el.hidden) return false;
+    const win = el.ownerDocument?.defaultView;
+    if (win) {
+      const style = win.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  getConnectedItems(): MenuItemEntry[] {
+    this.#ensureSorted();
+    return this.#items.filter((item) => item.element.isConnected);
+  }
+
+  getItemElements(): HTMLElement[] {
+    this.#ensureSorted();
+    return this.#items.map((item) => item.element);
+  }
+
+  getFocusableItems(): MenuItemEntry[] {
+    this.#ensureSorted();
+    return this.#items.filter(
+      (item) =>
+        this.#isItemElementVisible(item.element) &&
+        !(item.isNativelyDisabled?.() ?? false) &&
+        !item.element.hasAttribute('disabled'),
+    );
   }
 
   getEnabledItems(): MenuItemEntry[] {
     this.#ensureSorted();
-    return this.#items.filter((item) => !item.isDisabled() && item.element.isConnected);
+    return this.#items.filter(
+      (item) => !item.isDisabled() && this.#isItemElementVisible(item.element),
+    );
   }
 
   getItemLabels(): Array<string | null> {
     this.#ensureSorted();
-    return this.#items.map((item) => (item.isDisabled() ? null : item.getLabel()));
+    return this.#items.map((item) => {
+      if (
+        item.isDisabled() ||
+        (item.isNativelyDisabled?.() ?? false) ||
+        item.element.hasAttribute('disabled') ||
+        !this.#isItemElementVisible(item.element)
+      ) {
+        return null;
+      }
+      const label = item.getLabel();
+      return label.length > 0 ? label : null;
+    });
   }
 
   getActiveIndex(): number | null {
@@ -365,11 +698,16 @@ export class MenuStore<Payload = unknown> {
     return idx === -1 ? null : idx;
   }
 
-  highlightIndex(index: number, focus = true): void {
+  highlightIndex(
+    index: number,
+    focus = true,
+    reason: MenuRootHighlightEventReason = REASONS.keyboard,
+    event?: Event,
+  ): void {
     this.#ensureSorted();
     const entry = this.#items[index];
     if (entry && !entry.isDisabled()) {
-      this.setHighlightedElement(entry.element, focus);
+      this.setHighlightedElement(entry.element, focus, focus, reason, event);
     }
   }
 
@@ -379,43 +717,74 @@ export class MenuStore<Payload = unknown> {
     this.#openHighlightTarget = target;
   }
 
+  peekOpenHighlightTarget(): 'first' | 'last' | null {
+    return this.#openHighlightTarget;
+  }
+
   consumeOpenHighlightTarget(): 'first' | 'last' | null {
     const target = this.#openHighlightTarget;
     this.#openHighlightTarget = null;
     return target;
   }
 
-  moveHighlight(delta: 1 | -1 | 'first' | 'last', focus = true): void {
-    const enabled = this.getEnabledItems();
-    if (enabled.length === 0) return;
+  moveHighlight(
+    delta: 1 | -1 | 'first' | 'last',
+    focus = true,
+    skipDisabled = false,
+    reason: MenuRootHighlightEventReason = REASONS.keyboard,
+    event?: Event,
+  ): void {
+    const list = skipDisabled ? this.getEnabledItems() : this.getFocusableItems();
+    if (list.length === 0) return;
+
+    const effectiveFocus = this.virtualFocus ? false : focus;
+    const effectiveScroll = this.virtualFocus ? true : focus;
 
     if (delta === 'first') {
-      this.setHighlightedElement(enabled[0]!.element, focus);
+      this.setHighlightedElement(list[0]!.element, effectiveFocus, effectiveScroll, reason, event);
       return;
     }
     if (delta === 'last') {
-      this.setHighlightedElement(enabled[enabled.length - 1]!.element, focus);
+      this.setHighlightedElement(
+        list[list.length - 1]!.element,
+        effectiveFocus,
+        effectiveScroll,
+        reason,
+        event,
+      );
       return;
     }
 
     const current = this.#highlight.current;
     const currentIdx = current
-      ? enabled.findIndex((i) => i.element === current)
+      ? list.findIndex((i) => i.element === current)
       : -1;
 
     let nextIdx: number;
     if (currentIdx === -1) {
-      nextIdx = delta > 0 ? 0 : enabled.length - 1;
+      nextIdx = delta > 0 ? 0 : list.length - 1;
     } else {
       nextIdx = currentIdx + delta;
-      if (this.loopFocus) {
-        nextIdx = (nextIdx + enabled.length) % enabled.length;
-      } else {
-        nextIdx = Math.max(0, Math.min(enabled.length - 1, nextIdx));
+      if (nextIdx < 0 || nextIdx >= list.length) {
+        if (this.virtualFocus && this.allowEscape) {
+          this.setHighlightedElement(null, false, false, reason, event);
+          return;
+        }
+        if (this.loopFocus) {
+          nextIdx = (nextIdx + list.length) % list.length;
+        } else {
+          nextIdx = Math.max(0, Math.min(list.length - 1, nextIdx));
+        }
       }
     }
 
-    this.setHighlightedElement(enabled[nextIdx]!.element, focus);
+    this.setHighlightedElement(
+      list[nextIdx]!.element,
+      effectiveFocus,
+      effectiveScroll,
+      reason,
+      event,
+    );
   }
 
   registerTrigger(id: string, element: Element, payload: Payload | undefined): () => void {
@@ -473,12 +842,14 @@ export class MenuStore<Payload = unknown> {
   }
 
   clearAfterUnmount(): void {
-    this.#highlight.set(null);
+    this.setHighlightedElement(null, false, false, REASONS.none);
+    this.#isTyping = false;
+    this.#allowMouseEnter = false;
     if (!this.nested) {
       this.allowMouseUpTrigger = false;
     }
     untrack(() => {
-      this.context.stickIfOpen = true;
+      this.context.stickIfOpen = false;
       this.#openChangeReason = null;
       this.#preventUnmountingOnClose = false;
       this.#activeTriggerId = null;
@@ -502,9 +873,24 @@ export class MenuStore<Payload = unknown> {
     if (nextOpen && this.disabled) {
       return;
     }
+    if (!nextOpen && !this.open) {
+      return;
+    }
+
+    if (
+      this.open === nextOpen &&
+      eventDetails.trigger === this.#activeTriggerElement &&
+      this.#openChangeReason === eventDetails.reason
+    ) {
+      return;
+    }
 
     const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
     const details = eventDetails as MenuRootChangeEventDetails;
+
+    if (!nextOpen && details.trigger == null) {
+      details.trigger = this.#activeTriggerElement ?? undefined;
+    }
 
     this.#options.onOpenChange(nextOpen, details);
     if (details.isCanceled) {
@@ -512,6 +898,46 @@ export class MenuStore<Payload = unknown> {
     }
 
     this.floatingRootContext.dispatchOpenChange(nextOpen, details);
+
+    const nativeEvent = details.event as Event | undefined;
+    if (
+      !nextOpen &&
+      details.reason !== REASONS.itemPress &&
+      nativeEvent?.type === 'click' &&
+      (nativeEvent as PointerEvent).pointerType === 'touch' &&
+      !this.#allowTouchToClose
+    ) {
+      return;
+    }
+
+    if (nextOpen && details.reason === REASONS.triggerFocus) {
+      this.#allowTouchToClose = false;
+      this.#allowTouchToCloseTimeout.start(300, () => {
+        this.#allowTouchToClose = true;
+      });
+    } else {
+      this.#allowTouchToClose = true;
+      this.#allowTouchToCloseTimeout.clear();
+    }
+
+    if (!nextOpen) {
+      this.cancelSiblingClose();
+      this.#isTyping = false;
+      this.setHighlightedElement(null, false, false, REASONS.none);
+    }
+
+    const openedByKeyboard = nextOpen && isKeyboardOpen(details.reason, nativeEvent);
+    if (
+      nextOpen &&
+      this.#openHighlightTarget === null &&
+      details.reason === REASONS.triggerPress &&
+      nativeEvent &&
+      ((nativeEvent.type === 'click' && (nativeEvent as MouseEvent).detail === 0) ||
+        nativeEvent.type === 'keydown' ||
+        nativeEvent.type === 'keyup')
+    ) {
+      this.#openHighlightTarget = 'first';
+    }
 
     const triggerEl = details.trigger;
     let resolvedTriggerId: string | null = triggerEl?.id ?? null;
@@ -524,6 +950,27 @@ export class MenuStore<Payload = unknown> {
       }
     }
 
+    const isDismissClose =
+      !nextOpen && (details.reason === REASONS.escapeKey || details.reason == null);
+    let nextInstantType: MenuInstantType;
+    if (
+      this.#menubar &&
+      !this.nested &&
+      (details.reason === REASONS.triggerFocus ||
+        details.reason === REASONS.focusOut ||
+        details.reason === REASONS.triggerHover ||
+        details.reason === REASONS.listNavigation ||
+        details.reason === REASONS.siblingOpen)
+    ) {
+      nextInstantType = 'group';
+    } else if (isKeyboardClick(details.reason, nativeEvent)) {
+      nextInstantType = 'click';
+    } else if (isDismissClose) {
+      nextInstantType = 'dismiss';
+    } else {
+      nextInstantType = undefined;
+    }
+
     const changeState = () => {
       if (nextOpen) {
         this.#preventUnmountingOnClose = false;
@@ -531,7 +978,10 @@ export class MenuStore<Payload = unknown> {
         this.#preventUnmountingOnClose = true;
       }
       this.#openChangeReason = details.reason;
-      if (triggerEl || nextOpen) {
+      this.#openEvent = nextOpen ? (details.event ?? null) : null;
+      this.#keyboardOpen = openedByKeyboard;
+      this.#instantType = nextInstantType;
+      if (nextOpen) {
         if (triggerEl) {
           this.#activeTriggerElement = triggerEl;
           this.floatingRootContext.setDomReferenceElement(triggerEl);
@@ -540,6 +990,9 @@ export class MenuStore<Payload = unknown> {
           this.#activeTriggerId = resolvedTriggerId;
           this.#payload = this.context.payloads.get(resolvedTriggerId);
           this.#options.onActiveTriggerChange?.(resolvedTriggerId);
+        }
+        if (this.nested && this.parentMenu) {
+          this.parentMenu.notifySubmenuOpen(this);
         }
       }
       this.#options.commitOpen(nextOpen);
@@ -552,13 +1005,11 @@ export class MenuStore<Payload = unknown> {
       });
       flushSync(changeState);
     } else {
+      if (!nextOpen) {
+        this.context.stickIfOpen = false;
+        this.context.stickIfOpenTimeout.clear();
+      }
       changeState();
-    }
-
-    if (!nextOpen && (details.reason === REASONS.escapeKey || details.reason === REASONS.itemPress)) {
-      this.#instantType = 'dismiss';
-    } else {
-      this.#instantType = undefined;
     }
   };
 

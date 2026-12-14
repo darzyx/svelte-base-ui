@@ -1,14 +1,34 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
-  import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
+  import { addEventListener } from '../../utils/addEventListener.js';
+  import { mergeCleanups } from '../../utils/mergeCleanups.js';
+  import { ownerWindow } from '../../utils/owner.js';
+  import { Timeout } from '../../utils/timeout.svelte.js';
+  import { adaptiveOrigin } from '../../utils/adaptiveOriginMiddleware.js';
+  import { popupStateMapping } from '../../utils/popupStateMapping.js';
+  import {
+    disableFocusInside,
+    enableFocusInside,
+    FloatingRootStore,
+    isOutsideEvent,
+  } from '../../floating/index.js';
   import {
     setNavigationMenuPositionerContext,
+    useNavigationMenuPortalContext,
     useNavigationMenuRootContext,
+    useNavigationMenuTreeContext,
   } from '../NavigationMenuContext.svelte.js';
-  import type { NavigationMenuPositionerProps, NavigationMenuPositionerState } from '../types.js';
+  import {
+    DROPDOWN_COLLISION_AVOIDANCE,
+    POPUP_COLLISION_AVOIDANCE,
+  } from '../utils/constants.js';
+  import { createNavigationMenuAnchorPositioning } from '../utils/createNavigationMenuAnchorPositioning.svelte.js';
+  import type {
+    NavigationMenuPositionerProps,
+    NavigationMenuPositionerState,
+  } from '../types.js';
 
   let {
     anchor,
@@ -19,11 +39,7 @@
     alignOffset = 0,
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
-    collisionAvoidance = {
-      fallbackAxisSide: 'start',
-      side: 'flip',
-      align: 'shift',
-    },
+    collisionAvoidance,
     sticky = false,
     arrowPadding = 5,
     disableAnchorTracking = false,
@@ -36,13 +52,42 @@
   }: NavigationMenuPositionerProps = $props();
 
   const root = useNavigationMenuRootContext();
-  const portalCtx = usePopupPortalContext();
+  const portalCtx = useNavigationMenuPortalContext();
+  const nodeId = useNavigationMenuTreeContext();
 
-  const positioning = createAnchorPositioning({
-    floatingRootContext: root.floatingRootContext,
+  const resolvedCollisionAvoidance = $derived(
+    collisionAvoidance ??
+      (root.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
+  );
+
+  const initialInstantTimeout = new Timeout();
+  const resizeTimeout = new Timeout();
+
+  // When the menu is initially open, disable the positioner's transition for one frame
+  // so a default value does not animate in from the unpositioned portal state.
+  let instant = $state(untrack(() => root.open));
+  let needsInitialInstantReset = untrack(() => root.open);
+
+  const positionerStore = new FloatingRootStore({
+    open: () => root.open,
+    transitionStatus: () => root.transitionStatus,
+    nested: root.nested,
+    syncOnly: true,
+  });
+
+  const domReference = $derived(
+    root.floatingRootContext?.domReferenceElement ?? root.prevTriggerElementRef.current ?? null,
+  );
+
+  $effect.pre(() => {
+    positionerStore.setDomReferenceElement(domReference);
+  });
+
+  const positioning = createNavigationMenuAnchorPositioning({
+    floatingRootContext: positionerStore,
     mounted: () => root.mounted,
-    keepMounted: () => portalCtx?.keepMounted ?? false,
-    anchor: () => anchor ?? root.activeTriggerElement,
+    keepMounted: () => portalCtx.keepMounted,
+    anchor: () => anchor ?? domReference,
     positionMethod: () => positionMethod,
     side: () => side,
     align: () => align,
@@ -50,10 +95,75 @@
     alignOffset: () => alignOffset,
     collisionBoundary: () => collisionBoundary,
     collisionPadding: () => collisionPadding,
-    collisionAvoidance: () => collisionAvoidance,
+    collisionAvoidance: () => resolvedCollisionAvoidance,
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking,
+    shift: () => ({ rootBoundary: 'layoutViewport' }),
+    nodeId: () => nodeId,
+    adaptiveOrigin: () => adaptiveOrigin,
+  });
+
+  // Sync floating context metadata back to active trigger's FloatingRootStore
+  $effect.pre(() => {
+    const activeCtx = root.floatingRootContext;
+    if (activeCtx) {
+      activeCtx.context.dataRef.current.floatingContext = positioning.context;
+    }
+  });
+
+  $effect(() => {
+    const posEl = root.positionerElement;
+    if (!posEl) {
+      return undefined;
+    }
+
+    function onFocus(event: FocusEvent): void {
+      if (posEl && isOutsideEvent(event)) {
+        const focusing = event.type === 'focusin';
+        const manageFocus = focusing ? enableFocusInside : disableFocusInside;
+        manageFocus(posEl);
+      }
+    }
+
+    return mergeCleanups(
+      addEventListener(posEl, 'focusin', onFocus, true),
+      addEventListener(posEl, 'focusout', onFocus, true),
+    );
+  });
+
+  $effect(() => {
+    if (!root.open) {
+      return undefined;
+    }
+
+    if (needsInitialInstantReset) {
+      initialInstantTimeout.start(0, () => {
+        needsInitialInstantReset = false;
+
+        if (!resizeTimeout.isStarted()) {
+          instant = false;
+        }
+      });
+    }
+
+    function handleResize(): void {
+      flushSync(() => {
+        instant = true;
+      });
+
+      resizeTimeout.start(100, () => {
+        instant = false;
+      });
+    }
+
+    const win = ownerWindow(root.positionerElement);
+    return addEventListener(win, 'resize', handleResize);
+  });
+
+  $effect(() => () => {
+    initialInstantTimeout.clear();
+    resizeTimeout.clear();
   });
 
   setNavigationMenuPositionerContext({
@@ -62,6 +172,9 @@
     },
     get align() {
       return positioning.align;
+    },
+    get anchorHidden() {
+      return positioning.anchorHidden;
     },
     get arrowStyles() {
       return positioning.arrowStyles;
@@ -77,18 +190,25 @@
   const positionerAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       root.setPositionerElement(node);
-      root.floatingRootContext.setFloatingElement(node);
+      positionerStore.setFloatingElement(node);
     });
     return () => {
       untrack(() => {
         if (root.positionerElement === node) {
           root.setPositionerElement(null);
         }
-        if (root.floatingRootContext.floatingElement === node) {
-          root.floatingRootContext.setFloatingElement(null);
+        if (positionerStore.floatingElement === node) {
+          positionerStore.setFloatingElement(null);
         }
       });
     };
+  };
+
+  const stateAttributesMapping = {
+    ...popupStateMapping,
+    instant(value: unknown) {
+      return value ? { 'data-instant': '' } : null;
+    },
   };
 
   const componentState = $derived<NavigationMenuPositionerState>({
@@ -96,12 +216,14 @@
     side: positioning.side,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
+    instant,
   });
 
   const renderProps = $derived([
     {
       role: 'presentation',
       hidden: !root.mounted,
+      inert: !root.open ? true : undefined,
       style: {
         ...positioning.positionerStyles,
         ...(!root.open ? { pointerEvents: 'none' } : undefined),
@@ -115,6 +237,7 @@
   defaultTagName="div"
   {render}
   state={componentState}
+  {stateAttributesMapping}
   class={classProp}
   style={styleProp}
   bind:ref

@@ -185,6 +185,39 @@ export function describeDetachedTriggersConformance(
             expect(screen.queryByTestId('popup')).toBe(null);
           });
         });
+
+        if (kind === 'popover' || kind === 'tooltip' || kind === 'preview-card' || kind === 'menu') {
+          it('does not leave an inline scale style on the popup after switching triggers', async () => {
+            const user = userEvent.setup();
+            const onOpenChange = vi.fn();
+            const handle = mode === 'detached' ? createHandleFor(kind) : undefined;
+            render(DetachedTriggersHost, {
+              kind,
+              mode,
+              handle,
+              withViewport: true,
+              rootProps: { onOpenChange },
+            });
+
+            await openTrigger(user, screen.getByTestId('trigger-1'));
+            await waitFor(() => {
+              expect(screen.getByTestId('content')).toHaveTextContent('1');
+            });
+
+            if (openInteraction === 'hover') {
+              screen.getByTestId('trigger-2').focus();
+            } else {
+              await openTrigger(user, screen.getByTestId('trigger-2'));
+            }
+            await waitFor(() => {
+              expect(screen.getByTestId('content')).toHaveTextContent('2');
+            });
+
+            expect(onOpenChange).toHaveBeenCalled();
+            expect(onOpenChange.mock.calls.map(([o]) => o)).not.toContain(false);
+            expect(screen.getByTestId('popup').style.scale).toBe('');
+          });
+        }
       },
     );
 
@@ -279,6 +312,52 @@ export function describeDetachedTriggersConformance(
         await waitFor(() => {
           expect(screen.getByTestId('content')).toHaveTextContent('2');
         });
+      });
+
+      it.each([
+        { name: 'when wrappers are removed', nestings: [3, 2, 1, 0], recreateHandle: false },
+        { name: 'when wrappers are added', nestings: [0, 1, 2, 3], recreateHandle: false },
+        { name: 'when the handle is recreated', nestings: [1, 1], recreateHandle: true },
+        { name: 'when reparented and handle recreated', nestings: [2, 0], recreateHandle: true },
+      ])('keeps a detached trigger working $name', async ({ nestings, recreateHandle }) => {
+        const user = userEvent.setup();
+        let currentHandle = createHandleFor(kind);
+        const [initialNesting, ...nextNestings] = nestings;
+        const { rerender } = render(DetachedTriggersHost, {
+          kind,
+          mode: 'detached',
+          handle: currentHandle,
+          nesting: initialNesting,
+        });
+
+        await openTrigger(user, screen.getByTestId('trigger-1'));
+        await waitFor(() => {
+          expect(screen.getByTestId('content')).toHaveTextContent('1');
+        });
+        currentHandle.close();
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+
+        for (const nesting of nextNestings) {
+          if (recreateHandle) {
+            currentHandle = createHandleFor(kind);
+          }
+          await rerender({
+            kind,
+            mode: 'detached',
+            handle: currentHandle,
+            nesting,
+          });
+          await openTrigger(user, screen.getByTestId('trigger-1'));
+          await waitFor(() => {
+            expect(screen.getByTestId('content')).toHaveTextContent('1');
+          });
+          currentHandle.close();
+          await waitFor(() => {
+            expect(screen.queryByTestId('popup')).toBe(null);
+          });
+        }
       });
     });
   });

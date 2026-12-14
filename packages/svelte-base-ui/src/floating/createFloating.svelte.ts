@@ -191,9 +191,10 @@ export function createFloating(options: CreateFloatingOptions): CreateFloatingRe
     },
     events: store.context.events,
     dataRef: store.context.dataRef,
+    rootStore: store,
     elements: {
       get reference(): ReferenceType | null {
-        return store.referenceElement;
+        return store.positionReference ?? store.referenceElement;
       },
       get floating(): HTMLElement | null {
         return store.floatingElement;

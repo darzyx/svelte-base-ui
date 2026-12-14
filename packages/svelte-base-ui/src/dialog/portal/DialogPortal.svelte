@@ -4,6 +4,7 @@
   import { inertValue } from '../../utils/inertValue.js';
   import { setPopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import { useDialogRootContext } from '../root/DialogRootContext.svelte.js';
+  import { setDialogPortalContext } from './DialogPortalContext.svelte.js';
   import type { DialogPortalProps } from '../types.js';
 
   let {
@@ -19,10 +20,25 @@
 
   const store = useDialogRootContext();
 
-  setPopupPortalContext({
+  const portalContext = {
     get keepMounted() {
       return keepMounted;
     },
+  };
+
+  setPopupPortalContext(portalContext);
+  setDialogPortalContext(portalContext);
+
+  let internalBackdropEl = $state.raw<HTMLDivElement | null | undefined>(null);
+
+  $effect.pre(() => {
+    const el = store.mounted && store.modal === true ? (internalBackdropEl ?? null) : null;
+    store.setInternalBackdropElement(el);
+    return () => {
+      if (store.internalBackdropElement === el && el !== null) {
+        store.setInternalBackdropElement(null);
+      }
+    };
   });
 
   const shouldRender = $derived(store.mounted || keepMounted);
@@ -37,8 +53,8 @@
     bind:ref
     {...restProps}
   >
-    {#if store.mounted && store.modal === true && !store.nested}
-      <InternalBackdrop inert={inertValue(!store.open)} />
+    {#if store.mounted && store.modal === true}
+      <InternalBackdrop bind:ref={internalBackdropEl} inert={inertValue(!store.open)} />
     {/if}
     {@render children?.()}
   </FloatingPortal>

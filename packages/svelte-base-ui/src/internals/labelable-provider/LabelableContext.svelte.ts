@@ -146,6 +146,7 @@ export function createLabelableProvider(
       }
 
       if (registrations.size === 0) {
+        controlIdState = defaultId;
         return;
       }
 

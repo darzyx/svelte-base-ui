@@ -14,10 +14,15 @@ export function setTabsListContext(value: TabsListContextValue): void {
 }
 
 export function useTabsListContext(): TabsListContextValue {
-  const ctx = getTabsListInternal();
+  let ctx: TabsListContextValue | undefined;
+  try {
+    ctx = getTabsListInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
     throw new Error(
-      'Base UI: TabsListContext is missing. Tab and Indicator must be placed within <Tabs.List>.',
+      'Base UI: TabsListContext is missing. TabsList parts must be placed within <Tabs.List>.',
     );
   }
   return ctx;

@@ -2,7 +2,10 @@
   import { FloatingPortal } from '../../floating/index.js';
   import { Render } from '../../use-render/index.js';
   import { setPopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
-  import { useComboboxRootContext } from '../ComboboxContext.svelte.js';
+  import {
+    setComboboxPortalContext,
+    useComboboxRootContext,
+  } from '../ComboboxContext.svelte.js';
   import type { ComboboxPortalProps } from '../types.js';
 
   let {
@@ -18,13 +21,15 @@
 
   const store = useComboboxRootContext();
 
-  setPopupPortalContext({
+  const portalContextValue = {
     get keepMounted() {
       return keepMounted;
     },
-  });
+  };
+  setPopupPortalContext(portalContextValue);
+  setComboboxPortalContext(portalContextValue);
 
-  const shouldRender = $derived(store.mounted || keepMounted);
+  const shouldRender = $derived(store.mounted || keepMounted || store.forceMounted);
   const componentState: Record<string, never> = {};
   const hasWrapperProps = $derived(
     render !== undefined ||

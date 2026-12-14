@@ -2,26 +2,16 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { clamp } from '../../utils/clamp.js';
-  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import { addEventListener } from '../../utils/addEventListener.js';
+  import { contains, getTarget } from '../../utils/shadowDom.js';
   import { useDirection } from '../../direction-provider/index.js';
+  import { getOffset } from '../utils/getOffset.js';
   import {
+    scrollAreaOverflowStateMapping,
     setScrollAreaScrollbarContext,
     useScrollAreaRootContext,
   } from '../ScrollAreaContext.svelte.js';
   import type { ScrollAreaScrollbarProps, ScrollAreaScrollbarState } from '../types.js';
-
-  const scrollbarStateMapping: StateAttributesMapping<ScrollAreaScrollbarState> = {
-    hovering(value) {
-      return value ? { 'data-hovering': '' } : null;
-    },
-    scrolling(value) {
-      return value ? { 'data-scrolling': '' } : null;
-    },
-    orientation(value) {
-      return { 'data-orientation': value };
-    },
-  };
 
   let {
     orientation = 'vertical',
@@ -43,55 +33,118 @@
     },
   });
 
-  const hasOverflow = $derived(
-    orientation === 'horizontal' ? area.hasOverflowX : area.hasOverflowY,
-  );
-  const scrolling = $derived(
-    orientation === 'horizontal' ? area.scrollingX : area.scrollingY,
-  );
-  const enabled = $derived(hasOverflow || keepMounted);
-
-  let barEl = $state.raw<HTMLElement | null>(null);
+  const vertical = $derived(orientation === 'vertical');
+  const hideTrackUntilMeasured = $derived(!area.hasMeasuredScrollbar && !keepMounted);
+  const isHidden = $derived(vertical ? area.hiddenY : area.hiddenX);
+  const shouldRender = $derived(keepMounted || !isHidden);
 
   const barAttachment: Attachment<HTMLElement> = (node) => {
     const orient = untrack(() => orientation);
-    untrack(() => {
-      barEl = node;
-      area.setScrollbarElement(orient, node);
-    });
+    const refObj = orient === 'vertical' ? area.scrollbarYRef : area.scrollbarXRef;
+    refObj.current = node;
+
+    function handleWheel(event: WheelEvent): void {
+      const viewportEl = area.viewportRef.current;
+      if (!viewportEl || event.ctrlKey) {
+        return;
+      }
+
+      const isVertical = untrack(() => orientation === 'vertical');
+      const horizontal = !isVertical;
+      const scrollProperty = horizontal ? 'scrollLeft' : 'scrollTop';
+      const delta = horizontal ? event.deltaX : event.deltaY;
+      if (delta === 0) {
+        return;
+      }
+
+      const maxScroll = horizontal
+        ? viewportEl.scrollWidth - viewportEl.clientWidth
+        : viewportEl.scrollHeight - viewportEl.clientHeight;
+      const dir = untrack(() => direction.current);
+      const minScroll = horizontal && dir === 'rtl' ? -maxScroll : 0;
+      const maxScrollValue = horizontal && dir === 'rtl' ? 0 : maxScroll;
+      const scrollValue = viewportEl[scrollProperty];
+
+      if ((scrollValue <= minScroll && delta < 0) || (scrollValue >= maxScrollValue && delta > 0)) {
+        return;
+      }
+
+      event.preventDefault();
+
+      viewportEl[scrollProperty] = Math.min(
+        maxScrollValue,
+        Math.max(minScroll, scrollValue + delta),
+      );
+
+      area.handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+    }
+
+    const removeWheelListener = addEventListener(node, 'wheel', handleWheel, { passive: false });
+
     return () => {
-      untrack(() => {
-        if (barEl === node) {
-          barEl = null;
-        }
-        area.setScrollbarElement(orient, null);
-      });
+      removeWheelListener();
+      if (refObj.current === node) {
+        refObj.current = null;
+      }
     };
   };
 
   function onpointerdown(event: PointerEvent): void {
-    if (event.button !== 0 || event.target !== barEl) return;
-    const vp = area.viewportElement;
-    if (!vp || !barEl) return;
-    event.preventDefault();
-
-    const rect = barEl.getBoundingClientRect();
-    if (orientation === 'vertical') {
-      const thumbSize = area.thumbHeight;
-      const maxThumbOffset = Math.max(1, rect.height - thumbSize);
-      const clickPos = event.clientY - rect.top - thumbSize / 2;
-      const ratio = clamp(clickPos / maxThumbOffset, 0, 1);
-      vp.scrollTop = ratio * (vp.scrollHeight - vp.clientHeight);
-    } else {
-      const thumbSize = area.thumbWidth;
-      const maxThumbOffset = Math.max(1, rect.width - thumbSize);
-      const clickPos = event.clientX - rect.left - thumbSize / 2;
-      const ratio = clamp(clickPos / maxThumbOffset, 0, 1);
-      const maxScrollX = vp.scrollWidth - vp.clientWidth;
-      vp.scrollLeft =
-        direction.current === 'rtl' ? -(1 - ratio) * maxScrollX : ratio * maxScrollX;
+    if (event.button !== 0) {
+      return;
     }
-    area.handleScroll();
+
+    const target = getTarget(event) as Element | null;
+    const thumbEl = vertical ? area.thumbYRef.current : area.thumbXRef.current;
+
+    if (thumbEl && contains(thumbEl, target)) {
+      return;
+    }
+
+    const viewportEl = area.viewportRef.current;
+    if (!viewportEl) {
+      return;
+    }
+
+    const scrollbarEl = vertical ? area.scrollbarYRef.current : area.scrollbarXRef.current;
+    if (!thumbEl || !scrollbarEl) {
+      return;
+    }
+
+    const axis = vertical ? 'y' : 'x';
+    const thumbOffset = getOffset(thumbEl, 'margin', axis);
+    const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
+    const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
+    const trackRect = scrollbarEl.getBoundingClientRect();
+    const clickPosition = vertical
+      ? event.clientY - trackRect.top - thumbSizePx / 2 - scrollbarOffset + thumbOffset / 2
+      : event.clientX - trackRect.left - thumbSizePx / 2 - scrollbarOffset + thumbOffset / 2;
+
+    const scrollableSize = vertical ? viewportEl.scrollHeight : viewportEl.scrollWidth;
+    const viewportSize = vertical ? viewportEl.clientHeight : viewportEl.clientWidth;
+    const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
+
+    const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
+    if (maxThumbOffset <= 0) {
+      return;
+    }
+
+    const scrollRatio = clickPosition / maxThumbOffset;
+    const maxScrollDistance = scrollableSize - viewportSize;
+
+    area.disableViewportSnap();
+
+    if (vertical) {
+      viewportEl.scrollTop = scrollRatio * maxScrollDistance;
+    } else if (direction.current === 'rtl') {
+      viewportEl.scrollLeft = -(1 - scrollRatio) * maxScrollDistance;
+    } else {
+      viewportEl.scrollLeft = scrollRatio * maxScrollDistance;
+    }
+
+    area.handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+
+    area.handlePointerDown(event);
   }
 
   function onmousedown(event: MouseEvent): void {
@@ -99,29 +152,36 @@
   }
 
   const componentState = $derived<ScrollAreaScrollbarState>({
+    ...area.state,
     hovering: area.hovering,
-    scrolling,
+    scrolling: vertical ? area.scrollingY : area.scrollingX,
     orientation,
   });
 
   const renderProps = $derived([
     {
-      role: 'presentation',
-      hidden: !hasOverflow && keepMounted,
+      'data-id': `${area.rootId}-scrollbar`,
+      'aria-hidden': true,
       onpointerdown,
       onmousedown,
+      onpointerup: area.handlePointerUp,
+      onpointercancel: area.handlePointerUp,
       style: {
         position: 'absolute',
-        ...(orientation === 'vertical'
+        touchAction: 'none',
+        WebkitUserSelect: 'none',
+        userSelect: 'none',
+        visibility: hideTrackUntilMeasured ? 'hidden' : undefined,
+        ...(vertical
           ? {
               top: 0,
-              bottom: `${area.cornerHeight}px`,
+              bottom: 'var(--scroll-area-corner-height)',
               insetInlineEnd: 0,
               '--scroll-area-thumb-height': `${area.thumbHeight}px`,
             }
           : {
               insetInlineStart: 0,
-              insetInlineEnd: `${area.cornerWidth}px`,
+              insetInlineEnd: 'var(--scroll-area-corner-width)',
               bottom: 0,
               '--scroll-area-thumb-width': `${area.thumbWidth}px`,
             }),
@@ -133,10 +193,10 @@
 
 <Render
   defaultTagName="div"
-  {enabled}
+  enabled={shouldRender}
   {render}
   state={componentState}
-  stateAttributesMapping={scrollbarStateMapping}
+  stateAttributesMapping={scrollAreaOverflowStateMapping}
   class={classProp}
   style={styleProp}
   bind:ref

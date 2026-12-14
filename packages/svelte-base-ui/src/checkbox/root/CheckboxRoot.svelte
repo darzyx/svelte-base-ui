@@ -206,9 +206,9 @@
   });
 
   // Report rendered id for parent checkbox's `aria-controls`
-  $effect.pre(() => {
-    const renderedId = rootId;
-    if (!parentContext || parent || value === undefined || renderedId === undefined) {
+  $effect(() => {
+    const renderedId = checkboxEl?.id || rootId;
+    if (!parentContext || parent || value === undefined || !renderedId) {
       return undefined;
     }
     return parentContext.registerChildId(value, renderedId);
@@ -258,14 +258,21 @@
     const originalPreventDefault = event.preventDefault;
     let preventDefaultCalledAfterPropagation = false;
 
+    // Cancel the native button Enter activation without exposing `defaultPrevented = true`
+    // to ancestor handlers, so ancestors can still observe `false` and opt out via `preventDefault()`.
+    originalPreventDefault.call(event);
+
+    Object.defineProperty(event, 'defaultPrevented', {
+      configurable: true,
+      get: () => preventDefaultCalledAfterPropagation,
+    });
     event.preventDefault = () => {
       preventDefaultCalledAfterPropagation = true;
       originalPreventDefault.call(event);
     };
 
-    originalPreventDefault.call(event);
-
     ownerWindow(currentTarget).queueMicrotask(() => {
+      delete (event as unknown as Record<string, unknown>).defaultPrevented;
       event.preventDefault = originalPreventDefault;
       if (!preventDefaultCalledAfterPropagation) {
         getDefaultFormSubmitter(formToSubmit)?.click();

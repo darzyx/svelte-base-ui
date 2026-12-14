@@ -17,9 +17,16 @@ export function setProgressRootContext(value: ProgressRootContextValue): void {
 }
 
 export function useProgressRootContext(): ProgressRootContextValue {
-  const ctx = getProgressRootInternal();
+  let ctx: ProgressRootContextValue | undefined;
+  try {
+    ctx = getProgressRootInternal();
+  } catch {
+    ctx = undefined;
+  }
   if (!ctx) {
-    throw new Error('Base UI: Progress parts must be rendered within Progress.Root.');
+    throw new Error(
+      'Base UI: ProgressRootContext is missing. Progress parts must be placed within <Progress.Root>.',
+    );
   }
   return ctx;
 }

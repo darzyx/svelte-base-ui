@@ -1,10 +1,14 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
-  import { useMenuFilterContext } from '../MenuContext.svelte.js';
-  import type { MenuClearProps } from '../types.js';
+  import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import { REASONS } from '../../internals/reasons.js';
+  import { useMenuRootContext } from '../MenuContext.svelte.js';
+  import { assertMenuFilterPart } from '../filter/MenuFilterState.svelte.js';
+  import type { MenuClearProps, MenuClearState } from '../types.js';
 
   let {
+    disabled: disabledProp = false,
     nativeButton = true,
     class: classProp,
     style: styleProp,
@@ -14,25 +18,37 @@
     ...restProps
   }: MenuClearProps = $props();
 
-  const filterCtx = useMenuFilterContext();
-  const hasQuery = $derived(filterCtx.query.length > 0);
+  const store = useMenuRootContext(true);
+  const runtime = assertMenuFilterPart('Clear', store);
+
+  const disabled = $derived(store!.disabled || disabledProp);
+  const visible = $derived(runtime.displayedValue !== '');
 
   const button = createButton({
-    disabled: () => !hasQuery,
+    disabled: () => disabled,
     native: () => nativeButton,
   });
 
-  function onclick(): void {
-    filterCtx.setQuery('');
+  function onmousedown(event: MouseEvent): void {
+    // Avoid stealing focus from the input on pointer interaction.
+    event.preventDefault();
   }
 
-  const componentState: Record<string, never> = {};
+  function onclick(event: MouseEvent): void {
+    const eventDetails = createChangeEventDetails(REASONS.clearPress, event);
+    runtime.setValue('', eventDetails);
+    store!.virtualFocusElement?.focus({ preventScroll: true });
+  }
+
+  const componentState = $derived<MenuClearState>({
+    disabled,
+  });
 
   const renderProps = $derived([
     {
-      type: nativeButton ? 'button' : undefined,
-      'aria-label': 'Clear filter',
-      hidden: !hasQuery ? true : undefined,
+      tabindex: -1,
+      'aria-hidden': 'true' as const,
+      onmousedown,
       onclick,
     },
     restProps,
@@ -40,7 +56,7 @@
   ]);
 </script>
 
-{#if hasQuery}
+{#if visible}
   <Render
     defaultTagName="button"
     {render}

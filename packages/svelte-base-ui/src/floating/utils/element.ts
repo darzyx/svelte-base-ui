@@ -16,11 +16,13 @@ export function isElementVisible(
     return false;
   }
   const styles = computedStyle ?? getComputedStyle(element);
-  return (
-    styles.display !== 'none' &&
-    styles.visibility !== 'hidden' &&
-    styles.visibility !== 'collapse'
-  );
+  if (styles.visibility === 'hidden' || styles.visibility === 'collapse') {
+    return false;
+  }
+  if (typeof (element as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function') {
+    return (element as Element & { checkVisibility: () => boolean }).checkVisibility();
+  }
+  return styles.display !== 'none' && styles.display !== 'contents';
 }
 
 export function isTargetInsideEnabledTrigger(

@@ -33,6 +33,7 @@ describe('<ScrollArea />', () => {
 
     Object.defineProperty(viewport, 'scrollWidth', { value: 500, configurable: true });
     Object.defineProperty(viewport, 'clientWidth', { value: 100, configurable: true });
+    Object.defineProperty(barX, 'offsetWidth', { value: 200, configurable: true });
     vi.spyOn(barX, 'getBoundingClientRect').mockReturnValue({
       left: 0,
       right: 200,

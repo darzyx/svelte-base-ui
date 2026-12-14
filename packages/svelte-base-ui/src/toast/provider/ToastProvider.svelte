@@ -1,7 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { addEventListener } from '../../utils/addEventListener.js';
-  import { mergeCleanups } from '../../utils/mergeCleanups.js';
   import { ToastStore } from '../ToastStore.svelte.js';
   import { setToastProviderContext } from '../ToastContext.svelte.js';
   import type { ToastProviderProps } from '../types.js';
@@ -11,25 +9,19 @@
   const store = new ToastStore({
     timeout: untrack(() => timeout),
     limit: untrack(() => limit),
+    viewport: null,
+    toasts: [],
+    hovering: false,
+    focused: false,
+    isWindowFocused: true,
+    prevFocusElement: null,
   });
 
   $effect.pre(() => {
     store.syncProviderProps(timeout, limit);
   });
 
-  $effect(() => {
-    return store.dispose;
-  });
-
-  $effect(() => {
-    if (typeof window === 'undefined') {
-      return undefined;
-    }
-    return mergeCleanups(
-      addEventListener(window, 'blur', () => store.setWindowFocused(false)),
-      addEventListener(window, 'focus', () => store.setWindowFocused(true)),
-    );
-  });
+  $effect(store.disposeEffect);
 
   $effect(() => {
     const manager = toastManager;
@@ -40,14 +32,13 @@
     return manager[' subscribe'](({ action, options }) => {
       const id = options.id;
       if (action === 'promise' && options.promise) {
-        const resultPromise = store.promise(options.promise, options);
-        options.setPromise?.(resultPromise);
+        store.promiseToast(options.promise, options);
       } else if (action === 'update' && id) {
-        store.update(id, options.updates);
+        store.updateToast(id, options.updates);
       } else if (action === 'close') {
-        store.close(id);
+        store.closeToast(id);
       } else {
-        store.add(options);
+        store.addToast(options);
       }
     });
   });

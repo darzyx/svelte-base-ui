@@ -16,13 +16,14 @@ import type { ToastManager } from './createToastManager.js';
 export type ToastSwipeDirection = 'up' | 'down' | 'left' | 'right';
 
 export interface ToastActionPropsOption {
-  children?: string | undefined;
+  children?: any;
   onclick?: (event: MouseEvent) => void;
   [key: string]: any;
 }
 
 export interface ToastPositionerOptions {
   anchor?: AnchorProp;
+  positionMethod?: 'absolute' | 'fixed' | undefined;
   side?: Side | undefined;
   align?: Align | undefined;
   sideOffset?: number | OffsetFunction | undefined;
@@ -32,18 +33,21 @@ export interface ToastPositionerOptions {
   collisionAvoidance?: CollisionAvoidance | undefined;
   sticky?: boolean | undefined;
   arrowPadding?: number | undefined;
+  disableAnchorTracking?: boolean | undefined;
 }
 
 export interface ToastObject<Data extends object = any> {
   id: string;
-  title?: string | undefined;
-  description?: string | undefined;
+  ref?: { current: HTMLElement | null } | undefined;
+  title?: any;
+  description?: any;
   type?: string | undefined;
   timeout?: number | undefined;
   priority?: 'low' | 'high' | undefined;
   transitionStatus?: TransitionStatus | undefined;
   limited?: boolean | undefined;
   height?: number | undefined;
+  updateKey?: number | undefined;
   actionProps?: ToastActionPropsOption | undefined;
   positionerProps?: ToastPositionerOptions | undefined;
   data?: Data | undefined;
@@ -53,7 +57,7 @@ export interface ToastObject<Data extends object = any> {
 
 export type ToastManagerAddOptions<Data extends object = any> = Omit<
   ToastObject<Data>,
-  'id' | 'transitionStatus' | 'limited' | 'height'
+  'id' | 'transitionStatus' | 'limited' | 'height' | 'ref' | 'updateKey'
 > & {
   id?: string | undefined;
 };
@@ -108,9 +112,7 @@ export interface ToastRootProps<Data extends object = any> extends BaseUICompone
 }
 
 export interface ToastContentState {
-  transitionStatus: TransitionStatus;
   expanded: boolean;
-  limited: boolean;
   behind: boolean;
 }
 
@@ -118,33 +120,46 @@ export interface ToastContentProps extends BaseUIComponentProps<'div', ToastCont
   children?: Snippet | undefined;
 }
 
-export interface ToastTitleProps extends BaseUIComponentProps<'h2', { type: string | undefined }> {
+export interface ToastTitleState {
+  type: string | undefined;
+}
+
+export interface ToastTitleProps extends BaseUIComponentProps<'h2', ToastTitleState> {
   children?: Snippet | undefined;
 }
 
-export interface ToastDescriptionProps extends BaseUIComponentProps<
-  'p',
-  { type: string | undefined }
-> {
+export interface ToastDescriptionState {
+  type: string | undefined;
+}
+
+export interface ToastDescriptionProps extends BaseUIComponentProps<'p', ToastDescriptionState> {
   children?: Snippet | undefined;
 }
 
-export interface ToastCloseProps extends BaseUIComponentProps<'button', { type: string | undefined }> {
+export interface ToastCloseState {
+  type: string | undefined;
+}
+
+export interface ToastCloseProps extends BaseUIComponentProps<'button', ToastCloseState> {
   nativeButton?: boolean | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
-export interface ToastActionProps extends BaseUIComponentProps<'button', { type: string | undefined }> {
+export interface ToastActionState {
+  type: string | undefined;
+}
+
+export interface ToastActionProps extends BaseUIComponentProps<'button', ToastActionState> {
   nativeButton?: boolean | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;
 }
 
-export interface ToastPortalProps {
+export interface ToastPortalState {}
+
+export interface ToastPortalProps extends BaseUIComponentProps<'div', ToastPortalState> {
   container?: PortalContainer | undefined;
-  class?: BaseUIComponentProps<'div', Record<string, never>>['class'];
-  style?: BaseUIComponentProps<'div', Record<string, never>>['style'];
   children?: Snippet | undefined;
 }
 

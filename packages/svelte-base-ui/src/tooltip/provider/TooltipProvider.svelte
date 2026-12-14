@@ -1,15 +1,15 @@
 <script lang="ts">
   import FloatingDelayGroup from '../../floating/FloatingDelayGroup.svelte';
+  import { setTooltipProviderContext } from './TooltipProviderContext.svelte.js';
   import type { TooltipProviderProps } from '../types.js';
 
-  const OPEN_DELAY = 600;
+  let { delay, closeDelay, timeout = 400, children }: TooltipProviderProps = $props();
 
-  let {
-    delay = OPEN_DELAY,
-    closeDelay = 0,
-    timeout = 400,
-    children,
-  }: TooltipProviderProps = $props();
+  setTooltipProviderContext({
+    get delay() {
+      return delay;
+    },
+  });
 </script>
 
 <FloatingDelayGroup delay={{ open: delay, close: closeDelay }} timeoutMs={timeout}>

@@ -6,10 +6,12 @@
   import { REASONS } from '../../internals/reasons.js';
   import { createScrollLock } from '../../utils/scrollLock.svelte.js';
   import {
+    contains,
     createDismiss,
     createFloatingNodeId,
     FloatingNode,
     FloatingTree,
+    getTarget,
     useFloatingTree,
   } from '../../floating/index.js';
   import { DialogStore } from '../store/DialogStore.svelte.js';
@@ -24,6 +26,7 @@
     modal = true,
     disablePointerDismissal = false,
     role = 'dialog',
+    isDrawer = false,
     handle,
     triggerId = $bindable<string | null | undefined>(),
     defaultTriggerId = null,
@@ -34,6 +37,10 @@
   const parentDialog = useDialogRootContext(true);
   const nested = parentDialog !== null;
   const existingTree = useFloatingTree();
+  // Only join a parent FloatingTree when nested inside a non-dialog floating element (e.g. Menu).
+  // Dialog-to-dialog topmost ordering is managed via `isTopmost` / `onNestedDialogOpen` so that
+  // a handle-backed dialog opened over a descendant dialog that was already open stays topmost.
+  const joinExistingTree = existingTree !== null && parentDialog === null;
 
   const componentName = untrack(() => (role === 'alertdialog' ? 'AlertDialog' : 'Dialog'));
 
@@ -67,6 +74,7 @@
     disablePointerDismissal: () => disablePointerDismissal,
     role: () => role,
     nested: () => nested,
+    parentStore: parentDialog,
     floatingId: () => generatedPopupId,
     initialTriggerId: untrack(() => triggerIdState.current),
     onOpenChange(nextOpen: boolean, eventDetails: DialogRootChangeEventDetails) {
@@ -103,28 +111,53 @@
     }
   });
 
-  // Notify parent dialog when a nested dialog opens or closes
+  // Reset nested counts once this dialog is closed and unmounted
   $effect.pre(() => {
-    if (!parentDialog || !openState.current) {
+    if (!openState.current && !unmountLifecycle.mounted) {
+      store.resetNestedCounts();
+    }
+  });
+
+  // Propagate open nested dialog/drawer counts to parent dialog (including multi-level nesting)
+  $effect.pre(() => {
+    const parentCallback = parentDialog?.context.onNestedDialogOpen;
+    if (!parentCallback) {
       return undefined;
     }
-    parentDialog.incrementNestedOpenCount(1);
+    const isOpen = openState.current;
+    const ownDialogs = store.nestedOpenDialogCount;
+    const ownDrawers = store.nestedOpenDrawerCount;
+    if (isOpen) {
+      parentCallback(ownDialogs + 1, ownDrawers + (isDrawer ? 1 : 0));
+    }
     return () => {
-      parentDialog.incrementNestedOpenCount(-1);
+      if (isOpen) {
+        parentCallback(0, 0);
+      }
     };
   });
 
-  // Outermost modal dialog locks page scroll
+  // Lock page scroll while modal === true (ref-counted by SCROLL_LOCKER)
   createScrollLock(
-    () => openState.current && modal === true && !nested,
+    () => openState.current && modal === true,
     () => store.popupElement,
   );
 
+  // Sync controlled triggerId prop
   $effect.pre(() => {
     const currentId = triggerIdState.current;
-    if (currentId !== store.activeTriggerId) {
+    if (currentId !== untrack(() => store.activeTriggerId)) {
       store.setActiveTriggerById(currentId);
     }
+  });
+
+  // Reconcile implicit lone trigger & clear openedWithoutTrigger once closed
+  $effect.pre(() => {
+    void openState.current;
+    void store.triggerCount;
+    void store.activeTriggerId;
+    void store.activeTriggerElement;
+    store.reconcileImplicitActiveTrigger();
   });
 
   $effect.pre(() => {
@@ -136,28 +169,71 @@
   });
 
   const dismiss = createDismiss(store.floatingRootContext, {
-    outsidePressEvent: () => 'intentional',
-    outsidePress: () => !disablePointerDismissal && role !== 'alertdialog',
-    escapeKey: () => true,
+    outsidePressEvent: () => () => {
+      if (store.internalBackdropElement || store.backdropElement) {
+        return 'intentional';
+      }
+      return {
+        mouse: modal === 'trap-focus' ? 'sloppy' : 'intentional',
+        touch: 'sloppy',
+      };
+    },
+    outsidePress: () => (event: MouseEvent | TouchEvent) => {
+      if (!store.outsidePressEnabled) {
+        return false;
+      }
+
+      if ('button' in event && event.button !== 0) {
+        return false;
+      }
+
+      if ('touches' in event) {
+        if (event.type === 'touchend') {
+          if (event.changedTouches.length !== 1 || event.touches.length !== 0) {
+            return false;
+          }
+        } else if (event.touches.length !== 1) {
+          return false;
+        }
+      }
+
+      const target = getTarget(event) as Element | null;
+      if (store.isTopmost && !disablePointerDismissal && role !== 'alertdialog') {
+        if (modal) {
+          const internalBackdrop = store.internalBackdropElement;
+          const backdrop = store.backdropElement;
+          return internalBackdrop || backdrop
+            ? internalBackdrop === target ||
+                backdrop === target ||
+                (contains(target, store.popupElement) && !target?.hasAttribute('data-base-ui-portal'))
+            : true;
+        }
+        return true;
+      }
+      return false;
+    },
+    escapeKey: () => store.isTopmost,
     bubbles: () => ({
       escapeKey: false,
       outsidePress: false,
     }),
-    externalTree: existingTree ? undefined : store.context.floatingTreeRoot,
+    externalTree: joinExistingTree ? undefined : store.context.floatingTreeRoot,
   });
 
   $effect.pre(() => {
-    store.setFloatingInteractionProps(dismiss().floating ?? {});
+    const d = dismiss();
+    store.setFloatingInteractionProps(d.floating ?? {});
+    store.setTriggerInteractionProps(d.reference ?? {});
   });
 
   const nodeId = createFloatingNodeId(
     `${generatedPopupId}-node`,
-    existingTree ? undefined : store.context.floatingTreeRoot,
+    joinExistingTree ? undefined : store.context.floatingTreeRoot,
   );
 
   // Register node context directly so FloatingTree nesting works even without a Positioner
   $effect.pre(() => {
-    const tree = existingTree ?? store.context.floatingTreeRoot;
+    const tree = joinExistingTree ? existingTree! : store.context.floatingTreeRoot;
     const node = tree.nodes.find((n) => n.id === nodeId);
     const ctx = {
       x: 0,
@@ -204,7 +280,7 @@
   }
 </script>
 
-{#if existingTree}
+{#if joinExistingTree}
   <FloatingNode id={nodeId}>
     {@render children?.({ payload: store.payload })}
   </FloatingNode>

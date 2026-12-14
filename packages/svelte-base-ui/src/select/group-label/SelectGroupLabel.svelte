@@ -18,9 +18,10 @@
   const id = $derived(idProp ?? generatedId);
 
   $effect.pre(() => {
-    group.setLabelId(id);
+    const currentId = id;
+    group.setLabelId(currentId);
     return () => {
-      group.setLabelId(undefined);
+      group.setLabelId((existingId) => (existingId === currentId ? undefined : existingId));
     };
   });
 
@@ -28,7 +29,7 @@
   const renderProps = $derived([
     {
       id,
-      role: 'presentation',
+      'aria-hidden': 'true' as const,
     },
     restProps,
   ]);

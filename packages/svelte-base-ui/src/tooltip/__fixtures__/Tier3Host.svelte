@@ -109,7 +109,7 @@
   <Drawer.Provider>
     <Drawer.IndentBackground data-testid="drawer-indent-bg">
       <Drawer.Indent data-testid="drawer-indent">
-        <Drawer.Root {defaultOpen} {onOpenChange} snapPoints={[0.5, 1]}>
+        <Drawer.Root {defaultOpen} {onOpenChange} swipeDirection="down">
           <Drawer.Trigger data-testid="drawer-trigger">Open Drawer</Drawer.Trigger>
           <Drawer.SwipeArea data-testid="drawer-swipe-area" />
           <Drawer.Portal>

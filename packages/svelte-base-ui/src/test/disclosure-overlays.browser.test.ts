@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { tick } from 'svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import { createToastManager } from '../toast/index.js';
@@ -66,24 +67,45 @@ describe('Disclosure, Layout & Overlays — Real Browser Parity', () => {
   it('Drawer tracks live swipe displacement and closes past threshold in real browsers', async () => {
     const screen = await render(DrawerDeepHost, { defaultOpen: true, swipeDirection: 'down' });
     const popup = screen.getByTestId('drawer-popup').element() as HTMLElement;
+    await expect.element(screen.getByTestId('drawer-popup')).toBeVisible();
+    const rect = popup.getBoundingClientRect();
+    const startX = rect.left + Math.max(1, rect.width / 2);
+    const startY = rect.top + Math.max(1, rect.height / 2);
 
     popup.dispatchEvent(
       new PointerEvent('pointerdown', {
         bubbles: true,
         cancelable: true,
         button: 0,
+        buttons: 1,
+        pointerType: 'mouse',
         pointerId: 5,
-        clientX: 100,
-        clientY: 100,
+        clientX: startX,
+        clientY: startY,
       }),
     );
+    await tick();
     popup.dispatchEvent(
       new PointerEvent('pointermove', {
         bubbles: true,
         cancelable: true,
+        buttons: 1,
+        pointerType: 'mouse',
         pointerId: 5,
-        clientX: 100,
-        clientY: 260,
+        clientX: startX,
+        clientY: startY + 5,
+      }),
+    );
+    await tick();
+    popup.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        cancelable: true,
+        buttons: 1,
+        pointerType: 'mouse',
+        pointerId: 5,
+        clientX: startX,
+        clientY: startY + 260,
       }),
     );
     await expect.poll(() => popup.hasAttribute('data-swiping')).toBe(true);
@@ -91,9 +113,12 @@ describe('Disclosure, Layout & Overlays — Real Browser Parity', () => {
       new PointerEvent('pointerup', {
         bubbles: true,
         cancelable: true,
+        button: 0,
+        buttons: 0,
+        pointerType: 'mouse',
         pointerId: 5,
-        clientX: 100,
-        clientY: 260,
+        clientX: startX,
+        clientY: startY + 260,
       }),
     );
 

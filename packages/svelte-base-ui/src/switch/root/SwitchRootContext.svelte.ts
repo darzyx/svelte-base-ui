@@ -15,9 +15,15 @@ export function setSwitchRootContext(getState: () => SwitchRootState): void {
 }
 
 export function useSwitchRootContext(): () => SwitchRootState {
-  const ctx = getSwitchRootInternal();
-  if (!ctx) {
-    throw new Error('Base UI: Switch.Thumb must be rendered within Switch.Root.');
+  try {
+    const ctx = getSwitchRootInternal();
+    if (ctx) {
+      return ctx;
+    }
+  } catch {
+    // Svelte's createContext getter throws when the context is absent.
   }
-  return ctx;
+  throw new Error(
+    'Base UI: SwitchRootContext is missing. Switch parts must be placed within <Switch.Root>.',
+  );
 }

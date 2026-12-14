@@ -2,7 +2,8 @@
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { useToastRootContext } from '../ToastContext.svelte.js';
-  import type { ToastActionProps } from '../types.js';
+  import { isRenderableNode } from '../utils/isRenderableNode.js';
+  import type { ToastActionProps, ToastActionState } from '../types.js';
 
   let {
     nativeButton = true,
@@ -24,8 +25,10 @@
     native: () => nativeButton,
   });
 
-  const componentState = $derived({ type: root.toast.type });
-  const enabled = $derived(Boolean(children || actionChildren));
+  const componentState = $derived<ToastActionState>({ type: root.toast.type });
+  const enabled = $derived(
+    actionChildren !== undefined ? isRenderableNode(actionChildren) : children !== undefined,
+  );
 </script>
 
 <Render
@@ -37,11 +40,11 @@
   style={styleProp}
   bind:ref
   attachment={buttonAttachment}
-  props={[restActionProps, restProps, getButtonProps]}
+  props={[restProps, restActionProps, getButtonProps]}
 >
-  {#if children}
-    {@render children()}
-  {:else}
+  {#if actionChildren !== undefined}
     {actionChildren}
+  {:else if children}
+    {@render children()}
   {/if}
 </Render>

@@ -85,6 +85,7 @@ describe('<Tooltip />', () => {
         const t2 = getByTestId('tt-2');
 
         await fireEvent.mouseEnter(t1);
+        await fireEvent.mouseMove(t1);
         await vi.advanceTimersByTimeAsync(150);
         expect(queryByTestId('tt-popup-1')).toBeNull();
 

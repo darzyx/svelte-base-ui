@@ -22,6 +22,8 @@
     triggerProps = {},
     rootMounted = true,
     rootFirst = false,
+    withViewport = false,
+    nesting = 0,
   }: {
     kind: DetachedTriggersKind;
     mode?: 'contained' | 'detached';
@@ -30,6 +32,8 @@
     triggerProps?: Record<string, any>;
     rootMounted?: boolean;
     rootFirst?: boolean;
+    withViewport?: boolean;
+    nesting?: number;
   } = $props();
 
   const detached = $derived(mode === 'detached');
@@ -216,8 +220,15 @@
           <Popover.Portal>
             <Popover.Positioner data-testid="positioner">
               <Popover.Popup data-testid="popup">
-                <span data-testid="content">{String(payload)}</span>
-                <Popover.Close>Close popup</Popover.Close>
+                {#if withViewport}
+                  <Popover.Viewport>
+                    <span data-testid="content">{String(payload)}</span>
+                    <Popover.Close>Close popup</Popover.Close>
+                  </Popover.Viewport>
+                {:else}
+                  <span data-testid="content">{String(payload)}</span>
+                  <Popover.Close>Close popup</Popover.Close>
+                {/if}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
@@ -236,7 +247,13 @@
           <Tooltip.Portal>
             <Tooltip.Positioner data-testid="positioner">
               <Tooltip.Popup data-testid="popup">
-                <span data-testid="content">{String(payload)}</span>
+                {#if withViewport}
+                  <Tooltip.Viewport>
+                    <span data-testid="content">{String(payload)}</span>
+                  </Tooltip.Viewport>
+                {:else}
+                  <span data-testid="content">{String(payload)}</span>
+                {/if}
               </Tooltip.Popup>
             </Tooltip.Positioner>
           </Tooltip.Portal>
@@ -255,7 +272,13 @@
           <PreviewCard.Portal>
             <PreviewCard.Positioner data-testid="positioner">
               <PreviewCard.Popup data-testid="popup">
-                <span data-testid="content">{String(payload)}</span>
+                {#if withViewport}
+                  <PreviewCard.Viewport>
+                    <span data-testid="content">{String(payload)}</span>
+                  </PreviewCard.Viewport>
+                {:else}
+                  <span data-testid="content">{String(payload)}</span>
+                {/if}
               </PreviewCard.Popup>
             </PreviewCard.Positioner>
           </PreviewCard.Portal>
@@ -274,7 +297,13 @@
           <Menu.Portal>
             <Menu.Positioner data-testid="positioner">
               <Menu.Popup data-testid="popup">
-                <Menu.Item data-testid="content">{String(payload)}</Menu.Item>
+                {#if withViewport}
+                  <Menu.Viewport>
+                    <Menu.Item data-testid="content">{String(payload)}</Menu.Item>
+                  </Menu.Viewport>
+                {:else}
+                  <Menu.Item data-testid="content">{String(payload)}</Menu.Item>
+                {/if}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
@@ -284,12 +313,22 @@
   {/if}
 {/snippet}
 
+{#snippet wrappedTriggers(depth: number)}
+  {#if depth > 0}
+    <div data-nesting={depth}>
+      {@render wrappedTriggers(depth - 1)}
+    </div>
+  {:else}
+    {@render renderTriggers()}
+  {/if}
+{/snippet}
+
 {#if !detached}
   {@render renderRoot()}
 {:else if rootFirst}
   {@render renderRoot()}
-  {@render renderTriggers()}
+  {@render wrappedTriggers(nesting)}
 {:else}
-  {@render renderTriggers()}
+  {@render wrappedTriggers(nesting)}
   {@render renderRoot()}
 {/if}

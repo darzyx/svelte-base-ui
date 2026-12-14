@@ -21,11 +21,15 @@ export function useFieldsetRootContext(
   try {
     const ctx = getFieldsetRootInternal();
     if (!ctx && !optional) {
-      throw new Error('Base UI: Fieldset.Legend must be rendered within Fieldset.Root.');
+      throw new Error(
+        'Base UI: FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
+      );
     }
     return ctx;
   } catch {
     if (optional) return undefined;
-    throw new Error('Base UI: Fieldset.Legend must be rendered within Fieldset.Root.');
+    throw new Error(
+      'Base UI: FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
+    );
   }
 }

@@ -19,7 +19,7 @@ export function usePopoverRootContext<Payload = unknown>(
   const ctx = getContext<PopoverStore<Payload> | undefined>(POPOVER_ROOT_KEY);
   if (!ctx && !optional) {
     throw new Error(
-      'Base UI: Popover parts must be placed within <Popover.Root> (or bound via a Popover.Handle).',
+      'Base UI: PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
     );
   }
   return ctx ?? null;

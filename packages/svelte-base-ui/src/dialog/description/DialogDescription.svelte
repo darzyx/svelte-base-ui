@@ -17,10 +17,11 @@
   const id = $derived(idProp ?? generatedId);
   const store = useDialogRootContext();
 
-  $effect.pre(() => {
-    store.descriptionElementId = id;
+  $effect(() => {
+    const currentId = id;
+    store.descriptionElementId = currentId;
     return () => {
-      if (store.descriptionElementId === id) {
+      if (store.descriptionElementId === currentId) {
         store.descriptionElementId = undefined;
       }
     };

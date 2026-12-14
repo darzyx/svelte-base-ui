@@ -69,7 +69,7 @@ function countTests(files) {
     if (content.includes('isJSDOM') || file.includes('.browser.test.')) {
       browserTestFiles += 1;
     }
-    const matches = content.match(/\b(?:it|test)(?:\.(?:skip|only|skipIf|runIf))?\s*\(/g);
+    const matches = content.match(/\b(?:it|test)(?:\.(?:skip|only|skipIf|runIf|each))?\s*\(/g);
     testCases += matches ? matches.length : 0;
   }
   return { testFiles, browserTestFiles, testCases };
@@ -128,10 +128,22 @@ const floatingFiles = walkFiles(path.join(upstreamSrcRoot, 'floating-ui-react'))
 const floatingStats = countTests(floatingFiles);
 const localFloatingFiles = walkFiles(path.join(localSrcRoot, 'floating'));
 const localFloatingStats = countTests(localFloatingFiles);
-const utilsFiles = walkFiles(path.join(upstreamDir, 'packages', 'utils', 'src'));
+const utilsFiles = [
+  ...walkFiles(path.join(upstreamDir, 'packages', 'utils', 'src')),
+  ...walkFiles(path.join(upstreamSrcRoot, 'utils')),
+];
 const utilsStats = countTests(utilsFiles);
-const localUtilsFiles = walkFiles(path.join(localSrcRoot, 'utils'));
+const localUtilsFiles = [
+  ...walkFiles(path.join(localSrcRoot, 'utils')),
+  ...walkFiles(path.join(localSrcRoot, 'drawer', 'utils')),
+  ...walkFiles(path.join(localSrcRoot, 'preview-card', 'utils')),
+  ...walkFiles(path.join(localSrcRoot, 'scroll-area', 'utils')),
+];
 const localUtilsStats = countTests(localUtilsFiles);
+const internalsFiles = walkFiles(path.join(upstreamSrcRoot, 'internals'));
+const internalsStats = countTests(internalsFiles);
+const localInternalsFiles = walkFiles(path.join(localSrcRoot, 'internals'));
+const localInternalsStats = countTests(localInternalsFiles);
 
 const localSharedTests = countTests(walkFiles(path.join(localSrcRoot, 'test')));
 const allLocalTests = countTests(walkFiles(localSrcRoot));
@@ -151,7 +163,8 @@ const markdown = `# Upstream Parity Ledger
 
 | Subsystem | Upstream Tests | Local Tests |
 | --- | --- | --- |
-| \`utils\` (\`@base-ui/utils\`) | ${utilsStats.testFiles} files (${utilsStats.testCases} cases) | ${localUtilsStats.testFiles} files (${localUtilsStats.testCases} cases) |
+| \`utils\` (\`@base-ui/utils\` + \`react/src/utils\`) | ${utilsStats.testFiles} files (${utilsStats.testCases} cases) | ${localUtilsStats.testFiles} files (${localUtilsStats.testCases} cases) |
+| \`internals\` (\`react/src/internals\`) | ${internalsStats.testFiles} files (${internalsStats.testCases} cases) | ${localInternalsStats.testFiles} files (${localInternalsStats.testCases} cases) |
 | \`floating\` (\`floating-ui-react\`) | ${floatingStats.testFiles} files (${floatingStats.testCases} cases) | ${localFloatingStats.testFiles} files (${localFloatingStats.testCases} cases) |
 | Shared tier, SSR & 3-engine browser suites (\`src/test/\`) | ${e2eStats.testFiles} e2e files (${e2eStats.testCases} cases) | ${localSharedTests.testFiles} files (${localSharedTests.testCases} cases, ${localSharedTests.browserTestFiles} browser) |
 | \`test/regressions\` (visual screenshot diffs) | Omitted (depends on MUI Argos docs infra) | N/A |

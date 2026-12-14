@@ -16,11 +16,18 @@
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
+  import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
   import {
     setMenuPositionerContext,
     useMenuRootContext,
   } from '../MenuContext.svelte.js';
   import type { MenuPositionerProps, MenuPositionerState } from '../types.js';
+
+  const DROPDOWN_COLLISION_AVOIDANCE = {
+    side: 'flip',
+    align: 'shift',
+    fallbackAxisSide: 'none',
+  } as const;
 
   let {
     anchor,
@@ -31,7 +38,7 @@
     alignOffset = 0,
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
-    collisionAvoidance = POPUP_COLLISION_AVOIDANCE,
+    collisionAvoidance: collisionAvoidanceProp,
     sticky = false,
     arrowPadding = 5,
     disableAnchorTracking = false,
@@ -44,16 +51,50 @@
   }: MenuPositionerProps = $props();
 
   const store = useMenuRootContext();
-  const menubar = useMenubarContext(true);
+  const menubarFromContext = useMenubarContext(true);
+  const menubar = $derived(menubarFromContext ?? store.menubar);
+  const contextMenuCtx = useContextMenuRootContext(true);
   const portalContext = usePopupPortalContext();
+  if (portalContext == null) {
+    throw new Error('Base UI: <Menu.Portal> is missing.');
+  }
   const nodeId = useFloatingParentNodeId();
 
   const keepMounted = $derived(portalContext?.keepMounted ?? false);
-  const side = $derived(sideProp ?? (store.nested ? 'inline-end' : 'bottom'));
-  const align = $derived(alignProp ?? (store.nested ? 'start' : 'center'));
+  const isRootContextMenu = $derived(store.isContextMenu && !store.nested);
+  const side = $derived(
+    sideProp ??
+      (store.nested
+        ? 'inline-end'
+        : menubar
+          ? menubar.orientation === 'vertical'
+            ? 'inline-end'
+            : 'bottom'
+          : 'bottom'),
+  );
+  const align = $derived(
+    alignProp ?? (store.nested || menubar ? 'start' : 'center'),
+  );
+  const collisionAvoidance = $derived(
+    collisionAvoidanceProp ??
+      (store.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
+  );
   const trueModalNonHover = $derived(
     store.modal && !store.nested && store.openChangeReason !== REASONS.triggerHover,
   );
+
+  let internalBackdropEl = $state.raw<HTMLDivElement | null | undefined>(null);
+  $effect.pre(() => {
+    if (isRootContextMenu && contextMenuCtx) {
+      contextMenuCtx.setInternalBackdropElement(internalBackdropEl ?? null);
+      return () => {
+        if (contextMenuCtx.internalBackdropElement === internalBackdropEl) {
+          contextMenuCtx.setInternalBackdropElement(null);
+        }
+      };
+    }
+    return undefined;
+  });
 
   createAnchoredPopupScrollLock({
     enabled: () => store.open && trueModalNonHover,
@@ -75,11 +116,20 @@
     collisionBoundary: () => collisionBoundary,
     collisionPadding: () => collisionPadding,
     collisionAvoidance: () => collisionAvoidance,
+    shift: () =>
+      isRootContextMenu
+        ? {
+            crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
+            rootBoundary: 'layoutViewport',
+          }
+        : undefined,
     sticky: () => sticky,
     arrowPadding: () => arrowPadding,
     disableAnchorTracking: () => disableAnchorTracking,
     adaptiveOrigin: () => store.adaptiveOrigin,
+    lazyFlip: () => (store.virtualFocus ? 'placement' : false),
     nodeId: () => nodeId ?? undefined,
+    externalTree: store.context.floatingTreeRoot,
   });
 
   createTriggerSwitchTransition({
@@ -144,11 +194,14 @@
     {
       role: 'presentation',
       hidden: !store.mounted,
-      inert: inertValue(!store.open),
       'data-rootownerid': store.rootId,
       style: {
         ...positioning.positionerStyles,
-        pointerEvents: !store.open ? 'none' : undefined,
+        pointerEvents: !store.open
+          ? 'none'
+          : store.openChangeReason === REASONS.triggerHover
+            ? 'auto'
+            : undefined,
       },
     },
     getDisabledMountTransitionStyles(store.transitionStatus),
@@ -157,7 +210,7 @@
 </script>
 
 {#if showInternalBackdrop}
-  <InternalBackdrop inert={inertValue(!store.open)} cutout={backdropCutout} />
+  <InternalBackdrop bind:ref={internalBackdropEl} inert={inertValue(!store.open)} cutout={backdropCutout} />
 {/if}
 <Render
   defaultTagName="div"

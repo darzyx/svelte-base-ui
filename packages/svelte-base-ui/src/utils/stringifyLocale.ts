@@ -1,4 +1,4 @@
-export function stringifyLocale(locale: Intl.LocalesArgument | undefined): string {
+export function stringifyLocale(locale?: Intl.LocalesArgument): string {
   if (locale == null) {
     return '';
   }

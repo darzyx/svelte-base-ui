@@ -6,6 +6,7 @@ import {
   isLastTraversableNode,
   isShadowRoot,
 } from '@floating-ui/utils/dom';
+import { createAttachmentKey } from 'svelte/attachments';
 import { addEventListener } from '../../utils/addEventListener.js';
 import { mergeCleanups } from '../../utils/mergeCleanups.js';
 import { ownerDocument } from '../../utils/owner.js';
@@ -22,7 +23,8 @@ import type {
 import { createAttribute } from '../utils/createAttribute.js';
 import { contains, getTarget, isEventTargetWithin, isRootElement } from '../utils/element.js';
 import { isVirtualClick } from '../utils/event.js';
-import { getNodeChildren } from '../utils/nodes.js';
+import { getNodeAncestors, getNodeChildren } from '../utils/nodes.js';
+import { registerDismissInsideElement } from '../utils/portalTree.js';
 
 export type PressType = 'intentional' | 'sloppy';
 
@@ -44,7 +46,7 @@ export interface CreateDismissOptions {
   externalTree?: FloatingTreeStore | undefined;
 }
 
-function normalizeBubbles(
+export function normalizeProp(
   normalizable?: boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined },
 ): { escapeKey: boolean; outsidePress: boolean } {
   return {
@@ -60,6 +62,13 @@ function normalizeBubbles(
 // `document` target, `stopPropagation()` alone does not prevent sibling listeners
 // on `document` from firing when the inner popup's listener runs first.
 const handledEscapeEvents = new WeakSet<KeyboardEvent>();
+
+// Tracks ancestor FloatingTree node IDs blocked from dismissing on the same
+// outside-press event when a descendant with `bubbles.outsidePress = false`
+// already closed synchronously (in Svelte 5, `$state` updates synchronously
+// during the same DOM event dispatch, so `child.context.open` may already be
+// `false` or the child node removed before the ancestor's listener runs).
+const blockedOutsidePressAncestors = new WeakMap<Event, Set<string>>();
 
 /**
  * Closes the floating element when a dismissal is requested — by default, when
@@ -133,7 +142,7 @@ export function createDismiss(
       return;
     }
 
-    const { escapeKey: escapeKeyBubbles } = normalizeBubbles(options.bubbles?.());
+    const { escapeKey: escapeKeyBubbles } = normalizeProp(options.bubbles?.());
 
     if (!escapeKeyBubbles && hasBlockingChild('__escapeKeyBubbles')) {
       return;
@@ -219,7 +228,7 @@ export function createDismiss(
     const escapeKey = options.escapeKey?.() ?? true;
     const outsidePressProp = options.outsidePress?.() ?? true;
     const outsidePressEnabled = outsidePressProp !== false;
-    const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeBubbles(
+    const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp(
       options.bubbles?.(),
     );
 
@@ -406,11 +415,33 @@ export function createDismiss(
         return;
       }
 
-      if (hasBlockingChild('__outsidePressBubbles')) {
+      const nodeId = dataRef.current.floatingContext?.nodeId;
+      if (
+        hasBlockingChild('__outsidePressBubbles') ||
+        (nodeId && blockedOutsidePressAncestors.get(event)?.has(nodeId))
+      ) {
         return;
       }
 
-      store.setOpen(false, createChangeEventDetails(REASONS.outsidePress, event));
+      const ancestors =
+        tree && nodeId && !outsidePressBubbles ? getNodeAncestors(tree.nodes, nodeId) : [];
+
+      const eventDetails = createChangeEventDetails(REASONS.outsidePress, event);
+      store.setOpen(false, eventDetails);
+
+      if (ancestors.length > 0 && !eventDetails.isCanceled) {
+        let blocked = blockedOutsidePressAncestors.get(event);
+        if (!blocked) {
+          blocked = new Set();
+          blockedOutsidePressAncestors.set(event, blocked);
+        }
+        for (const ancestor of ancestors) {
+          if (ancestor.id !== undefined) {
+            blocked.add(ancestor.id);
+          }
+        }
+      }
+
       clearInsideReactTree();
     }
 
@@ -438,7 +469,7 @@ export function createDismiss(
         return;
       }
 
-      const touch = event.touches[0];
+      const touch = event.touches?.[0];
       if (touch) {
         touchState = {
           startTime: Date.now(),
@@ -546,7 +577,7 @@ export function createDismiss(
         return;
       }
 
-      const touch = event.touches[0];
+      const touch = event.touches?.[0];
       if (!touch) {
         return;
       }
@@ -625,6 +656,9 @@ export function createDismiss(
     };
   });
 
+  const registerFloatingInside = (node: HTMLElement) =>
+    registerDismissInsideElement(node, markInsideReactTree);
+
   const reference: Record<string, any> = {
     onkeydown: closeOnEscapeKeyDown,
     onpointerdown: closeOnReferencePress,
@@ -632,6 +666,7 @@ export function createDismiss(
   };
 
   const floating: Record<string, any> = {
+    [createAttachmentKey()]: registerFloatingInside,
     onkeydown: closeOnEscapeKeyDown,
     onpointerdown: markInsidePressStartPrevented,
     onmousedown: markInsidePressStartPrevented,
@@ -644,7 +679,11 @@ export function createDismiss(
       markInsideReactTree();
       markPressStartedInsideReactTree(event);
     },
+    onmouseupcapture: markInsideReactTree,
+    ontouchendcapture: markInsideReactTree,
+    ontouchmovecapture: markInsideReactTree,
   };
 
-  return () => ((options.enabled?.() ?? true) ? { reference, floating } : {});
+  return () =>
+    (options.enabled?.() ?? true) ? { reference, floating, trigger: reference } : {};
 }

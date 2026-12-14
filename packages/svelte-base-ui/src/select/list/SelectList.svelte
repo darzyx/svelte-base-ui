@@ -2,7 +2,11 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { useSelectRootContext } from '../SelectContext.svelte.js';
+  import { LIST_FUNCTIONAL_STYLES } from '../utils.js';
+  import {
+    useSelectPositionerContext,
+    useSelectRootContext,
+  } from '../SelectContext.svelte.js';
   import type { SelectListProps } from '../types.js';
 
   let {
@@ -15,15 +19,18 @@
   }: SelectListProps = $props();
 
   const store = useSelectRootContext();
+  const positioner = useSelectPositionerContext();
 
   function onscroll(event: Event): void {
-    store.updateScrollArrows(event.currentTarget as HTMLElement);
+    const target = event.currentTarget as HTMLElement;
+    if (store.scrollHandler) {
+      store.scrollHandler(target);
+    }
   }
 
   const listAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       store.setListElement(node);
-      store.updateScrollArrows(node);
     });
     return () => {
       untrack(() => {
@@ -38,9 +45,11 @@
 
   const renderProps = $derived([
     {
-      id: store.floatingId,
+      id: `${store.triggerId}-list`,
       role: 'listbox',
       'aria-multiselectable': store.multiple ? 'true' : undefined,
+      'aria-readonly': store.readOnly ? 'true' : undefined,
+      ...(positioner.alignItemWithTriggerActive ? { style: LIST_FUNCTIONAL_STYLES } : undefined),
       onscroll,
     },
     restProps,

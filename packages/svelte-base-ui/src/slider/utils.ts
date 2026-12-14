@@ -1,8 +1,14 @@
 import { clamp } from '../utils/clamp.js';
+import { formatNumber } from '../utils/formatNumber.js';
 import type { ThumbCollisionBehavior } from './types.js';
 
 export function asc(a: number, b: number): number {
   return a - b;
+}
+
+export function getMidpoint(element: HTMLElement, vertical: boolean): number {
+  const rect = element.getBoundingClientRect();
+  return vertical ? (rect.top + rect.bottom) / 2 : (rect.left + rect.right) / 2;
 }
 
 export function valueToPercent(value: number, min: number, max: number): number {
@@ -28,6 +34,26 @@ export function getDecimalPrecision(num: number): number {
 export function roundValueToStep(value: number, step: number, min: number): number {
   const nearest = Math.round((value - min) / step) * step + min;
   return Number(nearest.toFixed(Math.max(getDecimalPrecision(step), getDecimalPrecision(min))));
+}
+
+export function getNewValue(
+  thumbValue: number,
+  increment: number,
+  direction: number,
+  min: number,
+  max: number,
+): number {
+  const value = thumbValue + increment * direction;
+  const roundedValue = Number(
+    value.toFixed(
+      Math.max(
+        getDecimalPrecision(thumbValue),
+        getDecimalPrecision(increment),
+        getDecimalPrecision(min),
+      ),
+    ),
+  );
+  return clamp(roundedValue, min, max);
 }
 
 export function getSliderValue(
@@ -129,7 +155,7 @@ export function resolveThumbCollision(
   max: number,
   step: number,
   minStepsBetweenValues: number,
-  isArrayValue = values.length > 1,
+  isArrayValue = false,
 ): ResolveThumbCollisionResult {
   const activeValues = currentValues ?? values;
   const baselineValues = initialValues ?? values;
@@ -231,15 +257,15 @@ export function resolveThumbCollision(
 }
 
 export function formatSliderNumber(
-  value: number,
+  value: number | undefined,
   locale?: Intl.LocalesArgument,
   format?: Intl.NumberFormatOptions,
 ): string {
-  if (!format && !locale) {
-    return String(value);
+  if (value == null || Number.isNaN(value)) {
+    return '';
   }
   try {
-    return new Intl.NumberFormat(locale, format).format(value);
+    return formatNumber(value, locale, format);
   } catch {
     return String(value);
   }

@@ -15,7 +15,7 @@
 
   const delayRef: { current: Delay } = { current: (() => delay)() };
   const initialDelayRef: { current: Delay } = { current: (() => delay)() };
-  const currentIdRef: { current: string | null | undefined } = { current: null };
+  const currentIdRef: { current: string | symbol | null | undefined } = { current: null };
   const currentContextRef: {
     current: {
       onOpenChange: (open: boolean, eventDetails: any) => void;

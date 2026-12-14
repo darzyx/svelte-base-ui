@@ -6,7 +6,13 @@ import { playwright } from '@vitest/browser-playwright';
 export default defineConfig({
   plugins: [svelte()],
   optimizeDeps: {
-    include: ['@floating-ui/dom', '@floating-ui/utils', '@floating-ui/utils/dom'],
+    include: [
+      '@floating-ui/dom',
+      '@floating-ui/utils',
+      '@floating-ui/utils/dom',
+      '@testing-library/svelte',
+      '@testing-library/user-event',
+    ],
   },
   test: {
     projects: [
