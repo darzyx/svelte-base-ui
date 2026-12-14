@@ -127,8 +127,8 @@
     </ContextMenu.Portal>
   </ContextMenu.Root>
 {:else if mode === 'navigation-menu'}
-  <NavigationMenu.Root bind:value={navValue} delay={0} closeDelay={0}>
-    <NavigationMenu.List>
+  <NavigationMenu.Root bind:value={navValue}>
+    <NavigationMenu.List style="display: flex; gap: 16px; list-style: none; padding: 0;">
       <NavigationMenu.Item value="overview">
         <NavigationMenu.Trigger data-testid="nav-overview">
           Overview <NavigationMenu.Icon />

@@ -114,6 +114,11 @@
       }
       activeSwipeDirection = candidate;
       swiping = true;
+      try {
+        rootEl?.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic events
+      }
     }
 
     if (!swiping || !activeSwipeDirection) return;
@@ -124,9 +129,16 @@
     else if (activeSwipeDirection === 'up') swipeY = Math.min(0, dy);
   }
 
-  function onpointerup(): void {
+  function onpointerup(event: PointerEvent): void {
     if (!dragging) return;
     dragging = false;
+    try {
+      if (rootEl?.hasPointerCapture?.(event.pointerId)) {
+        rootEl.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
     if (!swiping) return;
 
     const distance = Math.max(Math.abs(swipeX), Math.abs(swipeY));

@@ -122,6 +122,11 @@
         return;
       }
       drawer.setSwiping(true);
+      try {
+        popupElement?.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic events
+      }
     }
 
     if (!drawer.swiping) {
@@ -162,6 +167,13 @@
     }
     isDragging = false;
     activePointerId = null;
+    try {
+      if (popupElement?.hasPointerCapture?.(event.pointerId)) {
+        popupElement.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
 
     if (!drawer.swiping) {
       return;
