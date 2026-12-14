@@ -30,3 +30,22 @@ if (fs.existsSync(srcDocs)) {
 // Copy LICENSE and README into package root for publishing
 fs.copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(repoRoot, 'packages', 'svelte-base-ui', 'LICENSE'));
 fs.copyFileSync(path.join(repoRoot, 'README.md'), path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'));
+
+// Strip test harnesses, co-located test files, and __fixtures__ from dist/ before publishing
+const distDir = path.join(repoRoot, 'packages', 'svelte-base-ui', 'dist');
+function stripTestArtifacts(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__fixtures__' || (dir === distDir && entry.name === 'test')) {
+        fs.rmSync(full, { recursive: true, force: true });
+      } else {
+        stripTestArtifacts(full);
+      }
+    } else if (/\.test\.(js|d\.ts|ts|mjs|cjs)$/.test(entry.name)) {
+      fs.rmSync(full, { force: true });
+    }
+  }
+}
+stripTestArtifacts(distDir);

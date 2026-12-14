@@ -7,6 +7,32 @@
  *   (documented in docs/decisions/005-node16-svelte-subpath-exports.md).
  */
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// Ensure no test files or fixtures leaked into dist/
+const distDir = path.resolve('dist');
+const leakedFiles = [];
+function scanForLeaks(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__fixtures__' || (dir === distDir && entry.name === 'test')) {
+        leakedFiles.push(path.relative(distDir, full));
+      } else {
+        scanForLeaks(full);
+      }
+    } else if (/\.test\./.test(entry.name)) {
+      leakedFiles.push(path.relative(distDir, full));
+    }
+  }
+}
+scanForLeaks(distDir);
+if (leakedFiles.length > 0) {
+  console.error('Package dist/ contains leaked test/fixture files:', leakedFiles);
+  process.exit(1);
+}
 
 let raw;
 try {
