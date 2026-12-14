@@ -1,218 +1,129 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
-  import {
-    arrow as arrowMiddleware,
-    autoUpdate,
-    computePosition,
-    flip,
-    hide,
-    offset,
-    shift,
-    size,
-    type Alignment,
-    type Placement,
-    type Side,
-  } from '@floating-ui/dom';
-  import type { StyleProperties } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
-  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
+  import {
+    InternalBackdrop,
+    useFloatingParentNodeId,
+  } from '../../floating/index.js';
+  import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
+  import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
+  import { setPopoverPositionerContext } from './PopoverPositionerContext.svelte.js';
   import type { PopoverPositionerProps, PopoverPositionerState } from '../types.js';
 
-  const positionerStateMapping: StateAttributesMapping<PopoverPositionerState> = {
-    open(value) {
-      return value ? { 'data-open': '' } : { 'data-closed': '' };
-    },
-    anchorHidden(value) {
-      return value ? { 'data-anchor-hidden': '' } : null;
-    },
-  };
-
   let {
-    side: sideProp = 'bottom',
-    align: alignProp = 'center',
+    anchor,
+    positionMethod = 'absolute',
+    side = 'bottom',
+    align = 'center',
     sideOffset = 0,
     alignOffset = 0,
+    collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
-    positionMethod = 'absolute',
+    collisionAvoidance,
+    sticky = false,
     arrowPadding = 5,
-    anchor,
+    disableAnchorTracking = false,
     class: classProp,
     style: styleProp,
     render,
-    ref = $bindable<HTMLDivElement | null | undefined>(),
+    ref = $bindable<HTMLElement | null | undefined>(),
     children,
     ...restProps
   }: PopoverPositionerProps = $props();
 
-  const root = usePopoverRootContext();
+  const store = usePopoverRootContext();
+  const nodeId = useFloatingParentNodeId();
 
-  const desiredPlacement = $derived<Placement>(
-    alignProp === 'center' ? sideProp : `${sideProp}-${alignProp}`,
-  );
+  createAnchoredPopupScrollLock({
+    open: () => store.open,
+    modal: () => store.modal,
+    openMethod: () => store.openMethod,
+    referenceElement: () => store.activeTriggerElement,
+  });
 
-  // Floating geometry stored in reactive state and merged via internalProps.style
-  // so reactive user `style` props NEVER clobber positioning or CSS custom properties.
-  let floatingX = $state<number>(0);
-  let floatingY = $state<number>(0);
-  let isPositioned = $state<boolean>(false);
-  let anchorWidth = $state<number | null>(null);
-  let anchorHeight = $state<number | null>(null);
-  let availableWidth = $state<number | null>(null);
-  let availableHeight = $state<number | null>(null);
-  let transformOrigin = $state<string>('top center');
+  const positioning = createAnchorPositioning({
+    floatingRootContext: store.floatingRootContext,
+    mounted: () => store.mounted,
+    anchor: () => anchor,
+    positionMethod: () => positionMethod,
+    side: () => side,
+    align: () => align,
+    sideOffset: () => sideOffset,
+    alignOffset: () => alignOffset,
+    collisionBoundary: () => collisionBoundary,
+    collisionPadding: () => collisionPadding,
+    collisionAvoidance: () => collisionAvoidance ?? { side: 'flip', align: 'flip', fallbackAxisSide: 'end' },
+    sticky: () => sticky,
+    arrowPadding: () => arrowPadding,
+    disableAnchorTracking: () => disableAnchorTracking,
+    nodeId: () => nodeId ?? undefined,
+  });
 
-  const positionerAttachment: Attachment<HTMLDivElement> = (node) => {
-    root.setPositionerElement(node);
+  setPopoverPositionerContext({
+    get side() {
+      return positioning.side;
+    },
+    get align() {
+      return positioning.align;
+    },
+    get arrowStyles() {
+      return positioning.arrowStyles;
+    },
+    get arrowUncentered() {
+      return positioning.arrowUncentered;
+    },
+    setArrowElement: positioning.setArrowElement,
+  });
 
-    $effect(() => {
-      const referenceEl = anchor ?? root.triggerElement;
-      const placement = desiredPlacement;
-      const strategy = positionMethod;
-      const currentSideOffset = sideOffset;
-      const currentAlignOffset = alignOffset;
-      const currentPadding = collisionPadding;
-      const currentArrowEl = root.arrowElement;
-      const currentArrowPadding = arrowPadding;
-
-      if (!referenceEl) {
-        return undefined;
-      }
-
-      let disposed = false;
-
-      const update = () => {
-        let nextAnchorW: number | null = null;
-        let nextAnchorH: number | null = null;
-        let nextAvailW: number | null = null;
-        let nextAvailH: number | null = null;
-
-        const middleware = [
-          offset({ mainAxis: currentSideOffset, crossAxis: currentAlignOffset }),
-          flip({ padding: currentPadding }),
-          shift({ padding: currentPadding }),
-          size({
-            padding: currentPadding,
-            apply({ availableWidth: aw, availableHeight: ah, rects }) {
-              nextAnchorW = rects.reference.width;
-              nextAnchorH = rects.reference.height;
-              nextAvailW = Math.max(0, aw);
-              nextAvailH = Math.max(0, ah);
-            },
-          }),
-          hide(),
-        ];
-
-        if (currentArrowEl) {
-          middleware.push(arrowMiddleware({ element: currentArrowEl, padding: currentArrowPadding }));
-        }
-
-        void computePosition(referenceEl, node, {
-          placement,
-          strategy,
-          middleware,
-        }).then(({ x, y, placement: resolvedPlacement, middlewareData }) => {
-          if (disposed) return;
-
-          const [resolvedSide, resolvedAlign] = resolvedPlacement.split('-') as [
-            Side,
-            Alignment | undefined,
-          ];
-          const hidden = Boolean(middlewareData.hide?.referenceHidden);
-          const arrowData = middlewareData.arrow;
-
-          const roundedX = Math.round(x);
-          const roundedY = Math.round(y);
-          if (floatingX !== roundedX) floatingX = roundedX;
-          if (floatingY !== roundedY) floatingY = roundedY;
-          if (!isPositioned) isPositioned = true;
-          if (anchorWidth !== nextAnchorW) anchorWidth = nextAnchorW;
-          if (anchorHeight !== nextAnchorH) anchorHeight = nextAnchorH;
-          if (availableWidth !== nextAvailW) availableWidth = nextAvailW;
-          if (availableHeight !== nextAvailH) availableHeight = nextAvailH;
-
-          const originMap: Record<Side, string> = {
-            top: 'bottom center',
-            bottom: 'top center',
-            left: 'right center',
-            right: 'left center',
-          };
-          const nextOrigin = originMap[resolvedSide];
-          if (transformOrigin !== nextOrigin) transformOrigin = nextOrigin;
-
-          root.setPlacementState({
-            side: resolvedSide,
-            align: resolvedAlign ?? 'center',
-            anchorHidden: hidden,
-            arrowX: arrowData?.x,
-            arrowY: arrowData?.y,
-            arrowUncentered: arrowData?.centerOffset !== 0,
-          });
-        });
-      };
-
-      const cleanupAutoUpdate = autoUpdate(referenceEl, node, update);
-      return () => {
-        disposed = true;
-        cleanupAutoUpdate();
-      };
+  const positionerAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      store.floatingRootContext.setFloatingElement(node);
     });
-
     return () => {
-      if (root.positionerElement === node) {
-        root.setPositionerElement(null);
-      }
+      untrack(() => {
+        if (store.floatingRootContext.floatingElement === node) {
+          store.floatingRootContext.setFloatingElement(null);
+        }
+      });
     };
   };
 
   const componentState = $derived<PopoverPositionerState>({
-    open: root.open,
-    side: root.side,
-    align: root.align,
-    anchorHidden: root.anchorHidden,
+    open: store.open,
+    side: positioning.side,
+    align: positioning.align,
+    anchorHidden: positioning.anchorHidden,
+    nested: store.nested,
   });
 
-  const positionerStyle = $derived.by<StyleProperties>(() => {
-    const styles: StyleProperties = {
-      position: positionMethod,
-      top: 0,
-      left: 0,
-      transform: `translate3d(${floatingX}px, ${floatingY}px, 0)`,
-      '--transform-origin': transformOrigin,
-    };
-    if (!isPositioned) {
-      styles.visibility = 'hidden';
-    }
-    if (anchorWidth !== null) {
-      styles['--anchor-width'] = `${anchorWidth}px`;
-    }
-    if (anchorHeight !== null) {
-      styles['--anchor-height'] = `${anchorHeight}px`;
-    }
-    if (availableWidth !== null) {
-      styles['--available-width'] = `${availableWidth}px`;
-    }
-    if (availableHeight !== null) {
-      styles['--available-height'] = `${availableHeight}px`;
-    }
-    return styles;
-  });
+  const showInternalBackdrop = $derived(
+    store.mounted && store.modal === true && store.openChangeReason !== 'trigger-hover',
+  );
 
   const renderProps = $derived([
     {
       role: 'presentation',
-      hidden: !root.mounted ? true : undefined,
-      style: positionerStyle,
+      hidden: !store.mounted,
+      style: {
+        ...positioning.positionerStyles,
+        pointerEvents: !store.open ? 'none' : undefined,
+      },
     },
     restProps,
   ]);
 </script>
 
+{#if showInternalBackdrop}
+  <InternalBackdrop cutout={store.activeTriggerElement} />
+{/if}
 <Render
   defaultTagName="div"
   {render}
   state={componentState}
-  stateAttributesMapping={positionerStateMapping}
+  stateAttributesMapping={popupStateMapping}
   class={classProp}
   style={styleProp}
   bind:ref

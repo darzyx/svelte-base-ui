@@ -1,19 +1,20 @@
 # Popover
 
-An accessible popup anchored to a trigger element.
+An accessible popup anchored to a button or trigger element, with full Floating UI positioning, focus management, modal/non-modal modes, hover triggers, and detached trigger handles.
 
-> **Status:** Initial vertical-slice implementation (Phase 1 spike); full hover/focus-manager/detached-trigger/viewport parity completes in Phases 3–4.
+## Import
+
+```ts
+import { Popover } from 'svelte-base-ui/popover';
+```
 
 ## Anatomy
 
 ```svelte
-<script lang="ts">
-  import { Popover } from 'svelte-base-ui/popover';
-</script>
-
 <Popover.Root>
   <Popover.Trigger>Open</Popover.Trigger>
   <Popover.Portal>
+    <Popover.Backdrop />
     <Popover.Positioner side="bottom" sideOffset={8}>
       <Popover.Popup>
         <Popover.Arrow />
@@ -26,29 +27,42 @@ An accessible popup anchored to a trigger element.
 </Popover.Root>
 ```
 
-## Imperative Actions (`bind:this`)
+## Detached Triggers & Payloads
 
 ```svelte
 <script lang="ts">
   import { Popover } from 'svelte-base-ui/popover';
-  let popover: ReturnType<typeof Popover.Root>;
+
+  const handle = Popover.createHandle<string>();
 </script>
 
-<Popover.Root bind:this={popover}>...</Popover.Root>
-<button onclick={() => popover.close()}>Close</button>
+<Popover.Trigger id="a" {handle} payload="Details A">Open A</Popover.Trigger>
+<Popover.Trigger id="b" {handle} payload="Details B">Open B</Popover.Trigger>
+
+<Popover.Root {handle}>
+  {#snippet children({ payload })}
+    <Popover.Portal>
+      <Popover.Positioner>
+        <Popover.Popup>
+          <Popover.Viewport>{payload}</Popover.Viewport>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  {/snippet}
+</Popover.Root>
 ```
 
-## CSS Custom Properties (`Popover.Positioner`)
+## Parts
 
-- `--anchor-width`
-- `--anchor-height`
-- `--available-width`
-- `--available-height`
-- `--transform-origin`
-
-## Data Attributes
-
-- `Popover.Trigger`: `data-popup-open`, `data-disabled`
-- `Popover.Positioner`: `data-open`, `data-closed`, `data-side`, `data-align`, `data-anchor-hidden`
-- `Popover.Popup`: `data-open`, `data-closed`, `data-side`, `data-align`, `data-starting-style`, `data-ending-style`
-- `Popover.Arrow`: `data-open`, `data-closed`, `data-side`, `data-align`, `data-uncentered`
+- `Popover.Root`: Manages open state (`bind:open`, `defaultOpen`, `onOpenChange`, `onOpenChangeComplete`), `modal` (`false | true | 'trap-focus'`), `disabled`, `handle`, `bind:triggerId`, and exported `close()` / `unmount()` methods via `bind:this`.
+- `Popover.Trigger`: Button trigger with `openOnHover`, `delay`, `closeDelay`, `handle`, `payload`, `disabled`, and `nativeButton`.
+- `Popover.Portal`: Moves popup markup into `container` (default `document.body`) with accessible non-modal focus guards and `keepMounted`.
+- `Popover.Backdrop`: Optional backdrop element with `data-open`, `data-closed`, `data-starting-style`, `data-ending-style`.
+- `Popover.Positioner`: Computes anchor positioning (`side`, `align`, `sideOffset`, `alignOffset`, `collisionBoundary`, `collisionPadding`, `collisionAvoidance`, `sticky`, `arrowPadding`, `anchor`, `positionMethod`, `disableAnchorTracking`) and exposes `--anchor-width`, `--anchor-height`, `--available-width`, `--available-height`, `--positioner-width`, `--positioner-height`, and `--transform-origin`.
+- `Popover.Popup`: Focus-managed dialog container with `initialFocus`, `finalFocus`, transition lifecycle attributes, and ARIA wiring.
+- `Popover.Arrow`: Positioned arrow indicator with `data-side`, `data-align`, and `data-uncentered`.
+- `Popover.Title`: Heading linked via `aria-labelledby`.
+- `Popover.Description`: Description linked via `aria-describedby`.
+- `Popover.Close`: Button that closes the popover with `REASONS.closePress`.
+- `Popover.Viewport`: Content transition container for multi-trigger payload switching.
+- `Popover.Handle` / `Popover.createHandle<Payload>()`: Imperative controller (`open(triggerId)`, `close()`, `isOpen`, `activeTriggerId`, `payload`).

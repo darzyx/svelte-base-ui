@@ -1,0 +1,21 @@
+import type { FloatingEvents } from '../types.js';
+
+export function createEventEmitter(): FloatingEvents {
+  const map = new Map<string, Set<(data: any) => void>>();
+  return {
+    emit(event: string, data?: any) {
+      map.get(event)?.forEach((listener) => listener(data));
+    },
+    on(event: string, listener: (data: any) => void) {
+      let set = map.get(event);
+      if (!set) {
+        set = new Set();
+        map.set(event, set);
+      }
+      set.add(listener);
+    },
+    off(event: string, listener: (data: any) => void) {
+      map.get(event)?.delete(listener);
+    },
+  };
+}

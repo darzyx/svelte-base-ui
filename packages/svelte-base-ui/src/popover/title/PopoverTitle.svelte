@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-  import type { PopoverTitleProps, PopoverTitleState } from '../types.js';
+  import type { PopoverTitleProps } from '../types.js';
 
   let {
     id: idProp,
@@ -15,25 +15,24 @@
 
   const generatedId = $props.id();
   const id = $derived(idProp ?? generatedId);
-  const root = usePopoverRootContext();
+  const store = usePopoverRootContext();
 
   $effect.pre(() => {
-    root.setTitleId(id);
+    store.titleElementId = id;
     return () => {
-      if (root.titleId === id) {
-        root.setTitleId(undefined);
+      if (store.titleElementId === id) {
+        store.titleElementId = undefined;
       }
     };
   });
 
-  const componentState: PopoverTitleState = {};
   const renderProps = $derived([{ id }, restProps]);
 </script>
 
 <Render
   defaultTagName="h2"
   {render}
-  state={componentState}
+  state={{}}
   class={classProp}
   style={styleProp}
   bind:ref

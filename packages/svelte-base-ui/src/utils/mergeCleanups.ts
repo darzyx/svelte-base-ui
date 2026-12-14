@@ -1,9 +1,12 @@
 export type Cleanup = () => void;
 
-export function mergeCleanups(...cleanups: Array<Cleanup | undefined | null | void>): Cleanup {
+export function mergeCleanups(...cleanups: Array<Cleanup | false | undefined | null | void>): Cleanup {
   return () => {
     for (let i = cleanups.length - 1; i >= 0; i -= 1) {
-      cleanups[i]?.();
+      const cleanup = cleanups[i];
+      if (typeof cleanup === 'function') {
+        cleanup();
+      }
     }
   };
 }

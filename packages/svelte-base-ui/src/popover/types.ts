@@ -1,31 +1,55 @@
 import type { Snippet } from 'svelte';
-import type { Alignment, Side, Strategy } from '@floating-ui/dom';
-import type { BaseUIComponentProps } from '../types/index.js';
-import type { PortalContainer } from '../internals/portal/index.js';
-import type { TransitionStatus } from '../internals/stateAttributesMapping.js';
+import type { Padding } from '@floating-ui/dom';
+import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
+import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
+import type { REASONS } from '../internals/reasons.js';
 import type {
-  PopoverPositionerState,
-  PopoverRootChangeEventDetails,
-  PopoverRootChangeEventReason,
-} from './root/PopoverRootContext.svelte.js';
+  Align,
+  AnchorProp,
+  Boundary,
+  CollisionAvoidance,
+  OffsetFunction,
+  Side,
+} from '../internals/createAnchorPositioning.svelte.js';
+import type {
+  InitialFocusProp,
+  PortalContainer,
+  ReturnFocusProp,
+} from '../floating/types.js';
+import type { BaseUIComponentProps } from '../types/index.js';
+import type { PopoverHandle } from './store/PopoverHandle.js';
 
-export type {
-  PopoverPositionerState,
-  PopoverRootChangeEventDetails,
-  PopoverRootChangeEventReason,
-};
+export type PopoverRootChangeEventReason =
+  | typeof REASONS.triggerHover
+  | typeof REASONS.triggerFocus
+  | typeof REASONS.triggerPress
+  | typeof REASONS.outsidePress
+  | typeof REASONS.escapeKey
+  | typeof REASONS.closePress
+  | typeof REASONS.focusOut
+  | typeof REASONS.imperativeAction
+  | typeof REASONS.none;
 
-export interface PopoverRootState {}
+export type PopoverRootChangeEventDetails = BaseUIChangeEventDetails<PopoverRootChangeEventReason>;
 
-export interface PopoverRootProps {
+export type PopoverInstantType = 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined;
+
+export interface PopoverRootActions {
+  unmount: () => void;
+  close: () => void;
+}
+
+export interface PopoverRootProps<Payload = unknown> {
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
-  onOpenChange?:
-    | ((open: boolean, eventDetails: PopoverRootChangeEventDetails) => void)
-    | undefined;
+  onOpenChange?: ((open: boolean, eventDetails: PopoverRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   modal?: boolean | 'trap-focus' | undefined;
-  children?: Snippet | undefined;
+  disabled?: boolean | undefined;
+  handle?: PopoverHandle<Payload> | undefined;
+  triggerId?: string | null | undefined;
+  defaultTriggerId?: string | null | undefined;
+  children?: Snippet<[{ payload: Payload | undefined }]> | Snippet | undefined;
 }
 
 export interface PopoverTriggerState {
@@ -33,65 +57,110 @@ export interface PopoverTriggerState {
   disabled: boolean;
 }
 
-export interface PopoverTriggerProps
-  extends BaseUIComponentProps<'button', PopoverTriggerState, HTMLElement> {
-  disabled?: boolean | undefined;
+export interface PopoverTriggerProps<Payload = unknown> extends BaseUIComponentProps<
+  'button',
+  PopoverTriggerState
+> {
   nativeButton?: boolean | undefined;
-}
-
-export interface PopoverPortalProps {
-  container?: PortalContainer;
-  keepMounted?: boolean | undefined;
-  ref?: HTMLDivElement | null | undefined;
+  disabled?: boolean | undefined;
+  openOnHover?: boolean | undefined;
+  delay?: number | undefined;
+  closeDelay?: number | undefined;
+  handle?: PopoverHandle<Payload> | undefined;
+  payload?: Payload | undefined;
+  id?: string | undefined;
   children?: Snippet | undefined;
 }
 
-export interface PopoverPositionerProps
-  extends BaseUIComponentProps<'div', PopoverPositionerState, HTMLDivElement> {
+export interface PopoverPortalProps {
+  container?: PortalContainer | undefined;
+  keepMounted?: boolean | undefined;
+  class?: BaseUIComponentProps<'div', Record<string, never>>['class'];
+  style?: BaseUIComponentProps<'div', Record<string, never>>['style'];
+  children?: Snippet | undefined;
+}
+
+export interface PopoverBackdropState {
+  open: boolean;
+  transitionStatus: TransitionStatus;
+}
+
+export interface PopoverBackdropProps extends BaseUIComponentProps<'div', PopoverBackdropState> {
+  children?: Snippet | undefined;
+}
+
+export interface PopoverPositionerState {
+  open: boolean;
+  side: Side;
+  align: Align;
+  anchorHidden: boolean;
+  nested: boolean;
+}
+
+export interface PopoverPositionerProps extends BaseUIComponentProps<
+  'div',
+  PopoverPositionerState
+> {
+  anchor?: AnchorProp;
+  positionMethod?: 'absolute' | 'fixed' | undefined;
   side?: Side | undefined;
-  align?: Alignment | 'center' | undefined;
-  sideOffset?: number | undefined;
-  alignOffset?: number | undefined;
-  collisionPadding?: number | undefined;
-  positionMethod?: Strategy | undefined;
+  align?: Align | undefined;
+  sideOffset?: number | OffsetFunction | undefined;
+  alignOffset?: number | OffsetFunction | undefined;
+  collisionBoundary?: Boundary | undefined;
+  collisionPadding?: Padding | undefined;
+  collisionAvoidance?: CollisionAvoidance | undefined;
+  sticky?: boolean | undefined;
   arrowPadding?: number | undefined;
-  anchor?: HTMLElement | null | undefined;
+  disableAnchorTracking?: boolean | undefined;
+  children?: Snippet | undefined;
 }
 
 export interface PopoverPopupState {
   open: boolean;
   side: Side;
-  align: Alignment | 'center';
+  align: Align;
   transitionStatus: TransitionStatus;
+  instant: PopoverInstantType;
 }
 
-export interface PopoverPopupProps
-  extends BaseUIComponentProps<'div', PopoverPopupState, HTMLDivElement> {}
+export interface PopoverPopupProps extends BaseUIComponentProps<'div', PopoverPopupState> {
+  initialFocus?: InitialFocusProp;
+  finalFocus?: ReturnFocusProp;
+  children?: Snippet | undefined;
+}
 
 export interface PopoverArrowState {
   open: boolean;
   side: Side;
-  align: Alignment | 'center';
+  align: Align;
   uncentered: boolean;
 }
 
-export interface PopoverArrowProps
-  extends BaseUIComponentProps<'div', PopoverArrowState, HTMLDivElement> {}
-
-export interface PopoverCloseState {}
-
-export interface PopoverCloseProps
-  extends BaseUIComponentProps<'button', PopoverCloseState, HTMLElement> {
-  disabled?: boolean | undefined;
-  nativeButton?: boolean | undefined;
+export interface PopoverArrowProps extends BaseUIComponentProps<'div', PopoverArrowState> {
+  children?: Snippet | undefined;
 }
 
-export interface PopoverTitleState {}
+export interface PopoverTitleProps extends BaseUIComponentProps<'h2', Record<string, never>> {
+  children?: Snippet | undefined;
+}
 
-export interface PopoverTitleProps
-  extends BaseUIComponentProps<'h2', PopoverTitleState, HTMLHeadingElement> {}
+export interface PopoverDescriptionProps extends BaseUIComponentProps<'p', Record<string, never>> {
+  children?: Snippet | undefined;
+}
 
-export interface PopoverDescriptionState {}
+export interface PopoverCloseProps extends BaseUIComponentProps<'button', Record<string, never>> {
+  nativeButton?: boolean | undefined;
+  disabled?: boolean | undefined;
+  children?: Snippet | undefined;
+}
 
-export interface PopoverDescriptionProps
-  extends BaseUIComponentProps<'p', PopoverDescriptionState, HTMLParagraphElement> {}
+export interface PopoverViewportState {
+  activationDirection: string | undefined;
+  transitioning: boolean;
+  instant: PopoverInstantType;
+}
+
+export interface PopoverViewportProps extends BaseUIComponentProps<'div', PopoverViewportState> {
+  children?: Snippet | undefined;
+}

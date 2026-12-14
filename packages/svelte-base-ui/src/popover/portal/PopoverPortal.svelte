@@ -1,28 +1,22 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { Portal, type PortalContainer } from '../../internals/portal/index.js';
+  import FloatingPortal from '../../floating/FloatingPortal.svelte';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-
-  export interface PopoverPortalProps {
-    container?: PortalContainer;
-    keepMounted?: boolean | undefined;
-    ref?: HTMLDivElement | null | undefined;
-    children?: Snippet | undefined;
-  }
+  import type { PopoverPortalProps } from '../types.js';
 
   let {
     container,
     keepMounted = false,
-    ref = $bindable<HTMLDivElement | null | undefined>(),
+    class: classProp,
+    style: styleProp,
     children,
   }: PopoverPortalProps = $props();
 
-  const root = usePopoverRootContext();
-  const shouldRender = $derived(root.mounted || keepMounted);
+  const store = usePopoverRootContext();
+  const shouldRender = $derived(store.mounted || keepMounted);
 </script>
 
 {#if shouldRender}
-  <Portal {container} bind:ref>
+  <FloatingPortal {container} class={classProp} style={styleProp}>
     {@render children?.()}
-  </Portal>
+  </FloatingPortal>
 {/if}

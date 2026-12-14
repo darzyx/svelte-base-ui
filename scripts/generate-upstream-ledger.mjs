@@ -42,7 +42,7 @@ const OMITTED_INTERNALS = new Set([
 ]);
 
 // Explicitly track components currently at Spike / Partial parity so the ledger is always honest.
-const SPIKE_EXPORTS = new Set(['./popover']);
+const SPIKE_EXPORTS = new Set();
 
 function walkFiles(dir) {
   if (!fs.existsSync(dir)) return [];

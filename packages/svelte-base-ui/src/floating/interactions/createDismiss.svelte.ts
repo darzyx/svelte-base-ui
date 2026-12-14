@@ -1,0 +1,643 @@
+import {
+  getComputedStyle,
+  getParentNode,
+  isElement,
+  isHTMLElement,
+  isLastTraversableNode,
+  isShadowRoot,
+} from '@floating-ui/utils/dom';
+import { addEventListener } from '../../utils/addEventListener.js';
+import { mergeCleanups } from '../../utils/mergeCleanups.js';
+import { ownerDocument } from '../../utils/owner.js';
+import { platform } from '../../utils/platform/index.js';
+import { Timeout } from '../../utils/timeout.svelte.js';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+import { REASONS } from '../../internals/reasons.js';
+import { useFloatingTree, type FloatingTreeStore } from '../FloatingTreeContext.svelte.js';
+import type {
+  ElementProps,
+  FloatingRootContext,
+  FloatingUIOpenChangeDetails,
+} from '../types.js';
+import { createAttribute } from '../utils/createAttribute.js';
+import { contains, getTarget, isEventTargetWithin, isRootElement } from '../utils/element.js';
+import { isVirtualClick } from '../utils/event.js';
+import { getNodeChildren } from '../utils/nodes.js';
+
+export type PressType = 'intentional' | 'sloppy';
+
+export type OutsidePressEventOption =
+  | PressType
+  | { mouse: PressType; touch: PressType }
+  | (() => PressType | { mouse: PressType; touch: PressType });
+
+export interface CreateDismissOptions {
+  enabled?: () => boolean;
+  escapeKey?: () => boolean;
+  referencePress?: () => boolean;
+  outsidePress?: () => boolean | ((event: MouseEvent | TouchEvent) => boolean);
+  outsidePressEvent?: () => OutsidePressEventOption;
+  bubbles?: () =>
+    | boolean
+    | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined }
+    | undefined;
+  externalTree?: FloatingTreeStore | undefined;
+}
+
+function normalizeBubbles(
+  normalizable?: boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined },
+): { escapeKey: boolean; outsidePress: boolean } {
+  return {
+    escapeKey:
+      typeof normalizable === 'boolean' ? normalizable : (normalizable?.escapeKey ?? false),
+    outsidePress:
+      typeof normalizable === 'boolean' ? normalizable : (normalizable?.outsidePress ?? true),
+  };
+}
+
+// Tracks Escape keydown events already consumed by a nested popup whose `escapeKey`
+// does not bubble. Because multiple popups attach `keydown` listeners to the same
+// `document` target, `stopPropagation()` alone does not prevent sibling listeners
+// on `document` from firing when the inner popup's listener runs first.
+const handledEscapeEvents = new WeakSet<KeyboardEvent>();
+
+/**
+ * Closes the floating element when a dismissal is requested — by default, when
+ * the user presses Escape or presses outside of the floating element.
+ */
+export function createDismiss(
+  store: FloatingRootContext,
+  options: CreateDismissOptions = {},
+): () => ElementProps {
+  const { dataRef, events } = store.context;
+  const tree = useFloatingTree(options.externalTree);
+
+  let pressStartedInside = false;
+  let pressStartPrevented = false;
+  let suppressNextOutsideClick = false;
+  let sawPressWhileOpen = false;
+  let isComposing = false;
+  let currentPointerType: PointerEvent['pointerType'] = '';
+
+  let touchState: {
+    startTime: number;
+    startX: number;
+    startY: number;
+    dismissOnTouchEnd: boolean;
+    dismissOnMouseDown: boolean;
+  } | null = null;
+
+  const cancelDismissOnEndTimeout = Timeout.create();
+  const clearInsideReactTreeTimeout = Timeout.create();
+  const compositionTimeout = Timeout.create();
+
+  function clearInsideReactTree(): void {
+    clearInsideReactTreeTimeout.clear();
+    dataRef.current.insideReactTree = false;
+  }
+
+  function hasBlockingChild(bubbleKey: '__escapeKeyBubbles' | '__outsidePressBubbles'): boolean {
+    const nodeId = dataRef.current.floatingContext?.nodeId;
+    const children = tree ? getNodeChildren(tree.nodes, nodeId) : [];
+
+    return children.some(
+      (child) => child.context?.open && !child.context.dataRef.current[bubbleKey],
+    );
+  }
+
+  function isEventWithinOwnElements(event: Event): boolean {
+    return (
+      isEventTargetWithin(event, store.floatingElement) ||
+      isEventTargetWithin(event, store.domReferenceElement)
+    );
+  }
+
+  function closeOnReferencePress(event: MouseEvent | PointerEvent | TouchEvent | KeyboardEvent): void {
+    if (!(options.referencePress?.() ?? false)) {
+      return;
+    }
+
+    store.setOpen(false, createChangeEventDetails(REASONS.triggerPress, event));
+  }
+
+  function closeOnEscapeKeyDown(event: KeyboardEvent): void {
+    const enabled = options.enabled?.() ?? true;
+    const escapeKey = options.escapeKey?.() ?? true;
+    if (!store.open || !enabled || !escapeKey || event.key !== 'Escape') {
+      return;
+    }
+
+    if (isComposing || event.isComposing || handledEscapeEvents.has(event)) {
+      return;
+    }
+
+    const { escapeKey: escapeKeyBubbles } = normalizeBubbles(options.bubbles?.());
+
+    if (!escapeKeyBubbles && hasBlockingChild('__escapeKeyBubbles')) {
+      return;
+    }
+
+    const eventDetails = createChangeEventDetails(REASONS.escapeKey, event);
+
+    store.setOpen(false, eventDetails);
+
+    if (!eventDetails.isCanceled) {
+      event.preventDefault();
+    }
+
+    if (!escapeKeyBubbles && !eventDetails.isPropagationAllowed) {
+      handledEscapeEvents.add(event);
+      event.stopPropagation();
+    }
+  }
+
+  function markInsideReactTree(): void {
+    dataRef.current.insideReactTree = true;
+    clearInsideReactTreeTimeout.start(0, clearInsideReactTree);
+  }
+
+  function markPressStartedInsideReactTree(event: PointerEvent | MouseEvent): void {
+    const enabled = options.enabled?.() ?? true;
+    if (!store.open || !enabled || event.button !== 0) {
+      return;
+    }
+
+    const target = getTarget(event) as Element | null;
+    if (!contains(store.floatingElement, target)) {
+      return;
+    }
+
+    if (!pressStartedInside) {
+      pressStartedInside = true;
+      pressStartPrevented = false;
+    }
+  }
+
+  function markInsidePressStartPrevented(event: PointerEvent | MouseEvent): void {
+    const enabled = options.enabled?.() ?? true;
+    if (!store.open || !enabled || !event.defaultPrevented) {
+      return;
+    }
+
+    if (pressStartedInside) {
+      pressStartPrevented = true;
+    }
+  }
+
+  $effect(() => {
+    function handleOpenChange(details: FloatingUIOpenChangeDetails): void {
+      if (!details.open) {
+        sawPressWhileOpen = false;
+      }
+    }
+
+    events.on('openchange', handleOpenChange);
+    return () => {
+      events.off('openchange', handleOpenChange);
+    };
+  });
+
+  $effect(() => {
+    return () => {
+      clearInsideReactTree();
+      cancelDismissOnEndTimeout.clear();
+      compositionTimeout.clear();
+    };
+  });
+
+  $effect(() => {
+    const open = store.open;
+    const enabled = options.enabled?.() ?? true;
+    const floatingElement = store.floatingElement;
+    const escapeKey = options.escapeKey?.() ?? true;
+    const outsidePressProp = options.outsidePress?.() ?? true;
+    const outsidePressEnabled = outsidePressProp !== false;
+    const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeBubbles(
+      options.bubbles?.(),
+    );
+
+    if (!open || !enabled) {
+      if (!open) {
+        sawPressWhileOpen = false;
+        isComposing = false;
+        currentPointerType = '';
+        touchState = null;
+      }
+      return clearInsideReactTree;
+    }
+
+    dataRef.current.__escapeKeyBubbles = escapeKeyBubbles;
+    dataRef.current.__outsidePressBubbles = outsidePressBubbles;
+
+    const preventedPressSuppressionTimeout = new Timeout();
+    const doc = ownerDocument(floatingElement);
+
+    function handleCompositionStart(): void {
+      compositionTimeout.clear();
+      isComposing = true;
+    }
+
+    function handleCompositionEnd(): void {
+      // Safari fires `compositionend` before `keydown` (WebKit bug #165004).
+      isComposing = true;
+      compositionTimeout.start(platform.engine.webkit ? 5 : 0, () => {
+        isComposing = false;
+      });
+    }
+
+    function suppressImmediateOutsideClickAfterPreventedStart(): void {
+      suppressNextOutsideClick = true;
+      preventedPressSuppressionTimeout.start(0, () => {
+        suppressNextOutsideClick = false;
+      });
+    }
+
+    function resetPressStartState(): void {
+      pressStartedInside = false;
+      pressStartPrevented = false;
+    }
+
+    function getOutsidePressEvent(): PressType {
+      const type = currentPointerType as 'pen' | 'mouse' | 'touch' | '';
+      const computedType = type === 'pen' || !type ? 'mouse' : type;
+
+      const outsidePressEventValue = options.outsidePressEvent?.() ?? 'sloppy';
+      const resolved =
+        typeof outsidePressEventValue === 'function'
+          ? outsidePressEventValue()
+          : outsidePressEventValue;
+
+      if (typeof resolved === 'string') {
+        return resolved;
+      }
+
+      return resolved[computedType];
+    }
+
+    function shouldIgnoreEvent(event: Event): boolean {
+      const computed = getOutsidePressEvent();
+      return (
+        (computed === 'intentional' && event.type !== 'click') ||
+        (computed === 'sloppy' && event.type === 'click')
+      );
+    }
+
+    function isEventWithinFloatingTree(event: Event): boolean {
+      const nodeId = dataRef.current.floatingContext?.nodeId;
+      const targetIsInsideChildren =
+        tree &&
+        getNodeChildren(tree.nodes, nodeId).some((node) =>
+          isEventTargetWithin(event, node.context?.elements.floating),
+        );
+
+      return isEventWithinOwnElements(event) || Boolean(targetIsInsideChildren);
+    }
+
+    function closeOnPressOutside(event: MouseEvent | PointerEvent | TouchEvent): void {
+      if (shouldIgnoreEvent(event)) {
+        if (event.type !== 'click' && !isEventWithinOwnElements(event)) {
+          preventedPressSuppressionTimeout.clear();
+          suppressNextOutsideClick = false;
+        }
+        clearInsideReactTree();
+        return;
+      }
+
+      if (dataRef.current.insideReactTree) {
+        clearInsideReactTree();
+        return;
+      }
+
+      const target = getTarget(event);
+      const inertSelector = `[${createAttribute('inert')}]`;
+      const targetRoot = isElement(target) ? target.getRootNode() : null;
+      const markers = Array.from(
+        (isShadowRoot(targetRoot)
+          ? targetRoot
+          : ownerDocument(store.floatingElement)
+        ).querySelectorAll(inertSelector),
+      );
+
+      const triggers = store.context.triggerElements;
+
+      if (
+        target &&
+        (triggers.hasElement(target as Element) ||
+          triggers.hasMatchingElement((trigger) => contains(trigger, target as Element)))
+      ) {
+        return;
+      }
+
+      let targetRootAncestor = isElement(target) ? target : null;
+      while (targetRootAncestor && !isLastTraversableNode(targetRootAncestor)) {
+        const nextParent = getParentNode(targetRootAncestor);
+        if (isLastTraversableNode(nextParent) || !isElement(nextParent)) {
+          break;
+        }
+        targetRootAncestor = nextParent;
+      }
+
+      if (
+        markers.length &&
+        isElement(target) &&
+        !isRootElement(target) &&
+        !contains(target, store.floatingElement) &&
+        markers.every((marker) => !contains(targetRootAncestor, marker))
+      ) {
+        return;
+      }
+
+      // Check if the click occurred on a scrollbar (skip for touch events)
+      if (isHTMLElement(target) && !('touches' in event)) {
+        const lastTraversableNode = isLastTraversableNode(target);
+        const style = getComputedStyle(target);
+        const scrollRe = /auto|scroll/;
+        const isScrollableX = lastTraversableNode || scrollRe.test(style.overflowX);
+        const isScrollableY = lastTraversableNode || scrollRe.test(style.overflowY);
+
+        const canScrollX =
+          isScrollableX && target.clientWidth > 0 && target.scrollWidth > target.clientWidth;
+        const canScrollY =
+          isScrollableY && target.clientHeight > 0 && target.scrollHeight > target.clientHeight;
+
+        const isRTL = style.direction === 'rtl';
+
+        const pressedVerticalScrollbar =
+          canScrollY &&
+          (isRTL
+            ? event.offsetX <= target.offsetWidth - target.clientWidth
+            : event.offsetX > target.clientWidth);
+
+        const pressedHorizontalScrollbar = canScrollX && event.offsetY > target.clientHeight;
+
+        if (pressedVerticalScrollbar || pressedHorizontalScrollbar) {
+          return;
+        }
+      }
+
+      if (isEventWithinFloatingTree(event)) {
+        return;
+      }
+
+      if (getOutsidePressEvent() === 'intentional') {
+        if (
+          (event as MouseEvent).detail !== 0 &&
+          !isVirtualClick(event as MouseEvent) &&
+          !sawPressWhileOpen
+        ) {
+          return;
+        }
+
+        if (suppressNextOutsideClick) {
+          preventedPressSuppressionTimeout.clear();
+          suppressNextOutsideClick = false;
+          return;
+        }
+      }
+
+      if (typeof outsidePressProp === 'function' && !outsidePressProp(event)) {
+        return;
+      }
+
+      if (hasBlockingChild('__outsidePressBubbles')) {
+        return;
+      }
+
+      store.setOpen(false, createChangeEventDetails(REASONS.outsidePress, event));
+      clearInsideReactTree();
+    }
+
+    function handlePointerDown(event: PointerEvent): void {
+      if (
+        getOutsidePressEvent() !== 'sloppy' ||
+        event.pointerType === 'touch' ||
+        !store.open ||
+        !(options.enabled?.() ?? true) ||
+        isEventWithinOwnElements(event)
+      ) {
+        return;
+      }
+
+      closeOnPressOutside(event);
+    }
+
+    function handleTouchStart(event: TouchEvent): void {
+      if (
+        getOutsidePressEvent() !== 'sloppy' ||
+        !store.open ||
+        !(options.enabled?.() ?? true) ||
+        isEventWithinOwnElements(event)
+      ) {
+        return;
+      }
+
+      const touch = event.touches[0];
+      if (touch) {
+        touchState = {
+          startTime: Date.now(),
+          startX: touch.clientX,
+          startY: touch.clientY,
+          dismissOnTouchEnd: false,
+          dismissOnMouseDown: true,
+        };
+
+        cancelDismissOnEndTimeout.start(1000, () => {
+          if (touchState) {
+            touchState.dismissOnTouchEnd = false;
+            touchState.dismissOnMouseDown = false;
+          }
+        });
+      }
+    }
+
+    function addTargetEventListenerOnce<EventType extends Event>(
+      event: EventType,
+      listener: (event: EventType) => void,
+    ): void {
+      const target = getTarget(event);
+      if (!target) {
+        return;
+      }
+
+      const unsubscribe = addEventListener(target, event.type, () => {
+        listener(event);
+        unsubscribe();
+      });
+    }
+
+    function handleTouchStartCapture(event: TouchEvent): void {
+      currentPointerType = 'touch';
+      addTargetEventListenerOnce(event, handleTouchStart);
+    }
+
+    function closeOnPressOutsideCapture(event: PointerEvent | MouseEvent): void {
+      cancelDismissOnEndTimeout.clear();
+
+      if (event.type === 'pointerdown') {
+        if (event.button === 0) {
+          sawPressWhileOpen = true;
+        }
+        currentPointerType = (event as PointerEvent).pointerType;
+      }
+
+      if (event.type === 'mousedown' && touchState && !touchState.dismissOnMouseDown) {
+        return;
+      }
+
+      addTargetEventListenerOnce(event, (targetEvent) => {
+        if (targetEvent.type === 'pointerdown') {
+          handlePointerDown(targetEvent as PointerEvent);
+        } else {
+          closeOnPressOutside(targetEvent as MouseEvent);
+        }
+      });
+    }
+
+    function handlePressEndCapture(event: PointerEvent | MouseEvent): void {
+      if (event.type === 'pointercancel') {
+        sawPressWhileOpen = false;
+      }
+
+      if (!pressStartedInside) {
+        return;
+      }
+
+      const pressStartedInsideDefaultPrevented = pressStartPrevented;
+      resetPressStartState();
+
+      if (getOutsidePressEvent() !== 'intentional') {
+        return;
+      }
+
+      if (event.type === 'pointercancel') {
+        if (pressStartedInsideDefaultPrevented) {
+          suppressImmediateOutsideClickAfterPreventedStart();
+        }
+        return;
+      }
+
+      if (isEventWithinFloatingTree(event)) {
+        return;
+      }
+
+      if (pressStartedInsideDefaultPrevented) {
+        suppressImmediateOutsideClickAfterPreventedStart();
+        return;
+      }
+
+      if (typeof outsidePressProp === 'function' && !outsidePressProp(event as MouseEvent)) {
+        return;
+      }
+
+      preventedPressSuppressionTimeout.clear();
+      suppressNextOutsideClick = true;
+      clearInsideReactTree();
+    }
+
+    function handleTouchMove(event: TouchEvent): void {
+      if (getOutsidePressEvent() !== 'sloppy' || !touchState || isEventWithinOwnElements(event)) {
+        return;
+      }
+
+      const touch = event.touches[0];
+      if (!touch) {
+        return;
+      }
+
+      const deltaX = Math.abs(touch.clientX - touchState.startX);
+      const deltaY = Math.abs(touch.clientY - touchState.startY);
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+      if (distance > 5) {
+        touchState.dismissOnTouchEnd = true;
+      }
+
+      if (distance > 10) {
+        closeOnPressOutside(event);
+        cancelDismissOnEndTimeout.clear();
+        touchState = null;
+      }
+    }
+
+    function handleTouchMoveCapture(event: TouchEvent): void {
+      addTargetEventListenerOnce(event, handleTouchMove);
+    }
+
+    function handleTouchEnd(event: TouchEvent): void {
+      if (getOutsidePressEvent() !== 'sloppy' || !touchState || isEventWithinOwnElements(event)) {
+        return;
+      }
+
+      if (touchState.dismissOnTouchEnd) {
+        closeOnPressOutside(event);
+      }
+
+      cancelDismissOnEndTimeout.clear();
+      touchState = null;
+    }
+
+    function handleTouchEndCapture(event: TouchEvent): void {
+      addTargetEventListenerOnce(event, handleTouchEnd);
+    }
+
+    const unsubscribe = mergeCleanups(
+      escapeKey &&
+        mergeCleanups(
+          addEventListener(doc, 'keydown', closeOnEscapeKeyDown),
+          addEventListener(doc, 'compositionstart', handleCompositionStart),
+          addEventListener(doc, 'compositionend', handleCompositionEnd),
+        ),
+      outsidePressEnabled &&
+        mergeCleanups(
+          addEventListener(doc, 'click', closeOnPressOutsideCapture, true),
+          addEventListener(doc, 'pointerdown', closeOnPressOutsideCapture, true),
+          addEventListener(doc, 'pointerup', handlePressEndCapture, true),
+          addEventListener(doc, 'pointercancel', handlePressEndCapture, true),
+          addEventListener(doc, 'mousedown', closeOnPressOutsideCapture, true),
+          addEventListener(doc, 'mouseup', handlePressEndCapture, true),
+          addEventListener(doc, 'touchstart', handleTouchStartCapture, {
+            capture: true,
+            passive: true,
+          }),
+          addEventListener(doc, 'touchmove', handleTouchMoveCapture, {
+            capture: true,
+            passive: true,
+          }),
+          addEventListener(doc, 'touchend', handleTouchEndCapture, {
+            capture: true,
+            passive: true,
+          }),
+        ),
+    );
+
+    return () => {
+      unsubscribe();
+      preventedPressSuppressionTimeout.clear();
+      resetPressStartState();
+      suppressNextOutsideClick = false;
+    };
+  });
+
+  const reference: Record<string, any> = {
+    onkeydown: closeOnEscapeKeyDown,
+    onpointerdown: closeOnReferencePress,
+    onclick: closeOnReferencePress,
+  };
+
+  const floating: Record<string, any> = {
+    onkeydown: closeOnEscapeKeyDown,
+    onpointerdown: markInsidePressStartPrevented,
+    onmousedown: markInsidePressStartPrevented,
+    onclickcapture: markInsideReactTree,
+    onmousedowncapture(event: MouseEvent) {
+      markInsideReactTree();
+      markPressStartedInsideReactTree(event);
+    },
+    onpointerdowncapture(event: PointerEvent) {
+      markInsideReactTree();
+      markPressStartedInsideReactTree(event);
+    },
+  };
+
+  return () => ((options.enabled?.() ?? true) ? { reference, floating } : {});
+}

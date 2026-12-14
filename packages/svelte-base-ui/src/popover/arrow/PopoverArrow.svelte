@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import type { StyleProperties } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
+  import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext.svelte.js';
   import type { PopoverArrowProps, PopoverArrowState } from '../types.js';
 
-  const arrowStateMapping: StateAttributesMapping<PopoverArrowState> = {
-    open(value) {
-      return value ? { 'data-open': '' } : { 'data-closed': '' };
-    },
+  const arrowStateAttributesMapping: StateAttributesMapping<PopoverArrowState> = {
+    ...popupStateMapping,
     uncentered(value) {
       return value ? { 'data-uncentered': '' } : null;
     },
@@ -19,44 +18,32 @@
     class: classProp,
     style: styleProp,
     render,
-    ref = $bindable<HTMLDivElement | null | undefined>(),
+    ref = $bindable<HTMLElement | null | undefined>(),
     children,
     ...restProps
   }: PopoverArrowProps = $props();
 
-  const root = usePopoverRootContext();
+  const store = usePopoverRootContext();
+  const positioner = usePopoverPositionerContext();
 
-  const arrowAttachment: Attachment<HTMLDivElement> = (node) => {
-    root.setArrowElement(node);
+  const arrowAttachment: Attachment<HTMLElement> = (node) => {
+    positioner.setArrowElement(node);
     return () => {
-      if (root.arrowElement === node) {
-        root.setArrowElement(null);
-      }
+      positioner.setArrowElement(null);
     };
   };
 
   const componentState = $derived<PopoverArrowState>({
-    open: root.open,
-    side: root.side,
-    align: root.align,
-    uncentered: root.arrowUncentered,
-  });
-
-  const arrowStyle = $derived.by<StyleProperties>(() => {
-    const styles: StyleProperties = { position: 'absolute' };
-    if (root.arrowX != null) {
-      styles.left = `${root.arrowX}px`;
-    }
-    if (root.arrowY != null) {
-      styles.top = `${root.arrowY}px`;
-    }
-    return styles;
+    open: store.open,
+    side: positioner.side,
+    align: positioner.align,
+    uncentered: positioner.arrowUncentered,
   });
 
   const renderProps = $derived([
     {
       'aria-hidden': true,
-      style: arrowStyle,
+      style: positioner.arrowStyles,
     },
     restProps,
   ]);
@@ -66,7 +53,7 @@
   defaultTagName="div"
   {render}
   state={componentState}
-  stateAttributesMapping={arrowStateMapping}
+  stateAttributesMapping={arrowStateAttributesMapping}
   class={classProp}
   style={styleProp}
   bind:ref

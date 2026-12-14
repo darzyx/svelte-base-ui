@@ -1,15 +1,14 @@
 <script lang="ts">
-  import type { BaseUIEvent } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
-  import type { PopoverCloseProps, PopoverCloseState } from '../types.js';
+  import type { PopoverCloseProps } from '../types.js';
 
   let {
-    disabled = false,
     nativeButton = true,
+    disabled = false,
     class: classProp,
     style: styleProp,
     render,
@@ -18,31 +17,33 @@
     ...restProps
   }: PopoverCloseProps = $props();
 
-  const root = usePopoverRootContext();
+  const store = usePopoverRootContext();
+
+  $effect.pre(() => {
+    return store.registerClosePart();
+  });
+
   const { getButtonProps, buttonAttachment } = createButton({
     disabled: () => disabled,
     native: () => nativeButton,
   });
 
-  function handleClick(event: BaseUIEvent<MouseEvent>): void {
-    if (disabled) return;
-    const details = createChangeEventDetails(
-      REASONS.closePress,
-      event,
-      event.currentTarget as Element,
-    );
-    root.setOpen(false, details);
-  }
-
-  const componentState: PopoverCloseState = {};
-
-  const renderProps = $derived([{ onclick: handleClick }, restProps, getButtonProps]);
+  const renderProps = $derived([
+    {
+      onclick(event: MouseEvent) {
+        if (disabled) return;
+        store.setOpen(false, createChangeEventDetails(REASONS.closePress, event));
+      },
+    },
+    restProps,
+    getButtonProps,
+  ]);
 </script>
 
 <Render
   defaultTagName="button"
   {render}
-  state={componentState}
+  state={{}}
   class={classProp}
   style={styleProp}
   bind:ref

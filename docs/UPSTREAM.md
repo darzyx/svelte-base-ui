@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 26 / 44 (1 spike)
+- **Public Exports Ported:** 27 / 44 (0 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -13,7 +13,7 @@
 | Subsystem | Upstream Tests | Local Tests |
 | --- | --- | --- |
 | `utils` (`@base-ui/utils`) | 32 files (171 cases) | 0 files (0 cases) |
-| `floating` (`floating-ui-react`) | 19 files (324 cases) | 0 files (0 cases) |
+| `floating` (`floating-ui-react`) | 19 files (324 cases) | 1 files (9 cases) |
 | `test/e2e` (functional e2e) | 1 files (10 cases) | Tracked per component `*.browser.test.ts` |
 | `test/regressions` (visual screenshot diffs) | Omitted (depends on MUI Argos docs infra) | N/A |
 
@@ -46,7 +46,7 @@
 | `./navigation-menu` | Pending | 17 (124 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./number-field` | Pending | 15 (422 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./otp-field` | Pending | 7 (148 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./popover` | Spike (awaiting Phase 3 floating engine) | 15 (145 cases, 6 browser) | 3 (7 cases, 1 browser) | 5% | Yes |
+| `./popover` | Ported | 15 (145 cases, 6 browser) | 3 (10 cases, 1 browser) | 7% | Yes |
 | `./preview-card` | Pending | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./progress` | Ported | 5 (20 cases, 1 browser) | 1 (2 cases, 0 browser) | 10% | Yes |
 | `./radio` | Ported | 3 (15 cases, 1 browser) | 1 (3 cases, 0 browser) | 20% | Yes |

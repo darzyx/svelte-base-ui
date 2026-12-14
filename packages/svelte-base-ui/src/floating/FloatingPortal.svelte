@@ -1,0 +1,246 @@
+<script lang="ts">
+  import { untrack, type Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { isNode } from '@floating-ui/utils/dom';
+  import { Render } from '../use-render/index.js';
+  import type { BaseUIComponentProps } from '../types/index.js';
+  import { addEventListener } from '../utils/addEventListener.js';
+  import { mergeCleanups } from '../utils/mergeCleanups.js';
+  import { createChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
+  import { REASONS } from '../internals/reasons.js';
+  import { createAttribute } from './utils/createAttribute.js';
+  import { OWNER_VISUALLY_HIDDEN } from './utils/constants.js';
+  import {
+    disableFocusInside,
+    enableFocusInside,
+    getNextTabbable,
+    getPreviousTabbable,
+    isOutsideEvent,
+  } from './utils/tabbable.js';
+  import FocusGuard from './FocusGuard.svelte';
+  import type { PortalContainer } from './types.js';
+  import {
+    setFloatingPortalContext,
+    useFloatingPortalContext,
+    type FocusManagerState,
+  } from './FloatingPortalContext.svelte.js';
+
+  export interface FloatingPortalProps extends BaseUIComponentProps<
+    'div',
+    Record<string, never>
+  > {
+    container?: PortalContainer | undefined;
+    portalOwnerRole?: string | undefined;
+    children?: Snippet | undefined;
+  }
+
+  let {
+    container: containerProp,
+    portalOwnerRole,
+    id: idProp,
+    class: classProp,
+    style: styleProp,
+    render,
+    ref = $bindable<HTMLDivElement | null | undefined>(),
+    children,
+    ...restProps
+  }: FloatingPortalProps = $props();
+
+  const generatedId = $props.id();
+  const portalAttr = createAttribute('portal');
+  const parentPortalContext = useFloatingPortalContext();
+
+  let mounted = $state(false);
+  let portalNode = $state.raw<HTMLElement | null>(null);
+  let focusManagerState = $state.raw<FocusManagerState>(null);
+
+  let beforeOutsideEl = $state.raw<HTMLSpanElement | null>(null);
+  let afterOutsideEl = $state.raw<HTMLSpanElement | null>(null);
+  const beforeOutsideRef = {
+    get current() {
+      return beforeOutsideEl;
+    },
+    set current(v: HTMLSpanElement | null) {
+      beforeOutsideEl = v;
+    },
+  };
+  const afterOutsideRef = {
+    get current() {
+      return afterOutsideEl;
+    },
+    set current(v: HTMLSpanElement | null) {
+      afterOutsideEl = v;
+    },
+  };
+  const beforeInsideRef: { current: HTMLSpanElement | null } = { current: null };
+  const afterInsideRef: { current: HTMLSpanElement | null } = { current: null };
+
+  let focusInsideDisabled = false;
+
+  $effect.pre(() => {
+    mounted = true;
+  });
+
+  function resolveContainer(): HTMLElement | ShadowRoot | null {
+    if (containerProp === null) {
+      return null;
+    }
+    if (typeof containerProp === 'function') {
+      return containerProp() ?? parentPortalContext?.portalNode ?? document.body;
+    }
+    if (containerProp && isNode(containerProp)) {
+      return containerProp;
+    }
+    return parentPortalContext?.portalNode ?? document.body;
+  }
+
+  // Stable attachment that moves the portal element into the resolved container
+  // and keeps Svelte context + reactive ownership intact.
+  const portalAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      portalNode = node;
+    });
+
+    $effect.pre(() => {
+      const target = resolveContainer();
+      if (!target) {
+        if (node.parentNode) {
+          node.parentNode.removeChild(node);
+        }
+        return;
+      }
+      if (node.parentNode !== target) {
+        target.appendChild(node);
+      }
+    });
+
+    return () => {
+      if (node.parentNode) {
+        node.parentNode.removeChild(node);
+      }
+      untrack(() => {
+        if (portalNode === node) {
+          portalNode = null;
+        }
+      });
+    };
+  };
+
+  // Non-modal tabbable portal focus management
+  $effect(() => {
+    const node = portalNode;
+    const modal = focusManagerState?.modal;
+    if (!node || modal) {
+      return undefined;
+    }
+
+    function onFocus(event: FocusEvent): void {
+      if (node && event.relatedTarget && isOutsideEvent(event)) {
+        if (event.type === 'focusin') {
+          if (focusInsideDisabled) {
+            enableFocusInside(node);
+            focusInsideDisabled = false;
+          }
+        } else {
+          disableFocusInside(node);
+          focusInsideDisabled = true;
+        }
+      }
+    }
+
+    return mergeCleanups(
+      addEventListener(node, 'focusin', onFocus, true),
+      addEventListener(node, 'focusout', onFocus, true),
+    );
+  });
+
+  $effect.pre(() => {
+    const node = portalNode;
+    const isOpen = focusManagerState?.open;
+    if (!node || isOpen !== true || !focusInsideDisabled) {
+      return;
+    }
+    enableFocusInside(node);
+    focusInsideDisabled = false;
+  });
+
+  const shouldRenderGuards = $derived(
+    Boolean(focusManagerState && !focusManagerState.modal && focusManagerState.open && portalNode),
+  );
+
+  const resolvedId = $derived(idProp ?? generatedId);
+
+  setFloatingPortalContext({
+    get portalNode() {
+      return portalNode;
+    },
+    setFocusManagerState(next) {
+      focusManagerState = next;
+    },
+    beforeInsideRef,
+    afterInsideRef,
+    beforeOutsideRef,
+    afterOutsideRef,
+  });
+
+  const renderProps = $derived([
+    {
+      id: resolvedId,
+      [portalAttr]: '',
+    },
+    restProps,
+  ]);
+</script>
+
+{#if mounted && containerProp !== null}
+  {#if shouldRenderGuards && portalNode}
+    <FocusGuard
+      data-type="outside"
+      bind:ref={beforeOutsideEl}
+      onfocus={(event) => {
+        if (portalNode && isOutsideEvent(event, portalNode)) {
+          beforeInsideRef.current?.focus();
+        } else {
+          const domReference = focusManagerState ? focusManagerState.domReference : null;
+          const prevTabbable = getPreviousTabbable(domReference);
+          prevTabbable?.focus();
+        }
+      }}
+    />
+    <span role={portalOwnerRole} aria-owns={resolvedId} style={OWNER_VISUALLY_HIDDEN}></span>
+  {/if}
+  <Render
+    defaultTagName="div"
+    {render}
+    state={{}}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={portalAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+  {#if shouldRenderGuards && portalNode}
+    <FocusGuard
+      data-type="outside"
+      bind:ref={afterOutsideEl}
+      onfocus={(event) => {
+        if (portalNode && isOutsideEvent(event, portalNode)) {
+          afterInsideRef.current?.focus();
+        } else {
+          const domReference = focusManagerState ? focusManagerState.domReference : null;
+          const nextTabbable = getNextTabbable(domReference);
+          nextTabbable?.focus();
+
+          if (focusManagerState?.closeOnFocusOut) {
+            focusManagerState.onOpenChange(
+              false,
+              createChangeEventDetails(REASONS.focusOut, event),
+            );
+          }
+        }
+      }}
+    />
+  {/if}
+{/if}

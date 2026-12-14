@@ -1,67 +1,134 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import { isHTMLElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
-  import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
-  import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
+  import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
+  import { REASONS } from '../../internals/reasons.js';
+  import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
+  import {
+    createHoverFloatingInteraction,
+    FloatingFocusManager,
+  } from '../../floating/index.js';
+  import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext.svelte.js';
+  import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
+  import {
+    createDefaultInitialFocus,
+    FOCUSABLE_POPUP_PROPS,
+    getDisabledMountTransitionStyles,
+  } from '../../utils/popups/popupHelpers.js';
   import { usePopoverRootContext } from '../root/PopoverRootContext.svelte.js';
+  import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext.svelte.js';
   import type { PopoverPopupProps, PopoverPopupState } from '../types.js';
 
-  const popupStateMapping: StateAttributesMapping<PopoverPopupState> = {
-    ...transitionStatusMapping,
-    open(value) {
-      return value ? { 'data-open': '' } : { 'data-closed': '' };
-    },
-  };
-
   let {
+    initialFocus,
+    finalFocus = true,
     class: classProp,
     style: styleProp,
     render,
-    ref = $bindable<HTMLDivElement | null | undefined>(),
+    ref = $bindable<HTMLElement | null | undefined>(),
     children,
     ...restProps
   }: PopoverPopupProps = $props();
 
-  const root = usePopoverRootContext();
+  const store = usePopoverRootContext();
+  const positioner = usePopoverPositionerContext();
+  const insideToolbar = useToolbarRootContext(true) != null;
 
-  const popupAttachment: Attachment<HTMLDivElement> = (node) => {
-    root.setPopupElement(node);
-    return () => {
-      if (root.popupElement === node) {
-        root.setPopupElement(null);
+  let popupElement = $state.raw<HTMLElement | null>(null);
+
+  createOpenChangeComplete({
+    open: () => store.open,
+    getElement: () => popupElement,
+    onComplete() {
+      if (!store.open) {
+        store.forceUnmount();
       }
+      store.context.onOpenChangeComplete?.(store.open);
+    },
+  });
+
+  createHoverFloatingInteraction(store.floatingRootContext, {
+    enabled: () => store.openOnHover && !store.disabled,
+    closeDelay: () => store.closeDelay,
+  });
+
+  const resolvedInitialFocus = $derived(
+    initialFocus === undefined
+      ? createDefaultInitialFocus(() => popupElement)
+      : initialFocus,
+  );
+
+  // Match upstream: modal focus trap applies when modal !== false
+  // (when a Close part is present or modal === true / 'trap-focus')
+  const focusManagerModal = $derived(store.modal !== false);
+
+  const popupAttachment: Attachment<HTMLElement> = (node) => {
+    untrack(() => {
+      popupElement = node;
+      store.setPopupElement(node);
+    });
+    return () => {
+      untrack(() => {
+        if (popupElement === node) {
+          popupElement = null;
+          store.setPopupElement(null);
+        }
+      });
     };
   };
 
   const componentState = $derived<PopoverPopupState>({
-    open: root.open,
-    side: root.side,
-    align: root.align,
-    transitionStatus: root.transitionStatus,
+    open: store.open,
+    side: positioner.side,
+    align: positioner.align,
+    transitionStatus: store.transitionStatus,
+    instant: store.instantType,
   });
 
   const renderProps = $derived([
+    store.floatingInteractionProps,
     {
-      id: root.popupId,
+      id: store.floatingId,
       role: 'dialog',
-      tabindex: -1,
-      'aria-labelledby': root.titleId,
-      'aria-describedby': root.descriptionId,
+      ...FOCUSABLE_POPUP_PROPS,
+      'aria-labelledby': store.titleElementId,
+      'aria-describedby': store.descriptionElementId,
+      onkeydown(event: KeyboardEvent) {
+        if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
+          event.stopPropagation();
+        }
+      },
     },
+    getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,
   ]);
 </script>
 
-<Render
-  defaultTagName="div"
-  {render}
-  state={componentState}
-  stateAttributesMapping={popupStateMapping}
-  class={classProp}
-  style={styleProp}
-  bind:ref
-  attachment={popupAttachment}
-  props={renderProps}
+<FloatingFocusManager
+  context={store.floatingRootContext}
+  openInteractionType={store.openMethod}
+  modal={focusManagerModal}
+  disabled={!store.mounted || store.openChangeReason === REASONS.triggerHover}
+  initialFocus={resolvedInitialFocus}
+  returnFocus={finalFocus}
+  restoreFocus="popup"
+  previousFocusableElement={isHTMLElement(store.activeTriggerElement)
+    ? store.activeTriggerElement
+    : undefined}
 >
-  {@render children?.()}
-</Render>
+  <Render
+    defaultTagName="div"
+    {render}
+    state={componentState}
+    stateAttributesMapping={popupTransitionStateMapping}
+    class={classProp}
+    style={styleProp}
+    bind:ref
+    attachment={popupAttachment}
+    props={renderProps}
+  >
+    {@render children?.()}
+  </Render>
+</FloatingFocusManager>
