@@ -82,12 +82,10 @@ export function createControllableState<T>(
       const wasControlled = untrack(() => options.prop() !== undefined);
       internal = next;
       hasWrittenSelf = true;
-      lastSelfWritten = next;
       options.onPropWrite(next);
-      const after = untrack(() => {
-        const propValue = options.prop();
-        return propValue !== undefined ? propValue : internal;
-      });
+      const afterProp = untrack(() => options.prop());
+      lastSelfWritten = afterProp;
+      const after = afterProp !== undefined ? afterProp : internal;
       if (wasControlled && !Object.is(after, next)) {
         internal = after;
         return false;

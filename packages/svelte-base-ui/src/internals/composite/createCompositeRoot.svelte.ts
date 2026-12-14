@@ -1,5 +1,4 @@
 import { untrack } from 'svelte';
-import { isElementDisabled } from '../../utils/isElementDisabled.js';
 import {
   ARROW_DOWN,
   ARROW_LEFT,
@@ -349,7 +348,7 @@ export function createCompositeRoot<Metadata = any>(
       }
       applyHighlight(nextIndex, true);
       const nextEl = list[nextIndex];
-      if (nextEl && !isElementDisabled(nextEl)) {
+      if (nextEl && !(typeof nextEl.matches === 'function' && nextEl.matches(':disabled'))) {
         nextEl.focus();
       }
     }

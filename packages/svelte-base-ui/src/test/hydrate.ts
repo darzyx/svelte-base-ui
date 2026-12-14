@@ -16,6 +16,7 @@ function getSsrServer(): Promise<ViteDevServer> {
       server: {
         middlewareMode: true,
         ws: false,
+        hmr: false,
       },
       optimizeDeps: {
         noDiscovery: true,
@@ -26,7 +27,7 @@ function getSsrServer(): Promise<ViteDevServer> {
           noDiscovery: true,
         },
       },
-      plugins: [svelte()],
+      plugins: [svelte({ compilerOptions: { hmr: false } })],
     });
   }
   return ssrServerPromise;
@@ -126,7 +127,10 @@ export async function renderAndHydrate(options: HydrateComponentOptions): Promis
     ssrIds.length,
   );
 
-  const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const warnStacks: string[] = [];
+  const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
+    warnStacks.push(new Error().stack ?? '');
+  });
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
   let instance: Record<string, any> | null = null;
@@ -136,7 +140,10 @@ export async function renderAndHydrate(options: HydrateComponentOptions): Promis
       props: clientProps,
     });
 
-    expect(warnSpy, 'Expected zero hydration warnings').not.toHaveBeenCalled();
+    expect(
+      warnSpy,
+      `Expected zero hydration warnings${warnStacks.length ? `\n${warnStacks[0]}` : ''}`,
+    ).not.toHaveBeenCalled();
     expect(errorSpy, 'Expected zero hydration errors').not.toHaveBeenCalled();
 
     const hydratedIds = collectElementIds(container);

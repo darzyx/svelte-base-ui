@@ -1,6 +1,6 @@
-import type { BaseUIComponentProps } from '../types/index.js';
+import type { BaseUIComponentProps, Orientation } from '../types/index.js';
 
-export type Orientation = 'horizontal' | 'vertical';
+export type { Orientation };
 
 export interface SeparatorState {
   orientation: Orientation;

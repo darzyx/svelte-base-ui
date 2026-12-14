@@ -22,6 +22,8 @@ export type {
   StyleProp,
 };
 
+export type Orientation = 'horizontal' | 'vertical';
+
 export type BaseUIEvent<E extends Event = Event> = E & {
   preventBaseUIHandler: () => void;
   readonly baseUIHandlerPrevented?: boolean | undefined;

@@ -1,0 +1,21 @@
+export * as Tabs from './index.parts.js';
+export type {
+  TabsIndicatorProps,
+  TabsIndicatorState,
+  TabsListProps,
+  TabsListState,
+  TabsPanelProps,
+  TabsPanelState,
+  TabsRootChangeEventDetails,
+  TabsRootChangeEventReason,
+  TabsRootOrientation,
+  TabsRootProps,
+  TabsRootState,
+  TabsTabActivationDirection,
+  TabsTabMetadata,
+  TabsTabPosition,
+  TabsTabProps,
+  TabsTabSize,
+  TabsTabState,
+  TabsTabValue,
+} from './types.js';

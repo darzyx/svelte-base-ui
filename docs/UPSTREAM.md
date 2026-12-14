@@ -5,7 +5,7 @@
 - **Upstream Repository:** [mui/base-ui](https://github.com/mui/base-ui)
 - **Pinned Version:** `v1.9.0`
 - **Pinned Commit SHA:** `ad7ecda5296b0295b41a51ecb01fce6204acd099`
-- **Public Exports Ported:** 16 / 44 (1 spike)
+- **Public Exports Ported:** 26 / 44 (1 spike)
 - **Internal Exports Ported:** 20 / 29 (5 intentionally omitted)
 
 ## Subsystems
@@ -21,14 +21,14 @@
 
 | Entrypoint | Status | Upstream Tests | Local Tests | Case Ratio | Docs |
 | --- | --- | --- | --- | --- | --- |
-| `./accordion` | Pending | 6 (44 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./accordion` | Ported | 6 (44 cases, 3 browser) | 1 (2 cases, 0 browser) | 5% | Yes |
 | `./alert-dialog` | Pending | 2 (10 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./autocomplete` | Pending | 4 (98 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./avatar` | Ported | 4 (44 cases, 2 browser) | 1 (3 cases, 0 browser) | 7% | Yes |
 | `./button` | Ported | 2 (9 cases, 1 browser) | 1 (3 cases, 0 browser) | 33% | Yes |
-| `./checkbox` | Pending | 3 (95 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./checkbox-group` | Pending | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./collapsible` | Pending | 4 (51 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./checkbox` | Ported | 3 (95 cases, 2 browser) | 1 (6 cases, 0 browser) | 6% | Yes |
+| `./checkbox-group` | Ported | 2 (81 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./collapsible` | Ported | 4 (51 cases, 2 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
 | `./combobox` | Pending | 39 (710 cases, 7 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./csp-provider` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./context-menu` | Pending | 3 (31 cases, 2 browser) | 0 (0 cases, 0 browser) | 0% | No |
@@ -49,18 +49,18 @@
 | `./popover` | Spike (awaiting Phase 3 floating engine) | 15 (145 cases, 6 browser) | 3 (7 cases, 1 browser) | 5% | Yes |
 | `./preview-card` | Pending | 12 (54 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./progress` | Ported | 5 (20 cases, 1 browser) | 1 (2 cases, 0 browser) | 10% | Yes |
-| `./radio` | Pending | 3 (15 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./radio-group` | Pending | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./radio` | Ported | 3 (15 cases, 1 browser) | 1 (3 cases, 0 browser) | 20% | Yes |
+| `./radio-group` | Ported | 2 (84 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
 | `./scroll-area` | Pending | 6 (96 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./select` | Pending | 22 (316 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./separator` | Ported | 1 (1 cases, 0 browser) | 1 (2 cases, 0 browser) | 200% | Yes |
 | `./slider` | Pending | 12 (219 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./switch` | Ported | 2 (65 cases, 1 browser) | 3 (18 cases, 1 browser) | 28% | Yes |
-| `./tabs` | Pending | 5 (139 cases, 4 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./tabs` | Ported | 5 (139 cases, 4 browser) | 2 (4 cases, 1 browser) | 3% | Yes |
 | `./toast` | Pending | 18 (191 cases, 6 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./toggle` | Pending | 1 (7 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./toggle-group` | Pending | 2 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | No |
-| `./toolbar` | Pending | 7 (53 cases, 3 browser) | 0 (0 cases, 0 browser) | 0% | No |
+| `./toggle` | Ported | 1 (7 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./toggle-group` | Ported | 2 (20 cases, 1 browser) | 0 (0 cases, 0 browser) | 0% | Yes |
+| `./toolbar` | Ported | 7 (53 cases, 3 browser) | 1 (2 cases, 0 browser) | 4% | Yes |
 | `./tooltip` | Pending | 11 (108 cases, 5 browser) | 0 (0 cases, 0 browser) | 0% | No |
 | `./types` | Ported | 0 (0 cases, 0 browser) | 0 (0 cases, 0 browser) | — | No |
 | `./unstable-use-media-query` | Ported | 1 (4 cases, 0 browser) | 0 (0 cases, 0 browser) | 0% | No |
