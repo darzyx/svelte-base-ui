@@ -1,10 +1,14 @@
-<script lang="ts" generics="Item = any">
+<script
+  lang="ts"
+  generics="Items extends readonly any[] = readonly any[], Item = AutocompleteLeafItem<Items>"
+>
   import ComboboxRoot from '../../combobox/root/ComboboxRoot.svelte';
   import type { ComboboxStore } from '../../combobox/store/ComboboxStore.svelte.js';
   import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import AutocompleteStoreBridge from './AutocompleteStoreBridge.svelte';
   import type {
+    AutocompleteLeafItem,
     AutocompleteRootChangeEventDetails,
     AutocompleteRootChangeEventReason,
     AutocompleteRootProps,
@@ -43,7 +47,7 @@
     modal = false,
     limit = -1,
     children,
-  }: AutocompleteRootProps<Item> = $props();
+  }: AutocompleteRootProps<Item, Items> = $props();
 
   const resolvedFilter = $derived(mode === 'inline' || mode === 'none' ? null : filter);
 
@@ -114,11 +118,16 @@
 <ComboboxRoot
   bind:this={comboboxRootRef}
   {items}
-  {filteredItems}
+  filteredItems={filteredItems as any}
   filter={resolvedFilter}
-  bind:value
-  {defaultValue}
-  onValueChange={handleValueChange}
+  bind:value={
+    () => value as any,
+    (next) => {
+      value = next as string | undefined;
+    }
+  }
+  defaultValue={defaultValue as any}
+  onValueChange={handleValueChange as any}
   bind:open
   {defaultOpen}
   onOpenChange={handleOpenChange}

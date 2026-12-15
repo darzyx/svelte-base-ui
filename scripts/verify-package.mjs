@@ -23,7 +23,7 @@ function scanForLeaks(dir) {
       } else {
         scanForLeaks(full);
       }
-    } else if (/\.test\.|test-utils\./.test(entry.name)) {
+    } else if (/\.test\.|\.spec\.|test-utils\./.test(entry.name)) {
       leakedFiles.push(path.relative(distDir, full));
     }
   }

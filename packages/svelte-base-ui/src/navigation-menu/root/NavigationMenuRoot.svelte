@@ -52,8 +52,8 @@
   }
 
   let {
-    value = $bindable<Value>(),
-    defaultValue = null as Value,
+    value = $bindable<Value | null | undefined>(),
+    defaultValue = null,
     onValueChange,
     onOpenChangeComplete,
     delay = 50,
@@ -73,7 +73,7 @@
   const existingTree = useFloatingTree();
   const nested = parentNodeId != null || parentRootContext !== null;
 
-  const valueState = createControllableState<Value>({
+  const valueState = createControllableState<Value | null>({
     prop: () => value,
     onPropWrite: (next) => {
       value = next;

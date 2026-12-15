@@ -1454,9 +1454,9 @@ export class ComboboxStore {
       this.#lastEmittedIndex = index;
       this.#options.onItemHighlighted?.(itemValue, {
         reason,
-        event,
+        event: event ?? new Event('base-ui'),
         index,
-      });
+      } as ComboboxHighlightEventDetails);
     }
   }
 
@@ -1499,9 +1499,9 @@ export class ComboboxStore {
       this.#lastEmittedIndex = nextIndex;
       this.#options.onItemHighlighted?.(entry ? entry.getValue() : undefined, {
         reason,
-        event,
+        event: event ?? new Event('base-ui'),
         index: nextIndex,
-      });
+      } as ComboboxHighlightEventDetails);
     }
 
     if (entry?.element && reason !== 'pointer') {

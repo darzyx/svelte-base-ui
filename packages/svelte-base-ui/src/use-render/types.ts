@@ -13,7 +13,7 @@ export interface RenderProps<
   E extends Element = HTMLElement,
 > {
   defaultTagName?: ElementTagName | undefined;
-  render?: RenderSnippet<Record<string, any>, S> | undefined;
+  render?: RenderSnippet<any, S> | undefined;
   state?: S | undefined;
   stateAttributesMapping?: StateAttributesMapping<S> | undefined;
   class?: ClassProp<S> | undefined;

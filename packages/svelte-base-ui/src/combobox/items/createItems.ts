@@ -38,8 +38,8 @@ type RejectGroupShapedItems<Item> =
       : unknown;
 
 type ComboboxItemsData<Item> =
-  | (Extract<Item, { items: ReadonlyArray<unknown> }> extends never ? readonly Item[] : never)
-  | readonly { readonly items: readonly Item[] }[];
+  | readonly { items: ReadonlyArray<Item> }[]
+  | (Extract<Item, { items: ReadonlyArray<unknown> }> extends never ? readonly Item[] : never);
 
 export interface ComboboxItemCollection<
   Item = any,

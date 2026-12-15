@@ -46,4 +46,14 @@ export default tseslint.config(
       'svelte/prefer-writable-derived': 'off',
     },
   },
+  {
+    files: ['**/*.spec.ts', '**/*.spec.svelte'],
+    rules: {
+      '@typescript-eslint/ban-ts-comment': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-expressions': 'off',
+      'no-unused-vars': 'off',
+      'svelte/valid-compile': 'off',
+    },
+  },
 );

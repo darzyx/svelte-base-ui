@@ -43,7 +43,7 @@ function stripTestArtifacts(dir) {
       } else {
         stripTestArtifacts(full);
       }
-    } else if (/\.test\.(js|d\.ts|ts|mjs|cjs)$/.test(entry.name)) {
+    } else if (/\.(test|spec)\.(js|d\.ts|ts|mjs|cjs|svelte|svelte\.d\.ts)$/.test(entry.name)) {
       fs.rmSync(full, { force: true });
     }
   }

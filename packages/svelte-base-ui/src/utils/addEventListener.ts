@@ -1,35 +1,57 @@
-export function addEventListener<K extends keyof WindowEventMap>(
-  target: Window,
-  type: K,
-  listener: (this: Window, ev: WindowEventMap[K]) => any,
-  options?: boolean | AddEventListenerOptions,
-): () => void;
-export function addEventListener<K extends keyof DocumentEventMap>(
-  target: Document,
-  type: K,
-  listener: (this: Document, ev: DocumentEventMap[K]) => any,
-  options?: boolean | AddEventListenerOptions,
-): () => void;
-export function addEventListener<K extends keyof HTMLElementEventMap>(
-  target: HTMLElement,
-  type: K,
-  listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any,
-  options?: boolean | AddEventListenerOptions,
-): () => void;
-export function addEventListener<K extends keyof MediaQueryListEventMap>(
-  target: MediaQueryList,
-  type: K,
-  listener: (this: MediaQueryList, ev: MediaQueryListEventMap[K]) => any,
+type EventTargetWithListeners = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+
+type KnownEventTarget =
+  | AbortSignal
+  | Document
+  | Element
+  | HTMLElement
+  | MediaQueryList
+  | SVGElement
+  | VisualViewport
+  | Window;
+
+type EventMap<Target> = Target extends Window
+  ? WindowEventMap
+  : Target extends Document
+    ? DocumentEventMap
+    : Target extends MediaQueryList
+      ? MediaQueryListEventMap
+      : Target extends VisualViewport
+        ? VisualViewportEventMap
+        : Target extends SVGElement
+          ? SVGElementEventMap
+          : Target extends HTMLElement
+            ? HTMLElementEventMap
+            : Target extends Element
+              ? ElementEventMap & GlobalEventHandlersEventMap
+              : Target extends AbortSignal
+                ? AbortSignalEventMap
+                : never;
+
+type TypedEventListener<Target, Event> =
+  | { handleEvent(event: Event): void }
+  | ((this: Target, event: Event) => void);
+
+/**
+ * Adds an event listener and returns a cleanup function to remove it.
+ */
+export function addEventListener<
+  Target extends KnownEventTarget,
+  Type extends keyof EventMap<Target>,
+>(
+  target: Target,
+  type: Type,
+  listener: TypedEventListener<Target, EventMap<Target>[Type]>,
   options?: boolean | AddEventListenerOptions,
 ): () => void;
 export function addEventListener(
-  target: EventTarget,
+  target: EventTargetWithListeners,
   type: string,
   listener: EventListenerOrEventListenerObject,
   options?: boolean | AddEventListenerOptions,
 ): () => void;
 export function addEventListener(
-  target: EventTarget,
+  target: EventTargetWithListeners,
   type: string,
   listener: EventListenerOrEventListenerObject,
   options?: boolean | AddEventListenerOptions,

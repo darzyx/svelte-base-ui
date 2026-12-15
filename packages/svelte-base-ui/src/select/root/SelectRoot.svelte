@@ -1,4 +1,4 @@
-<script lang="ts" generics="Value = any, Multiple extends boolean = false">
+<script lang="ts" generics="Value, Multiple extends boolean | undefined = false">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
@@ -33,7 +33,7 @@
   const EMPTY_ARRAY: readonly any[] = [];
 
   let {
-    value = $bindable<(Multiple extends true ? readonly Value[] | null : Value | null) | undefined>(),
+    value = $bindable<(Multiple extends true ? readonly Value[] : Value) | null | undefined>(),
     defaultValue,
     onValueChange,
     open = $bindable<boolean | undefined>(),
@@ -98,7 +98,7 @@
     open: () => openState.current,
     mounted: () => unmountLifecycle.mounted,
     transitionStatus: () => unmountLifecycle.transitionStatus,
-    multiple: () => multiple,
+    multiple: () => Boolean(multiple),
     items: () => items,
     isItemEqualToValue: () => isItemEqualToValue,
     itemToStringLabel: () => itemToStringLabel,

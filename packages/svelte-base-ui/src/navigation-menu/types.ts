@@ -41,10 +41,10 @@ export interface NavigationMenuRootProps<Value = any> extends Omit<
   BaseUIComponentProps<'nav', NavigationMenuRootState>,
   'defaultValue'
 > {
-  value?: Value;
-  defaultValue?: Value;
+  value?: Value | null | undefined;
+  defaultValue?: Value | null | undefined;
   onValueChange?:
-    | ((value: Value, eventDetails: NavigationMenuRootChangeEventDetails) => void)
+    | ((value: Value | null, eventDetails: NavigationMenuRootChangeEventDetails) => void)
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   delay?: number | undefined;

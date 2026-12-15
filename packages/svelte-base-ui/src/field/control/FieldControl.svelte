@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="El extends HTMLElement = HTMLElement">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
@@ -30,9 +30,9 @@
     class: classProp,
     style: styleProp,
     render,
-    ref = $bindable<HTMLInputElement | null | undefined>(),
+    ref = $bindable<El | null | undefined>(),
     ...restProps
-  }: FieldControlProps = $props();
+  }: FieldControlProps<El> = $props();
 
   const generatedId = $props.id();
   const field = useFieldRootContext();
@@ -257,9 +257,10 @@
   style={styleProp}
   bind:ref
   onRef={(node) => {
-    inputEl = node;
-    controlRefObj.current = node;
-    field.validation.inputRef.current = node;
+    const controlNode = node as HTMLInputElement | null;
+    inputEl = controlNode;
+    controlRefObj.current = controlNode;
+    field.validation.inputRef.current = controlNode;
   }}
   props={renderProps}
 />

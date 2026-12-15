@@ -15,15 +15,23 @@ import type {
   DialogViewportProps,
   DialogViewportState,
 } from '../dialog/types.js';
+import type { AlertDialogHandle } from './handle.js';
 
 export type AlertDialogRootChangeEventReason = DialogRootChangeEventReason;
 export type AlertDialogRootChangeEventDetails = DialogRootChangeEventDetails;
 export type AlertDialogRootProps<Payload = unknown> = Omit<
   DialogRootProps<Payload>,
-  'modal' | 'disablePointerDismissal' | 'role'
->;
+  'modal' | 'disablePointerDismissal' | 'role' | 'handle'
+> & {
+  handle?: AlertDialogHandle<Payload> | undefined;
+};
 export type AlertDialogTriggerState = DialogTriggerState;
-export type AlertDialogTriggerProps<Payload = unknown> = DialogTriggerProps<Payload>;
+export type AlertDialogTriggerProps<Payload = unknown> = Omit<
+  DialogTriggerProps<Payload>,
+  'handle'
+> & {
+  handle?: AlertDialogHandle<Payload> | undefined;
+};
 export type AlertDialogPortalProps = DialogPortalProps;
 export type AlertDialogBackdropState = DialogBackdropState;
 export type AlertDialogBackdropProps = DialogBackdropProps;

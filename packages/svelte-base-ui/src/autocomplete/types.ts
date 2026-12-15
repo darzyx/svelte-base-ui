@@ -18,7 +18,6 @@ import type {
   ComboboxInputProps,
   ComboboxInputState,
   ComboboxItemProps,
-  ComboboxItemsSource,
   ComboboxItemState,
   ComboboxListProps,
   ComboboxListState,
@@ -39,9 +38,21 @@ export type AutocompleteRootChangeEventReason = ComboboxRootChangeEventReason;
 export type AutocompleteRootChangeEventDetails = ComboboxRootChangeEventDetails;
 export type AutocompleteHighlightEventDetails = ComboboxHighlightEventDetails;
 
-export interface AutocompleteRootProps<Item = any> {
-  items?: ComboboxItemsSource<Item> | undefined;
-  filteredItems?: ComboboxItemsSource<Item> | undefined;
+export type AutocompleteLeafItem<Items> = Items extends readonly {
+  readonly items: readonly (infer Leaf)[];
+}[]
+  ? Leaf
+  : Items extends readonly (infer Leaf)[]
+    ? Leaf
+    : Items;
+
+export type AutocompleteItemsSource<Item = any> =
+  | readonly { readonly items: readonly Item[] }[]
+  | readonly Item[];
+
+export interface AutocompleteRootProps<Item = any, Items extends readonly any[] = AutocompleteItemsSource<Item>> {
+  items?: Items | undefined;
+  filteredItems?: AutocompleteItemsSource<Item> | undefined;
   filter?:
     | ((itemValue: Item, query: string, itemToString?: (item: Item) => string) => boolean)
     | null
@@ -61,7 +72,7 @@ export interface AutocompleteRootProps<Item = any> {
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   onItemHighlighted?:
-    | ((itemValue: any, eventDetails: AutocompleteHighlightEventDetails) => void)
+    | ((itemValue: Item | undefined, eventDetails: AutocompleteHighlightEventDetails) => void)
     | undefined;
   itemToStringValue?: ((itemValue: Item) => string) | undefined;
   autoHighlight?: boolean | 'always' | undefined;

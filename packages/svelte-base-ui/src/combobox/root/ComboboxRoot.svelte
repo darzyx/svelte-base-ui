@@ -1,4 +1,7 @@
-<script lang="ts" generics="Item = any, Multiple extends boolean = false">
+<script
+  lang="ts"
+  generics="Value, Multiple extends boolean | undefined = false, Item = Value"
+>
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
@@ -37,7 +40,7 @@
     items,
     filteredItems,
     filter,
-    value = $bindable<(Multiple extends true ? any[] : any) | undefined>(),
+    value = $bindable<(Multiple extends true ? readonly Value[] : Value) | null | undefined>(),
     defaultValue,
     onValueChange,
     inputValue = $bindable<string | undefined>(),
@@ -75,7 +78,7 @@
     modal = false,
     limit = -1,
     children,
-  }: ComboboxRootProps<Item, Multiple> = $props();
+  }: ComboboxRootProps<Value, Multiple, Item> = $props();
 
   function validateItemsProp(candidate: unknown): void {
     if (candidate !== undefined && !Array.isArray(candidate) && !isComboboxItemCollection(candidate)) {
@@ -208,7 +211,7 @@
     open: () => openState.current,
     mounted: () => unmountLifecycle.mounted,
     transitionStatus: () => unmountLifecycle.transitionStatus,
-    multiple: () => multiple,
+    multiple: () => Boolean(multiple),
     freeSolo: () => freeSolo,
     ariaAutoCompleteMode: () => ariaAutoCompleteMode,
     loopFocus: () => loopFocus,

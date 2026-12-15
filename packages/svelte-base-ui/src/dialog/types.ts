@@ -51,7 +51,7 @@ export interface DialogTriggerProps<Payload = unknown> extends BaseUIComponentPr
   nativeButton?: boolean | undefined;
   disabled?: boolean | undefined;
   handle?: DialogHandle<Payload> | undefined;
-  payload?: Payload | undefined;
+  payload?: NoInfer<Payload> | undefined;
   id?: string | undefined;
   children?: Snippet | undefined;
 }

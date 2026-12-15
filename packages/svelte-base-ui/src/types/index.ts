@@ -48,13 +48,28 @@ export type HTMLProps<T extends EventTarget = HTMLElement> = WithBaseUIEvent<
   style?: StyleValue | undefined;
 };
 
-export type ElementTagName = keyof SvelteHTMLElements;
+export type ElementTagName = Extract<keyof SvelteHTMLElements, string>;
 
 export type ElementPropsOf<Tag extends ElementTagName> = WithBaseUIEvent<
   Omit<SvelteHTMLElements[Tag], 'class' | 'style' | 'children'>
 > & {
   class?: ClassValue | undefined;
   style?: StyleValue | undefined;
+};
+
+type TagSpecificProps<Tag extends ElementTagName> = Pick<
+  SvelteHTMLElements[Tag],
+  Exclude<
+    keyof SvelteHTMLElements[Tag],
+    keyof HTMLAttributes<any> | (Tag extends 'button' | 'fieldset' ? 'disabled' | 'value' | 'name' | 'form' : never)
+  >
+>;
+
+export type RenderPropsOf<Tag extends ElementTagName> = TagSpecificProps<Tag> & {
+  [key: string]: any;
+  [key: symbol]: any;
+  class?: string | undefined;
+  style?: string | undefined;
 };
 
 export type RenderSnippet<Props = Record<string, any>, State = Record<string, any>> = Snippet<
@@ -70,7 +85,7 @@ export type BaseUIComponentProps<
    * Custom render snippet to replace the default HTML element.
    * Spread `props` onto the rendered element to wire attributes, events, refs, and attachments.
    */
-  render?: RenderSnippet<Record<string, any>, State> | undefined;
+  render?: RenderSnippet<RenderPropsOf<Tag>, State> | undefined;
   /**
    * CSS class applied to the element, or a function that returns a class based on the component's state.
    */

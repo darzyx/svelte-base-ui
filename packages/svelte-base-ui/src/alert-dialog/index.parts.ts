@@ -1,5 +1,5 @@
 export { default as Root } from './root/AlertDialogRoot.svelte';
-export { default as Trigger } from '../dialog/trigger/DialogTrigger.svelte';
+export { default as Trigger } from './trigger/AlertDialogTrigger.svelte';
 export { default as Portal } from '../dialog/portal/DialogPortal.svelte';
 export { default as Backdrop } from '../dialog/backdrop/DialogBackdrop.svelte';
 export { default as Viewport } from '../dialog/viewport/DialogViewport.svelte';

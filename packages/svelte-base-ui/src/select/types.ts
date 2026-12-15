@@ -35,27 +35,35 @@ export type SelectRootChangeEventDetails =
 
 export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails;
 
-export type SelectItemsProp<Value = any> =
+export type SelectItemsProp<_Value = any> =
   | Record<string, unknown>
-  | ReadonlyArray<{ label: unknown; value: Value }>
+  | ReadonlyArray<{ label: unknown; value: any }>
   | ReadonlyArray<Group<any>>
-  | ReadonlyArray<Value>;
+  | ReadonlyArray<any>;
 
-export interface SelectRootProps<Value = any, Multiple extends boolean = false> {
-  value?: (Multiple extends true ? readonly Value[] | null : Value | null) | undefined;
-  defaultValue?: (Multiple extends true ? readonly Value[] | null : Value | null) | undefined;
+type SelectInputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
+  ? readonly Value[]
+  : Value;
+
+type SelectOutputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
+  ? Value[]
+  : Value;
+
+export interface SelectRootProps<Value, Multiple extends boolean | undefined = false> {
+  value?: SelectInputValue<Value, Multiple> | null | undefined;
+  defaultValue?: SelectInputValue<Value, Multiple> | null | undefined;
   onValueChange?:
     | ((
-        value: Multiple extends true ? Value[] : Value | null,
+        value: SelectOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
         eventDetails: BaseUIChangeEventDetails<SelectRootChangeEventReason>,
       ) => void)
     | undefined;
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
-  onOpenChange?: ((open: boolean, eventDetails: SelectRootChangeEventDetails) => void) | undefined;
+  onOpenChange?: ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   multiple?: Multiple | undefined;
-  items?: SelectItemsProp<Value> | undefined;
+  items?: SelectItemsProp | undefined;
   isItemEqualToValue?: ((itemValue: Value, value: Value) => boolean) | undefined;
   itemToStringLabel?: ((itemValue: Value) => string) | undefined;
   itemToStringValue?: ((itemValue: Value) => string) | undefined;

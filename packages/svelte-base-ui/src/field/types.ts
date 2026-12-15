@@ -72,8 +72,8 @@ export type FieldControlChangeEventDetails =
 
 export interface FieldControlState extends FieldRootState {}
 
-export interface FieldControlProps
-  extends Omit<BaseUIComponentProps<'input', FieldControlState, HTMLInputElement>, 'value'> {
+export interface FieldControlProps<El extends HTMLElement = HTMLElement>
+  extends Omit<BaseUIComponentProps<'input', FieldControlState, El>, 'value'> {
   value?: string | number | readonly string[] | undefined;
   defaultValue?: string | number | readonly string[] | undefined;
   onValueChange?:

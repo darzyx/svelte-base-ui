@@ -1,6 +1,9 @@
 import type { Snippet } from 'svelte';
 import type { Padding } from '@floating-ui/dom';
-import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
+} from '../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { REASONS } from '../internals/reasons.js';
 import type {
@@ -32,11 +35,11 @@ export type ComboboxRootChangeEventReason =
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
-export interface ComboboxHighlightEventDetails {
-  reason: 'keyboard' | 'pointer' | 'none';
-  event: Event | undefined;
-  index: number;
-}
+export type ComboboxHighlightEventReason = 'keyboard' | 'pointer' | 'none';
+export type ComboboxHighlightEventDetails = BaseUIHighlightEventDetails<
+  ComboboxHighlightEventReason,
+  { index: number }
+>;
 
 export type ComboboxRootChangeEventDetails =
   BaseUIChangeEventDetails<ComboboxRootChangeEventReason> & {
@@ -44,22 +47,46 @@ export type ComboboxRootChangeEventDetails =
   };
 
 export type ComboboxItemsSource<Item = any> =
-  | readonly Item[]
   | readonly { readonly items: readonly Item[]; [key: string]: any }[]
+  | (Extract<Item, { items: ReadonlyArray<unknown> }> extends never ? readonly Item[] : never)
   | ComboboxItemCollection<Item, any>;
 
-export interface ComboboxRootProps<Item = any, Multiple extends boolean = false> {
-  items?: ComboboxItemsSource<Item> | undefined;
-  filteredItems?: ComboboxItemsSource<Item> | undefined;
+export type ComboboxGroup<Item = any> = {
+  readonly items: readonly Item[];
+  [key: string]: any;
+};
+
+type ComboboxInputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
+  ? readonly Value[]
+  : Value;
+
+type ComboboxOutputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
+  ? Value[]
+  : Value;
+
+export interface ComboboxRootProps<
+  Value = any,
+  Multiple extends boolean | undefined = false,
+  Item = Value,
+> {
+  items?:
+    | readonly any[]
+    | readonly ComboboxGroup<any>[]
+    | ComboboxItemCollection<Item, Value & import('./items/createItems.js').ComboboxPrimitiveValue>
+    | undefined;
+  filteredItems?:
+    | readonly { readonly items: readonly Item[]; [key: string]: any }[]
+    | (Extract<Item, { items: ReadonlyArray<unknown> }> extends never ? readonly Item[] : never)
+    | undefined;
   filter?:
     | ((itemValue: Item, query: string, itemToString?: (item: Item) => string) => boolean)
     | null
     | undefined;
-  value?: (Multiple extends true ? any[] : any) | undefined;
-  defaultValue?: (Multiple extends true ? any[] : any) | undefined;
+  value?: ComboboxInputValue<Value, Multiple> | null | undefined;
+  defaultValue?: ComboboxInputValue<Value, Multiple> | null | undefined;
   onValueChange?:
     | ((
-        value: Multiple extends true ? any[] : any,
+        value: ComboboxOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
         eventDetails: BaseUIChangeEventDetails<ComboboxRootChangeEventReason>,
       ) => void)
     | undefined;
@@ -78,14 +105,14 @@ export interface ComboboxRootProps<Item = any, Multiple extends boolean = false>
     | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   onItemHighlighted?:
-    | ((itemValue: any, eventDetails: ComboboxHighlightEventDetails) => void)
+    | ((highlightedValue: Value | undefined, eventDetails: ComboboxHighlightEventDetails) => void)
     | undefined;
   multiple?: Multiple | undefined;
   /** Provides a hint to the browser for autofill on the hidden form input. */
   autoComplete?: string | undefined;
-  isItemEqualToValue?: ((itemValue: any, value: any) => boolean) | undefined;
-  itemToStringLabel?: ((itemValue: any) => string) | undefined;
-  itemToStringValue?: ((itemValue: any) => string) | undefined;
+  isItemEqualToValue?: ((itemValue: Value, value: Value) => boolean) | undefined;
+  itemToStringLabel?: ((itemValue: Value) => string) | undefined;
+  itemToStringValue?: ((itemValue: Value) => string) | undefined;
   autoHighlight?: boolean | 'always' | undefined;
   keepHighlight?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
