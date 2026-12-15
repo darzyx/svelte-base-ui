@@ -1,5 +1,5 @@
-import { expect, vi, describe, it } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { afterEach, expect, vi, describe, it } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import { platform } from '../../utils/platform/index.js';
 import NumberFieldTestHost from '../__fixtures__/NumberFieldTestHost.svelte';
@@ -43,6 +43,18 @@ function pasteTextBrowser(target: HTMLElement, value: string): void {
 }
 
 describe.skipIf(isWebKit)('<NumberField.ScrubArea /> (browser)', () => {
+  afterEach(async () => {
+    cleanup();
+    if (document.pointerLockElement) {
+      try {
+        document.exitPointerLock?.();
+      } catch {
+        // Ignore errors.
+      }
+      await expect.poll(() => document.pointerLockElement).toBe(null);
+    }
+  });
+
   it('should increment or decrement the value when scrubbing with the pointer', async () => {
     const screen = await render(NumberFieldTestHost, {
       rootProps: { defaultValue: 0 },
@@ -426,6 +438,9 @@ describe.skipIf(isWebKit)('<NumberField.ScrubArea /> (browser)', () => {
 
     await userEvent.click(screen.getByTestId('scrub-area'));
     await expect.poll(() => handleClick.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => screen.getByTestId('scrub-area').element())
+      .not.toHaveAttribute('data-scrubbing');
   });
 
   it('should fire onClick on child elements', async () => {

@@ -638,6 +638,13 @@
     });
   });
 
+  let latestReturnFocus = untrack(() => returnFocus);
+  let latestExplicitReturnFocus = untrack(() => explicitReturnFocus);
+  $effect.pre(() => {
+    latestReturnFocus = returnFocus;
+    latestExplicitReturnFocus = explicitReturnFocus;
+  });
+
   // Track return focus targets and restore focus on close/unmount
   let pendingReturnFocus: { cancelled: boolean } | null = null;
 
@@ -714,7 +721,7 @@
     currentEvents.on('openchange', onOpenChangeLocal);
 
     function getReturnElement(resolvedCloseType: InteractionType): Element | null {
-      const returnFocusValueOrFn = untrack(() => returnFocus);
+      const returnFocusValueOrFn = latestReturnFocus;
       let resolvedReturnFocusValue =
         typeof returnFocusValueOrFn === 'function'
           ? returnFocusValueOrFn(resolvedCloseType)
@@ -763,10 +770,10 @@
             contains(node.context?.elements.floating, activeEl),
           ));
 
-      const returnFocusValueOrFn = untrack(() => returnFocus);
+      const returnFocusValueOrFn = latestReturnFocus;
       const capturedCloseType = closeType;
       const returnElement = getReturnElement(capturedCloseType);
-      const capturedExplicit = untrack(() => explicitReturnFocus);
+      const capturedExplicit = latestExplicitReturnFocus;
 
       const job = { cancelled: false };
       pendingReturnFocus = job;
