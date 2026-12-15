@@ -280,7 +280,8 @@
 
   function animateKeyboardScroll(element: HTMLElement, scrollTop: number): void {
     const win = ownerWindow(element);
-    const behavior: 'auto' | 'smooth' = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    const behavior: 'auto' | 'smooth' = win.matchMedia?.('(prefers-reduced-motion: reduce)')
+      ?.matches
       ? 'auto'
       : 'smooth';
 

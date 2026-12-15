@@ -20,15 +20,9 @@
     useNavigationMenuRootContext,
     useNavigationMenuTreeContext,
   } from '../NavigationMenuContext.svelte.js';
-  import {
-    DROPDOWN_COLLISION_AVOIDANCE,
-    POPUP_COLLISION_AVOIDANCE,
-  } from '../utils/constants.js';
+  import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../utils/constants.js';
   import { createNavigationMenuAnchorPositioning } from '../utils/createNavigationMenuAnchorPositioning.svelte.js';
-  import type {
-    NavigationMenuPositionerProps,
-    NavigationMenuPositionerState,
-  } from '../types.js';
+  import type { NavigationMenuPositionerProps, NavigationMenuPositionerState } from '../types.js';
 
   let {
     anchor,
@@ -56,8 +50,7 @@
   const nodeId = useNavigationMenuTreeContext();
 
   const resolvedCollisionAvoidance = $derived(
-    collisionAvoidance ??
-      (root.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
+    collisionAvoidance ?? (root.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
   );
 
   const initialInstantTimeout = new Timeout();

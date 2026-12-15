@@ -681,7 +681,13 @@ describe('useNumberFieldStepperButton', () => {
           { scenario: 'button is disabled', rootDisabled: false, buttonDisabled: true },
         ])(
           'passes disabled state to className when $scenario',
-          ({ rootDisabled, buttonDisabled }: { rootDisabled: boolean; buttonDisabled: boolean }) => {
+          ({
+            rootDisabled,
+            buttonDisabled,
+          }: {
+            rootDisabled: boolean;
+            buttonDisabled: boolean;
+          }) => {
             const classNameSpy = vi.fn((_state: unknown) => '');
             render(NumberFieldTestHost, {
               rootProps: { disabled: rootDisabled },

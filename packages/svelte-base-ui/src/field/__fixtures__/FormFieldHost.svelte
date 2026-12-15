@@ -37,7 +37,9 @@
       <Field.Label data-testid="email-label">Email</Field.Label>
       <Input bind:value={emailValue} required data-testid="email-input" />
       <Field.Description data-testid="email-desc">Enter your work email</Field.Description>
-      <Field.Error match="valueMissing" data-testid="email-missing-err">Email is required</Field.Error>
+      <Field.Error match="valueMissing" data-testid="email-missing-err">
+        Email is required
+      </Field.Error>
       <Field.Error data-testid="email-err" />
     </Field.Root>
 

@@ -116,11 +116,7 @@
           activeTriggerId = null;
         }
         const anyOpen = triggers.some((t) => t.isOpen()) || rootMenus.some((m) => m.isOpen());
-        if (
-          !anyOpen &&
-          reason !== REASONS.siblingOpen &&
-          reason !== REASONS.listNavigation
-        ) {
+        if (!anyOpen && reason !== REASONS.siblingOpen && reason !== REASONS.listNavigation) {
           hasSubmenuOpenState = false;
         }
       }
@@ -197,9 +193,7 @@
   };
 
   const hasSubmenuOpen = $derived(
-    hasSubmenuOpenState ||
-      triggers.some((t) => t.isOpen()) ||
-      rootMenus.some((m) => m.isOpen()),
+    hasSubmenuOpenState || triggers.some((t) => t.isOpen()) || rootMenus.some((m) => m.isOpen()),
   );
 
   // Sync hasSubmenuOpenState back to false once all triggers and rootMenus are closed

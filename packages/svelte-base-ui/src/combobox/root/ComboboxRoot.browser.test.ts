@@ -490,9 +490,9 @@ describe('<Combobox.Root /> (browser)', () => {
       await vi.waitFor(() => {
         const listRect = list.getBoundingClientRect();
         const selectedRect = selectedItem.getBoundingClientRect();
-        expect(selectedRect.top >= listRect.top - 1 && selectedRect.bottom <= listRect.bottom + 1).toBe(
-          true,
-        );
+        expect(
+          selectedRect.top >= listRect.top - 1 && selectedRect.bottom <= listRect.bottom + 1,
+        ).toBe(true);
       });
     });
 

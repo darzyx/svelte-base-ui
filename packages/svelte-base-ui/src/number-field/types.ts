@@ -28,9 +28,8 @@ export type NumberFieldRootChangeEventDetails = BaseUIChangeEventDetails<
   NumberFieldChangeEventCustomProperties
 >;
 
-export type NumberFieldRootCommitEventDetails = BaseUIGenericEventDetails<
-  NumberFieldChangeEventReason
->;
+export type NumberFieldRootCommitEventDetails =
+  BaseUIGenericEventDetails<NumberFieldChangeEventReason>;
 
 export interface NumberFieldRootState extends FieldRootState {
   value: number | null;
@@ -62,11 +61,9 @@ export interface NumberFieldRootProps extends BaseUIComponentProps<'div', Number
   locale?: Intl.LocalesArgument | undefined;
   inputRef?: HTMLInputElement | null | undefined;
   onValueChange?:
-    | ((value: number | null, eventDetails: NumberFieldRootChangeEventDetails) => void)
-    | undefined;
+    ((value: number | null, eventDetails: NumberFieldRootChangeEventDetails) => void) | undefined;
   onValueCommitted?:
-    | ((value: number | null, eventDetails: NumberFieldRootCommitEventDetails) => void)
-    | undefined;
+    ((value: number | null, eventDetails: NumberFieldRootCommitEventDetails) => void) | undefined;
   children?: Snippet | undefined;
 }
 

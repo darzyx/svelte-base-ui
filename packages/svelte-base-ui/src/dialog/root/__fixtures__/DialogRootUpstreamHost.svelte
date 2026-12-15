@@ -305,11 +305,7 @@
   </div>
 {:else if scenario === 'non-nested-one-by-one'}
   <div>
-    <TestDialogVariant
-      {variant}
-      triggerLabel="Open base"
-      popupProps={{ 'data-testid': 'level-1' }}
-    >
+    <TestDialogVariant {variant} triggerLabel="Open base" popupProps={{ 'data-testid': 'level-1' }}>
       {#snippet popupChildren()}
         <button type="button" onclick={() => (openNested = true)}>Open nested 1</button>
       {/snippet}
@@ -375,11 +371,7 @@
     <Menu.Portal>
       <Menu.Positioner>
         <Menu.Popup>
-          <TestDialogVariant
-            {variant}
-            triggerLabel="Open dialog"
-            wrapTriggerInMenuItem
-          />
+          <TestDialogVariant {variant} triggerLabel="Open dialog" wrapTriggerInMenuItem />
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>
@@ -388,11 +380,7 @@
   <TestDialogVariant {variant} rootProps={{ defaultOpen: true, modal: 'trap-focus' }}>
     {#snippet popupChildren()}
       {#if showRemoveButton}
-        <button
-          type="button"
-          data-testid="remove"
-          onpointerdown={() => (showRemoveButton = false)}
-        >
+        <button type="button" data-testid="remove" onpointerdown={() => (showRemoveButton = false)}>
           Remove on pointer down
         </button>
       {/if}
@@ -543,9 +531,7 @@
         <Menu.Popup>
           <Menu.Item nativeButton>
             {#snippet render(menuProps)}
-              <Dialog.Trigger {...menuProps} handle={menuDialogHandle}>
-                Open dialog
-              </Dialog.Trigger>
+              <Dialog.Trigger {...menuProps} handle={menuDialogHandle}>Open dialog</Dialog.Trigger>
             {/snippet}
           </Menu.Item>
         </Menu.Popup>
@@ -567,10 +553,7 @@
     >
       {#snippet popupChildren()}
         <ScrollArea.Root style={{ width: '200px', height: '200px' }}>
-          <ScrollArea.Viewport
-            data-testid="viewport"
-            style={{ width: '100%', height: '100%' }}
-          >
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
             <div style="width: 100px; height: 100px;">Non-scrollable content</div>
           </ScrollArea.Viewport>
         </ScrollArea.Root>

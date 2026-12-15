@@ -71,7 +71,10 @@
   const isGroupedWithParent = $derived(parentContext !== undefined);
 
   const disabled = $derived(
-    fieldContext.disabled || fieldItemContext.disabled || Boolean(groupContext?.disabled) || disabledProp,
+    fieldContext.disabled ||
+      fieldItemContext.disabled ||
+      Boolean(groupContext?.disabled) ||
+      disabledProp,
   );
   const name = $derived(fieldContext.name ?? nameProp);
   const value = $derived(valueProp ?? name);
@@ -459,7 +462,9 @@
   tabindex={-1}
   type="checkbox"
   aria-hidden="true"
-  value={valueProp !== undefined ? ((groupContext ? computedChecked && valueProp : valueProp) || '') : undefined}
+  value={valueProp !== undefined
+    ? (groupContext ? computedChecked && valueProp : valueProp) || ''
+    : undefined}
   onchange={handleInputChange}
   onclick={handleInputClick}
   onfocus={handleInputFocus}

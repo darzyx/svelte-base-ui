@@ -91,7 +91,9 @@ export function gridNavigation(config: CompositeGridConfig): CompositeGridNaviga
         disabledIndices: getGridCellIndices(
           [
             ...(disabledArray ||
-              elements.map((_, index) => (isListIndexDisabled(elements, index) ? index : undefined))),
+              elements.map((_, index) =>
+                isListIndexDisabled(elements, index) ? index : undefined,
+              )),
             undefined,
           ],
           cellMap,

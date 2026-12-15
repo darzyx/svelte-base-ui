@@ -8,5 +8,8 @@
 
   let { value, onChange }: Props = $props();
 
-  useValueChanged(() => value, (prev) => onChange(prev));
+  useValueChanged(
+    () => value,
+    (prev) => onChange(prev),
+  );
 </script>

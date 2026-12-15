@@ -11,7 +11,10 @@ import type {
 export type ContextMenuRootChangeEventReason = MenuRootChangeEventReason;
 export type ContextMenuRootChangeEventDetails = MenuRootChangeEventDetails;
 
-export interface ContextMenuRootProps extends Omit<MenuRootProps, 'handle' | 'triggerId' | 'defaultTriggerId'> {
+export interface ContextMenuRootProps extends Omit<
+  MenuRootProps,
+  'handle' | 'triggerId' | 'defaultTriggerId'
+> {
   children?: Snippet | undefined;
 }
 

@@ -3,10 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import type { BaseUIEvent } from '../../types/index.js';
-  import {
-    setComboboxChipsContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { setComboboxChipsContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import { handleInputPress } from '../utils/handleInputPress.js';
   import type { ComboboxChipsProps } from '../types.js';
 

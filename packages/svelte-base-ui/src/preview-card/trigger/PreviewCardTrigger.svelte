@@ -68,7 +68,11 @@
     if (!el) {
       return undefined;
     }
-    return store.registerTrigger(id, el, untrack(() => payload));
+    return store.registerTrigger(
+      id,
+      el,
+      untrack(() => payload),
+    );
   });
 
   $effect.pre(() => {

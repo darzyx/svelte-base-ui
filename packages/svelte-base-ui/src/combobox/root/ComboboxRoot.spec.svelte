@@ -282,11 +282,9 @@
   }
 
   // A wrapper opts into forwarding a collection by declaring the item type.
-  export function assertCollectionWrapperProps<
-    Value,
-    Multiple extends boolean | undefined,
-    Item,
-  >(props: ComboboxRootProps<Value, Multiple, Item>): ComboboxRootProps<Value, Multiple, Item> {
+  export function assertCollectionWrapperProps<Value, Multiple extends boolean | undefined, Item>(
+    props: ComboboxRootProps<Value, Multiple, Item>,
+  ): ComboboxRootProps<Value, Multiple, Item> {
     return props;
   }
 
@@ -554,9 +552,7 @@
 <Combobox.Root
   items={userCollection}
   onValueChange={(value) => expectType<number | null, typeof value>(value)}
-  onItemHighlighted={(itemValue) =>
-    expectType<number | undefined, typeof itemValue>(itemValue)
-  }
+  onItemHighlighted={(itemValue) => expectType<number | undefined, typeof itemValue>(itemValue)}
 />
 
 <!-- The value helpers receive the derived value, not the source item. -->

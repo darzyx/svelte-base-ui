@@ -100,7 +100,8 @@
     onClick?: () => void;
     container?: HTMLElement | ShadowRoot | null;
     axisIgnore?: string;
-    crossAxisKind?: 'marked' | 'scrollable' | 'HTML scroller' | 'SVG scroller' | 'axis ignore marker';
+    crossAxisKind?:
+      'marked' | 'scrollable' | 'HTML scroller' | 'SVG scroller' | 'axis ignore marker';
     showPopup?: boolean;
     showViewport?: boolean;
     childOpen?: boolean;
@@ -732,11 +733,7 @@
           <Drawer.Viewport>
             <Drawer.Popup>Drawer</Drawer.Popup>
           </Drawer.Viewport>
-          <DrawerViewportPhaseProbes
-            mode="teardown-boundary"
-            {onLayoutEffect}
-            {onPassiveCleanup}
-          />
+          <DrawerViewportPhaseProbes mode="teardown-boundary" {onLayoutEffect} {onPassiveCleanup} />
         {/if}
       </Drawer.Portal>
     </Drawer.Root>

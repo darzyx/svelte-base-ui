@@ -12,13 +12,7 @@ export interface CreateOpenChangeCompleteParameters {
  * Invokes `onComplete` after any CSS open/close transition or animation completes.
  */
 export function createOpenChangeComplete(parameters: CreateOpenChangeCompleteParameters): void {
-  const {
-    enabled = () => true,
-    open,
-    getElement,
-    batch = false,
-    onComplete,
-  } = parameters;
+  const { enabled = () => true, open, getElement, batch = false, onComplete } = parameters;
 
   const runOnceAnimationsFinish = createAnimationsFinished(getElement, open, batch);
 

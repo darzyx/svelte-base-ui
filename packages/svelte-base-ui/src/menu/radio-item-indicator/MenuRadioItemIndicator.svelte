@@ -6,10 +6,7 @@
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { useMenuRadioItemContext } from '../MenuContext.svelte.js';
-  import type {
-    MenuRadioItemIndicatorProps,
-    MenuRadioItemIndicatorState,
-  } from '../types.js';
+  import type { MenuRadioItemIndicatorProps, MenuRadioItemIndicatorState } from '../types.js';
 
   const indicatorMapping: StateAttributesMapping<MenuRadioItemIndicatorState> = {
     ...popupTransitionStateMapping,

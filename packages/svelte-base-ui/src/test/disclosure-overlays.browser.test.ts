@@ -54,9 +54,7 @@ describe('Disclosure, Layout & Overlays — Real Browser Parity', () => {
     await render(ToastDeepHost, { toastManager, timeout: 0 });
 
     const id = toastManager.add({ title: 'Uploaded', description: 'Your file is ready.' });
-    await expect
-      .poll(() => document.querySelector(`[data-testid="toast-${id}"]`))
-      .not.toBeNull();
+    await expect.poll(() => document.querySelector(`[data-testid="toast-${id}"]`)).not.toBeNull();
 
     const toastEl = document.querySelector(`[data-testid="toast-${id}"]`) as HTMLElement;
     await expect

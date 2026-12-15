@@ -256,21 +256,18 @@ describe('<CheckboxGroup /> Form (browser)', () => {
     },
   );
 
-  it(
-    'validates an inputless controlled group on change with validationMode=onChange',
-    async () => {
-      const validate = vi.fn(() => null);
-      const screen = await render(CheckboxGroupUpstreamHost, {
-        scenario: 'browser-form-onchange-inputless',
-        validate,
-      });
+  it('validates an inputless controlled group on change with validationMode=onChange', async () => {
+    const validate = vi.fn(() => null);
+    const screen = await render(CheckboxGroupUpstreamHost, {
+      scenario: 'browser-form-onchange-inputless',
+      validate,
+    });
 
-      validate.mockClear();
-      await screen.getByRole('button', { name: 'Select' }).click();
+    validate.mockClear();
+    await screen.getByRole('button', { name: 'Select' }).click();
 
-      expect(validate).toHaveBeenCalledExactlyOnceWith(['one'], { group: ['one'] });
-    },
-  );
+    expect(validate).toHaveBeenCalledExactlyOnceWith(['one'], { group: ['one'] });
+  });
 
   it('validates an initially empty group through the imperative action', async () => {
     const validate = vi.fn(() => 'invalid');

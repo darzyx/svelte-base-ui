@@ -1,9 +1,6 @@
 import { untrack } from 'svelte';
 import { createAttachmentKey, type Attachment } from 'svelte/attachments';
-import {
-  useCompositeRootContext,
-  type HighlightSignal,
-} from './CompositeRootContext.svelte.js';
+import { useCompositeRootContext, type HighlightSignal } from './CompositeRootContext.svelte.js';
 import type { HTMLProps } from '../../types/index.js';
 
 export interface CreateCompositeItemOptions<Metadata = any> {

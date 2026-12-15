@@ -89,9 +89,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> (WebKit)', () 
     await rerender({ scenario: 'webkit-basic', autoFocus: false, inputKey: 'second' });
     const replacement = screen.getByRole('searchbox', { name: 'Filter actions' });
     expect(replacement).not.toBe(input);
-    expect(apple.getAttribute('aria-selected')).toBe(
-      replacement.matches(':focus') ? 'true' : null,
-    );
+    expect(apple.getAttribute('aria-selected')).toBe(replacement.matches(':focus') ? 'true' : null);
   });
 
   it('clears selection when the focused input unmounts while the menu stays open', async () => {

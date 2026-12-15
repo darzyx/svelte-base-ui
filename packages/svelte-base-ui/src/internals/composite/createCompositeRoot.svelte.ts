@@ -270,7 +270,10 @@ export function createCompositeRoot<Metadata = any>(
     return indexMap.get(element) ?? -1;
   }
 
-  function isModifierKeySet(event: KeyboardEvent, ignoredModifierKeys: readonly ModifierKey[]): boolean {
+  function isModifierKeySet(
+    event: KeyboardEvent,
+    ignoredModifierKeys: readonly ModifierKey[],
+  ): boolean {
     for (const key of MODIFIER_KEYS) {
       if (ignoredModifierKeys.includes(key)) {
         continue;

@@ -123,12 +123,10 @@ describe('<Toast.Root /> browser', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'add' }));
       const toastRootEl = screen.getByTestId('toast-root').element() as HTMLElement;
-      await expect.element(screen.getByTestId('toast-root')).not.toHaveAttribute(
-        'data-starting-style',
-      );
       await expect
-        .poll(() => toastRootEl.style.getPropertyValue('--toast-height'))
-        .not.toBe('');
+        .element(screen.getByTestId('toast-root'))
+        .not.toHaveAttribute('data-starting-style');
+      await expect.poll(() => toastRootEl.style.getPropertyValue('--toast-height')).not.toBe('');
       const initialHeight = toastRootEl.style.getPropertyValue('--toast-height');
 
       await userEvent.click(screen.getByRole('button', { name: 'close' }));
@@ -138,9 +136,9 @@ describe('<Toast.Root /> browser', () => {
       await userEvent.click(screen.getByRole('button', { name: 'add' }));
       expect(screen.getByTestId('toast-root').element()).toBe(toastRootEl);
 
-      await expect.element(screen.getByTestId('toast-root')).not.toHaveAttribute(
-        'data-starting-style',
-      );
+      await expect
+        .element(screen.getByTestId('toast-root'))
+        .not.toHaveAttribute('data-starting-style');
       await expect
         .poll(() => toastRootEl.style.getPropertyValue('--toast-height'))
         .toBe(initialHeight);
@@ -154,9 +152,9 @@ describe('<Toast.Root /> browser', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'add' }));
     const initialRoot = screen.getByTestId('toast-root').element() as HTMLElement;
-    await expect.element(screen.getByTestId('toast-root')).not.toHaveAttribute(
-      'data-starting-style',
-    );
+    await expect
+      .element(screen.getByTestId('toast-root'))
+      .not.toHaveAttribute('data-starting-style');
     await expect.poll(() => initialRoot.style.getPropertyValue('--toast-height')).not.toBe('');
     const initialHeight = parseInt(initialRoot.style.getPropertyValue('--toast-height'), 10);
 
@@ -193,9 +191,9 @@ describe('<Toast.Root /> browser', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'add-1' }));
 
-      await expect.element(screen.getByTestId('toast-t1')).not.toHaveAttribute(
-        'data-starting-style',
-      );
+      await expect
+        .element(screen.getByTestId('toast-t1'))
+        .not.toHaveAttribute('data-starting-style');
       await expect.poll(() => toast1.style.getPropertyValue('--toast-height')).not.toBe('');
 
       expect(toast1.style.getPropertyValue('--toast-index')).toBe('0');
@@ -230,12 +228,12 @@ describe('<Toast.Root /> browser', () => {
       await userEvent.click(screen.getByRole('button', { name: 'add' }));
       expect(screen.getByTestId('toast-root').element()).toBe(toastRoot);
 
-      await expect.element(screen.getByTestId('toast-root')).not.toHaveAttribute(
-        'data-starting-style',
-      );
-      await expect.element(screen.getByTestId('toast-root')).not.toHaveAttribute(
-        'data-swipe-direction',
-      );
+      await expect
+        .element(screen.getByTestId('toast-root'))
+        .not.toHaveAttribute('data-starting-style');
+      await expect
+        .element(screen.getByTestId('toast-root'))
+        .not.toHaveAttribute('data-swipe-direction');
       expect(toastRoot.style.getPropertyValue('--toast-swipe-movement-x')).toBe('0px');
       expect(toastRoot.style.getPropertyValue('--toast-swipe-movement-y')).toBe('0px');
     } finally {
@@ -265,9 +263,9 @@ describe('<Toast.Root /> browser', () => {
       await userEvent.click(addButton);
       expect(screen.getByTestId('root-1').element()).toBe(swipedRoot);
 
-      await expect.element(screen.getByTestId('root-1')).not.toHaveAttribute(
-        'data-swipe-direction',
-      );
+      await expect
+        .element(screen.getByTestId('root-1'))
+        .not.toHaveAttribute('data-swipe-direction');
       await expect.element(screen.getByTestId('root-1')).not.toHaveAttribute('data-ending-style');
       expect(swipedRoot.style.getPropertyValue('--toast-swipe-movement-x')).toBe('0px');
       expect(swipedRoot.style.getPropertyValue('--toast-swipe-movement-y')).toBe('0px');
@@ -373,7 +371,10 @@ describe('<Toast.Root /> browser', () => {
     });
 
     it('locks to a single axis on the first move of a two-axis swipe', async () => {
-      const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['down', 'right'] });
+      const screen = await render(ToastRootHost, {
+        mode: 'swipe',
+        swipeDirection: ['down', 'right'],
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
       const toastElement = screen.getByTestId('toast-root').element() as HTMLElement;
@@ -414,41 +415,86 @@ describe('<Toast.Root /> browser', () => {
 
     describe('supports multiple swipe directions', () => {
       it('up + right', async () => {
-        const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['up', 'right'] });
+        const screen = await render(ToastRootHost, {
+          mode: 'swipe',
+          swipeDirection: ['up', 'right'],
+        });
         const addToast = screen.getByRole('button', { name: 'add toast' });
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 150, 100);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          150,
+          100,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 50);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          100,
+          50,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
       });
 
       it('right + left', async () => {
-        const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['right', 'left'] });
+        const screen = await render(ToastRootHost, {
+          mode: 'swipe',
+          swipeDirection: ['right', 'left'],
+        });
         const addToast = screen.getByRole('button', { name: 'add toast' });
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 150, 100);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          150,
+          100,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 50, 100);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          50,
+          100,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
       });
 
       it('up + down', async () => {
-        const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['up', 'down'] });
+        const screen = await render(ToastRootHost, {
+          mode: 'swipe',
+          swipeDirection: ['up', 'down'],
+        });
         const addToast = screen.getByRole('button', { name: 'add toast' });
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 50);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          100,
+          50,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
 
         await userEvent.click(addToast);
-        await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 150);
+        await simulateSwipe(
+          screen.getByTestId('toast-root').element() as HTMLElement,
+          100,
+          100,
+          100,
+          150,
+        );
         await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
       });
     });
@@ -506,7 +552,10 @@ describe('<Toast.Root /> browser', () => {
     });
 
     it('locks the gesture to the horizontal axis when it starts sideways', async () => {
-      const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['down', 'right'] });
+      const screen = await render(ToastRootHost, {
+        mode: 'swipe',
+        swipeDirection: ['down', 'right'],
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
       const toastElement = screen.getByTestId('toast-root').element() as HTMLElement;
@@ -540,7 +589,10 @@ describe('<Toast.Root /> browser', () => {
     });
 
     it('locks the gesture to the vertical axis when it starts upright', async () => {
-      const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['down', 'right'] });
+      const screen = await render(ToastRootHost, {
+        mode: 'swipe',
+        swipeDirection: ['down', 'right'],
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
       const toastElement = screen.getByTestId('toast-root').element() as HTMLElement;
@@ -607,7 +659,13 @@ describe('<Toast.Root /> browser', () => {
       const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: 'down' });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 150);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        100,
+        150,
+      );
 
       await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
     });
@@ -616,7 +674,13 @@ describe('<Toast.Root /> browser', () => {
       const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: 'left' });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 50, 100);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        50,
+        100,
+      );
 
       await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
     });
@@ -625,20 +689,41 @@ describe('<Toast.Root /> browser', () => {
       const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: 'right' });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 150, 100);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        150,
+        100,
+      );
 
       await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
     });
 
     it('allows swiping in multiple directions when specified', async () => {
-      const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: ['up', 'right'] });
+      const screen = await render(ToastRootHost, {
+        mode: 'swipe',
+        swipeDirection: ['up', 'right'],
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 50);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        100,
+        50,
+      );
       await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 150, 100);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        150,
+        100,
+      );
       await expect.element(screen.getByTestId('toast-root')).not.toBeInTheDocument();
     });
 
@@ -659,7 +744,13 @@ describe('<Toast.Root /> browser', () => {
       const screen = await render(ToastRootHost, { mode: 'swipe', swipeDirection: 'up' });
 
       await userEvent.click(screen.getByRole('button', { name: 'add toast' }));
-      await simulateSwipe(screen.getByTestId('toast-root').element() as HTMLElement, 100, 100, 100, 95);
+      await simulateSwipe(
+        screen.getByTestId('toast-root').element() as HTMLElement,
+        100,
+        100,
+        100,
+        95,
+      );
 
       await expect.element(screen.getByTestId('toast-root')).toBeInTheDocument();
     });

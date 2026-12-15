@@ -494,12 +494,7 @@
     <button type="button" onclick={() => (showSwitch = true)}>add switch</button>
   </div>
 {:else if scenario === 'debounce-first-reg'}
-  <Field.Root
-    data-testid="root"
-    validationDebounceTime={100}
-    validationMode="onChange"
-    {validate}
-  >
+  <Field.Root data-testid="root" validationDebounceTime={100} validationMode="onChange" {validate}>
     <Field.Control data-testid="control" />
     <Field.Error data-testid="error" />
   </Field.Root>

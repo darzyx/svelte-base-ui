@@ -9,10 +9,7 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
-  import {
-    setMenuCheckboxItemContext,
-    useMenuRootContext,
-  } from '../MenuContext.svelte.js';
+  import { setMenuCheckboxItemContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
   import { createFilterItem } from '../filter/createFilterItem.svelte.js';
   import type { MenuCheckboxItemProps, MenuCheckboxItemState } from '../types.js';

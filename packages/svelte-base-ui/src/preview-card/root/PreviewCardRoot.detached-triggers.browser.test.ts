@@ -29,9 +29,7 @@ describe('<PreviewCard.Root /> detached triggers (browser)', () => {
       await expect.element(trigger).toHaveAttribute('data-popup-open');
       expect(handle.isOpen).toBe(true);
       expect(
-        document
-          .querySelector('[data-testid="default-open-content"]')
-          ?.hasAttribute('data-open'),
+        document.querySelector('[data-testid="default-open-content"]')?.hasAttribute('data-open'),
       ).toBe(true);
       expect(onOpenChange).not.toHaveBeenCalled();
     });
@@ -109,11 +107,13 @@ describe('<PreviewCard.Root /> detached triggers (browser)', () => {
     });
 
     it('should remain open when the active trigger unmount close is canceled', async () => {
-      const onOpenChange = vi.fn((nextOpen: boolean, details: PreviewCardRootChangeEventDetails) => {
-        if (!nextOpen) {
-          details.cancel();
-        }
-      });
+      const onOpenChange = vi.fn(
+        (nextOpen: boolean, details: PreviewCardRootChangeEventDetails) => {
+          if (!nextOpen) {
+            details.cancel();
+          }
+        },
+      );
 
       const screen = await render(PreviewCardDetachedHost, {
         scenario: 'contained-unmount-active',
@@ -130,10 +130,7 @@ describe('<PreviewCard.Root /> detached triggers (browser)', () => {
       });
 
       await expect.poll(() => onOpenChange.mock.calls.length).toBeGreaterThan(0);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: 'none' }),
-      );
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }));
       expect(
         screen.getByRole('link', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open'),
       ).toBe(false);
@@ -235,9 +232,7 @@ describe('<PreviewCard.Root /> detached triggers (browser)', () => {
       trigger1.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
       await expect.element(popup).toHaveAttribute('data-ending-style');
 
-      await expect
-        .poll(() => popup.element().hasAttribute('data-ending-style'))
-        .toBe(false);
+      await expect.poll(() => popup.element().hasAttribute('data-ending-style')).toBe(false);
       await expect.element(popup).toHaveAttribute('data-closed');
 
       trigger2.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
@@ -293,9 +288,7 @@ describe('<PreviewCard.Root /> detached triggers (browser)', () => {
       // Second cycle: once close lifecycle finishes, a fresh hover must honor openDelay.
       trigger1.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
       await expect.element(popup).toHaveAttribute('data-closed');
-      await expect
-        .poll(() => popup.element().hasAttribute('data-ending-style'))
-        .toBe(false);
+      await expect.poll(() => popup.element().hasAttribute('data-ending-style')).toBe(false);
 
       trigger1.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       expect(popup.element().hasAttribute('data-closed')).toBe(true);

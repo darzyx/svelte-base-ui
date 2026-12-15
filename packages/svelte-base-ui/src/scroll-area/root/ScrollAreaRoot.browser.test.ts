@@ -72,15 +72,11 @@ describe('<ScrollArea.Root /> (browser)', () => {
         await expect.poll(() => getByTestId('vertical-scrollbar').query()).not.toBeNull();
         const verticalScrollbar = getByTestId('vertical-scrollbar').element() as HTMLElement;
 
-        await expect
-          .poll(() => getComputedStyle(verticalScrollbar).visibility)
-          .toBe('visible');
+        await expect.poll(() => getComputedStyle(verticalScrollbar).visibility).toBe('visible');
 
         notifyResizeObserver();
 
-        await expect
-          .poll(() => getComputedStyle(verticalScrollbar).visibility)
-          .toBe('visible');
+        await expect.poll(() => getComputedStyle(verticalScrollbar).visibility).toBe('visible');
       });
     });
 
@@ -93,16 +89,12 @@ describe('<ScrollArea.Root /> (browser)', () => {
         const verticalScrollbar = getByTestId('vertical-scrollbar').element() as HTMLElement;
         const verticalThumb = getByTestId('vertical-thumb').element() as HTMLElement;
 
-        await expect
-          .poll(() => getComputedStyle(verticalScrollbar).visibility)
-          .toBe('visible');
+        await expect.poll(() => getComputedStyle(verticalScrollbar).visibility).toBe('visible');
         await expect.poll(() => getComputedStyle(verticalThumb).visibility).toBe('visible');
 
         notifyResizeObserver();
 
-        await expect
-          .poll(() => getComputedStyle(verticalScrollbar).visibility)
-          .toBe('visible');
+        await expect.poll(() => getComputedStyle(verticalScrollbar).visibility).toBe('visible');
         await expect.poll(() => getComputedStyle(verticalThumb).visibility).toBe('visible');
       });
     });

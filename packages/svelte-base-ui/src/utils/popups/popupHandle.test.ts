@@ -339,7 +339,11 @@ describe('concrete popup handles', () => {
     { component: 'Dialog', warningName: 'Dialog', createHandle: Dialog.createHandle },
     { component: 'Menu', warningName: 'Menu', createHandle: Menu.createHandle },
     { component: 'Popover', warningName: 'Popover', createHandle: Popover.createHandle },
-    { component: 'PreviewCard', warningName: 'PreviewCard', createHandle: PreviewCard.createHandle },
+    {
+      component: 'PreviewCard',
+      warningName: 'PreviewCard',
+      createHandle: PreviewCard.createHandle,
+    },
     { component: 'Tooltip', warningName: 'Tooltip', createHandle: Tooltip.createHandle },
   ])(
     '$component handle is closed and names itself in warnings while no root is attached',

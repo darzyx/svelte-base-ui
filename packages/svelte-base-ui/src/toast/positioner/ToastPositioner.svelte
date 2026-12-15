@@ -7,10 +7,7 @@
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
-  import {
-    setToastPositionerContext,
-    useToastProviderContext,
-  } from '../ToastContext.svelte.js';
+  import { setToastPositionerContext, useToastProviderContext } from '../ToastContext.svelte.js';
   import type { ToastPositionerProps, ToastPositionerState } from '../types.js';
 
   let {

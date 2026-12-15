@@ -5,11 +5,7 @@
   import type { ReturnFocusProp } from '../../../floating/types.js';
 
   interface Props {
-    scenario:
-      | 'exit-transition'
-      | 'dynamic-adjacent'
-      | 'modal-dialog-trap'
-      | 'no-outside-tabbable';
+    scenario: 'exit-transition' | 'dynamic-adjacent' | 'modal-dialog-trap' | 'no-outside-tabbable';
     component: 'Popover' | 'Menu';
     direction: 'forward' | 'backward';
     tabIndex?: number | undefined;
@@ -80,11 +76,7 @@
       <Menu.Trigger tabindex={tabIndex}>Toggle</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner>
-          <Menu.Popup
-            class={opts?.className}
-            data-testid="popup"
-            finalFocus={opts?.finalFocus}
-          >
+          <Menu.Popup class={opts?.className} data-testid="popup" finalFocus={opts?.finalFocus}>
             <Menu.Item data-testid="inside">Inside</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
@@ -95,11 +87,7 @@
       <Menu.Trigger tabindex={tabIndex}>Toggle</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner>
-          <Menu.Popup
-            class={opts?.className}
-            data-testid="popup"
-            finalFocus={opts?.finalFocus}
-          >
+          <Menu.Popup class={opts?.className} data-testid="popup" finalFocus={opts?.finalFocus}>
             <Menu.Item data-testid="inside">Inside</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>

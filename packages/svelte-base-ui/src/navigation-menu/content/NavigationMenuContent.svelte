@@ -56,7 +56,11 @@
 
   // Ensure the shared ref is updated when re-entering while still mounted
   $effect.pre(() => {
-    if (open && contentElement && untrack(() => root.currentContentRef.current) !== contentElement) {
+    if (
+      open &&
+      contentElement &&
+      untrack(() => root.currentContentRef.current) !== contentElement
+    ) {
       root.currentContentRef.current = contentElement;
     }
   });

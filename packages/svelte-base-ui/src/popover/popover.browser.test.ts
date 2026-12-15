@@ -47,7 +47,9 @@ describe('<Popover /> (browser)', () => {
     // Trigger close -> exit transition begins; positioner must NOT reset to opacity: 0 / top: 0 / left: 0
     await screen.getByTestId('close').click();
 
-    const closingPositioner = document.querySelector('[data-testid="positioner"]') as HTMLElement | null;
+    const closingPositioner = document.querySelector(
+      '[data-testid="positioner"]',
+    ) as HTMLElement | null;
     if (closingPositioner) {
       expect(closingPositioner.style.transform).toBe(openTransform);
       expect(closingPositioner.style.opacity).not.toBe('0');

@@ -181,12 +181,7 @@
   </div>
 {:else if scenario === 'remove-ref'}
   {#if !removed}
-    <button
-      bind:this={refEl}
-      {...refProps}
-      data-testid="reference"
-      aria-label="reference"
-    ></button>
+    <button bind:this={refEl} {...refProps} data-testid="reference" aria-label="reference"></button>
   {/if}
   {#if open}
     <FloatingPortal>
@@ -221,12 +216,7 @@
     </FloatingFocusManager>
   {/if}
 {:else if scenario === 'change-ref'}
-  <button
-    data-testid="first"
-    aria-label="first"
-    bind:this={firstRefEl}
-    {...refProps}
-  ></button>
+  <button data-testid="first" aria-label="first" bind:this={firstRefEl} {...refProps}></button>
   <button data-testid="second" aria-label="second" bind:this={secondRefEl}></button>
   {#if open}
     <FloatingFocusManager context={rootStore}>
@@ -257,7 +247,8 @@
   {#if open}
     <FloatingFocusManager context={rootStore} modal={false}>
       <div role="dialog" bind:this={floatingEl} data-testid="floating">
-        <button data-base-ui-click-trigger="" data-testid="nested-trigger" aria-label="nested"></button>
+        <button data-base-ui-click-trigger="" data-testid="nested-trigger" aria-label="nested"
+        ></button>
       </div>
     </FloatingFocusManager>
   {/if}

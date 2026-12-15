@@ -64,9 +64,7 @@ describe('<Toast.Viewport />', () => {
       );
 
       await user.click(close);
-      await waitFor(() =>
-        expect(iframeDocument.querySelector('[data-testid="root"]')).toBe(null),
-      );
+      await waitFor(() => expect(iframeDocument.querySelector('[data-testid="root"]')).toBe(null));
       expect(removeWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
         1,
       );

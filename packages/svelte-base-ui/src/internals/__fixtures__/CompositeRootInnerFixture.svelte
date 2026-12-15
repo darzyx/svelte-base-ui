@@ -46,9 +46,7 @@
     orientation: () => orientation,
     grid: () => grid,
     loopFocus: () => loopFocus,
-    onLoop: untrack(() => onLoop)
-      ? (e, p, n, els) => onLoop!(e, p, n, els)
-      : undefined,
+    onLoop: untrack(() => onLoop) ? (e, p, n, els) => onLoop!(e, p, n, els) : undefined,
     enableHomeAndEndKeys: () => enableHomeAndEndKeys,
     modifierKeys: () => modifierKeys,
     disabledIndices: () => disabledIndices,
@@ -58,7 +56,7 @@
   });
 </script>
 
-<div bind:this={rootEl} {...(root.props as Record<string, any>)}>
+<div bind:this={rootEl} {...root.props as Record<string, any>}>
   {#each items as spec (spec.id)}
     {#if spec.group}
       <div role="group">

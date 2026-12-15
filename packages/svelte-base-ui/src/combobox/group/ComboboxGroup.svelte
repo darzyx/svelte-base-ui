@@ -1,10 +1,7 @@
 <script lang="ts" generics="Item = any">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
-  import {
-    setComboboxGroupContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { setComboboxGroupContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxGroupProps } from '../types.js';
 
   let {

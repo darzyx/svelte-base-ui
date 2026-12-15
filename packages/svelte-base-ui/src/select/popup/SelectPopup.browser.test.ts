@@ -99,9 +99,7 @@ describe('<Select.Popup /> browser', () => {
     });
     await waitFor(() => {
       expect(
-        Math.abs(
-          trigger.getBoundingClientRect().right - positioner.getBoundingClientRect().right,
-        ),
+        Math.abs(trigger.getBoundingClientRect().right - positioner.getBoundingClientRect().right),
       ).toBeLessThan(1);
     });
   });

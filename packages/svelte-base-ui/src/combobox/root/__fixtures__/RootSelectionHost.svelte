@@ -32,7 +32,11 @@
   let controlledInput = $state('');
   let includeSelected = $state(true);
   const absentVisibleItems = $derived(
-    controlledInput ? ['apple'] : includeSelected ? ['apple', 'banana', 'cherry'] : ['apple', 'cherry'],
+    controlledInput
+      ? ['apple']
+      : includeSelected
+        ? ['apple', 'banana', 'cherry']
+        : ['apple', 'cherry'],
   );
 
   // State for external controlled value modes

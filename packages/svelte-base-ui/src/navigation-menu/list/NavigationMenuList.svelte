@@ -74,8 +74,7 @@
     const shouldStop =
       (root.orientation === 'horizontal' &&
         (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) ||
-      (root.orientation === 'vertical' &&
-        (event.key === 'ArrowUp' || event.key === 'ArrowDown'));
+      (root.orientation === 'vertical' && (event.key === 'ArrowUp' || event.key === 'ArrowDown'));
 
     if (shouldStop) {
       event.stopPropagation();

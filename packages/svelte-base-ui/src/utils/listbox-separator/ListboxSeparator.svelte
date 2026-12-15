@@ -6,7 +6,10 @@
     orientation: Orientation;
   }
 
-  export interface ListboxSeparatorProps extends BaseUIComponentProps<'div', ListboxSeparatorState> {
+  export interface ListboxSeparatorProps extends BaseUIComponentProps<
+    'div',
+    ListboxSeparatorState
+  > {
     /**
      * The orientation of the separator.
      * @default 'horizontal'

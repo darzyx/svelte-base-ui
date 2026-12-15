@@ -14,9 +14,11 @@ Displays a user's profile image with automatic fallback and optional loading del
 ```
 
 ## Parts
+
 - `Avatar.Root` (`<span>`)
 - `Avatar.Image` (`<img>`) — `onLoadingStatusChange`, `keepMounted`
 - `Avatar.Fallback` (`<span>`) — `delay` (ms, default `0`)
 
 ## Data Attributes
+
 - `Avatar.Image`: `data-starting-style`, `data-ending-style`, `data-loading` / `data-error` (with `keepMounted`)

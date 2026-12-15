@@ -2,12 +2,7 @@
   import { Progress } from '../../index.js';
 
   interface Props {
-    scenario:
-      | 'aria-full'
-      | 'composed'
-      | 'value-and-indicator'
-      | 'value-only'
-      | 'track-only';
+    scenario: 'aria-full' | 'composed' | 'value-and-indicator' | 'value-only' | 'track-only';
     value: number | null;
     min?: number;
     max?: number;

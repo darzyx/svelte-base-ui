@@ -6,7 +6,10 @@ export interface SeparatorState {
   orientation: Orientation;
 }
 
-export interface SeparatorProps
-  extends BaseUIComponentProps<'div', SeparatorState, HTMLDivElement> {
+export interface SeparatorProps extends BaseUIComponentProps<
+  'div',
+  SeparatorState,
+  HTMLDivElement
+> {
   orientation?: Orientation | undefined;
 }

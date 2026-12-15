@@ -177,12 +177,7 @@
   };
 
   const ownItemProps = $derived(
-    mergePropsN([
-      click().item,
-      dismiss().item,
-      listNavigation().item,
-      typeahead().item,
-    ]),
+    mergePropsN([click().item, dismiss().item, listNavigation().item, typeahead().item]),
   );
 
   setNestedMenuContext({

@@ -172,7 +172,9 @@ describe('useToastManager', () => {
       it('dismisses the toast after the specified timeout', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.add({ title: 'test', timeout: 1000 });
         await tick();
@@ -234,7 +236,9 @@ describe('useToastManager', () => {
         vi.useFakeTimers();
         const onCloseSpy = vi.fn();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         const id = manager.add({ title: 'test', onClose: onCloseSpy });
         await tick();
@@ -249,7 +253,9 @@ describe('useToastManager', () => {
         vi.useFakeTimers();
         const onCloseSpy = vi.fn();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.add({ title: 'test', timeout: 1000, onClose: onCloseSpy });
         await tick();
@@ -265,7 +271,9 @@ describe('useToastManager', () => {
         vi.useFakeTimers();
         const onRemoveSpy = vi.fn();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         const id = manager.add({ title: 'test', onRemove: onRemoveSpy });
         await tick();
@@ -281,7 +289,9 @@ describe('useToastManager', () => {
       it('applies correct ARIA attributes for high priority toasts', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.add({ title: 'high priority', priority: 'high' });
         await tick();
@@ -304,7 +314,10 @@ describe('useToastManager', () => {
     it('displays success state as description after promise resolves', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       manager.promise(
         new Promise((res) => {
@@ -323,7 +336,10 @@ describe('useToastManager', () => {
     it('displays error state as description after promise rejects', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       manager
         .promise(
@@ -344,7 +360,10 @@ describe('useToastManager', () => {
     it('passes data when success is a function', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       manager.promise(Promise.resolve('test success'), {
         loading: 'loading',
@@ -359,7 +378,10 @@ describe('useToastManager', () => {
     it('accepts a function that returns full options for the success state', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       manager.promise(Promise.resolve('everything'), {
         loading: 'loading',
@@ -386,7 +408,10 @@ describe('useToastManager', () => {
     it('passes data when error is a function', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       manager
         .promise(Promise.reject(new Error('test error')), {
@@ -404,7 +429,10 @@ describe('useToastManager', () => {
     it('supports custom options', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       let resolvePromise!: (v: string) => void;
       const pending = new Promise<string>((res) => {
@@ -426,7 +454,10 @@ describe('useToastManager', () => {
     it('does not reopen a dismissed promise toast when it resolves', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'promise',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       let resolvePromise!: (v: string) => void;
       const pending = new Promise<string>((res) => {
@@ -454,7 +485,10 @@ describe('useToastManager', () => {
       it('auto-dismisses success toast after default timeout when promise resolves', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.promise(
           new Promise((res) => {
@@ -475,7 +509,10 @@ describe('useToastManager', () => {
       it('auto-dismisses error toast after default timeout when promise rejects', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager
           .promise(
@@ -498,7 +535,10 @@ describe('useToastManager', () => {
       it('uses custom timeout from success options when promise resolves', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.promise(
           new Promise((res) => {
@@ -525,7 +565,10 @@ describe('useToastManager', () => {
       it('uses custom timeout from error options when promise rejects', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager
           .promise(
@@ -578,7 +621,10 @@ describe('useToastManager', () => {
       it('does not inherit a loading timeout when success does not specify one', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.promise(
           new Promise((res) => {
@@ -603,7 +649,10 @@ describe('useToastManager', () => {
       it('does not auto-dismiss when timeout is set to 0', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.promise(
           new Promise((res) => {
@@ -627,7 +676,10 @@ describe('useToastManager', () => {
       it('pauses timers when hovering over toast', async () => {
         vi.useFakeTimers();
         let manager!: UseToastManagerReturn<any>;
-        render(ToastUseManagerHost, { listMode: 'promise', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+        render(ToastUseManagerHost, {
+          listMode: 'promise',
+          onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+        });
 
         manager.promise(
           new Promise((res) => {
@@ -665,7 +717,10 @@ describe('useToastManager', () => {
     it('updates the toast', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'title-only', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'title-only',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       const id = manager.add({ title: 'test' });
       await tick();
@@ -696,7 +751,10 @@ describe('useToastManager', () => {
     it('auto-dismisses when timeout changes from 0 to a positive value', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'title-only', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'title-only',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       const id = manager.add({ title: 'test', timeout: 0 });
       await tick();
@@ -710,7 +768,10 @@ describe('useToastManager', () => {
     it('schedules a timer when updating a loading toast to a non-loading type', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'title-only', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'title-only',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       const id = manager.add({ title: 'loading', type: 'loading' });
       await tick();
@@ -729,7 +790,10 @@ describe('useToastManager', () => {
     it('closes a toast', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'title-only', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'title-only',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       const id = manager.add({ title: 'test' });
       await tick();
@@ -743,7 +807,10 @@ describe('useToastManager', () => {
     it('closes all toasts', async () => {
       vi.useFakeTimers();
       let manager!: UseToastManagerReturn<any>;
-      render(ToastUseManagerHost, { listMode: 'title-only', onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      render(ToastUseManagerHost, {
+        listMode: 'title-only',
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
 
       for (let i = 0; i < 5; i += 1) {
         manager.add({ title: 'test' });
@@ -766,7 +833,10 @@ describe('useToastManager', () => {
         onManager: (m: UseToastManagerReturn<any>) => (manager = m),
       });
 
-      await rerender({ timeout: 1000, onManager: (m: UseToastManagerReturn<any>) => (manager = m) });
+      await rerender({
+        timeout: 1000,
+        onManager: (m: UseToastManagerReturn<any>) => (manager = m),
+      });
       await tick();
 
       manager.add({ title: 'test' });

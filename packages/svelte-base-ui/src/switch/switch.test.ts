@@ -112,7 +112,10 @@ describe('<Switch.Root />', () => {
     });
 
     it('locks state and keeps hidden input synced when using a Svelte 5 function binding', async () => {
-      const { getByRole } = render(SwitchTestHost, { useFunctionBindingLock: true, name: 'locked' });
+      const { getByRole } = render(SwitchTestHost, {
+        useFunctionBindingLock: true,
+        name: 'locked',
+      });
       const switchEl = getByRole('switch');
       const input = getByRole('checkbox', { hidden: true }) as HTMLInputElement;
 

@@ -8,9 +8,7 @@ type PropsOf<T extends ElementTagName | PropsRecord> = T extends ElementTagName
   ? ElementPropsOf<T>
   : T;
 type InputProps<T extends ElementTagName | PropsRecord> =
-  | PropsOf<T>
-  | ((otherProps: PropsOf<T>) => PropsOf<T>)
-  | undefined;
+  PropsOf<T> | ((otherProps: PropsOf<T>) => PropsOf<T>) | undefined;
 
 const EMPTY_PROPS: PropsRecord = {};
 

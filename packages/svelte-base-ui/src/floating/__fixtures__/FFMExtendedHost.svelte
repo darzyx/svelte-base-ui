@@ -129,9 +129,7 @@
       scenario === 'untrapped-combobox' ||
       scenario === 'last-connected',
   );
-  const needsHover = $derived(
-    scenario === 'hover-no-return' || scenario === 'hover-aria-hidden',
-  );
+  const needsHover = $derived(scenario === 'hover-no-return' || scenario === 'hover-aria-hidden');
 
   const click = createClick(rootStore, { enabled: () => needsClick });
   const dismiss = createDismiss(rootStore, { enabled: () => needsDismiss });
@@ -152,7 +150,8 @@
 </script>
 
 {#if scenario === 'disabled-true-to-false'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = !open)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = !open)}
+  ></button>
   <button data-testid="toggle" aria-label="toggle" onclick={() => (disabled = !disabled)}></button>
   {#if open}
     <FloatingFocusManager context={rootStore} {disabled}>
@@ -183,7 +182,8 @@
   </FloatingFocusManager>
   <button data-testid="after" aria-label="after"></button>
 {:else if scenario === 'return-resolver-true'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   <button data-testid="close" aria-label="close" onclick={() => (open = false)}></button>
   {#if open}
     <FloatingFocusManager context={rootStore} returnFocus={() => true}>
@@ -193,7 +193,8 @@
     </FloatingFocusManager>
   {/if}
 {:else if scenario === 'explicit-return'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   <button data-testid="close" aria-label="close" onclick={() => (open = false)}></button>
   {#if open}
     <FloatingFocusManager context={rootStore} {explicitReturnFocus} modal={false}>
@@ -227,7 +228,8 @@
 {:else if scenario === 'reopen-on-close'}
   <span data-testid="open-state">{String(open)}</span>
   <button data-testid="reference" aria-label="ref" bind:this={refEl} {...refProps}></button>
-  <button data-testid="reopen-on-close" aria-label="reopen" onclick={() => (reopenOnClose = true)}></button>
+  <button data-testid="reopen-on-close" aria-label="reopen" onclick={() => (reopenOnClose = true)}
+  ></button>
   <FloatingPortal>
     <FloatingFocusManager context={rootStore} disabled={!open}>
       <div bind:this={floatingEl} {...floatProps}>
@@ -250,7 +252,8 @@
 {:else if scenario === 'portal-non-modal'}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <span tabindex={0} data-testid="first"></span>
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   <FloatingPortal>
     {#if open}
       <FloatingFocusManager context={rootStore} modal={false}>
@@ -265,7 +268,8 @@
   <span tabindex={0} data-testid="last"></span>
 {:else if scenario === 'portal-siblings'}
   <div data-testid="reference-wrapper">
-    <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+    <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+    ></button>
     <span data-testid="reference-sibling-1"></span>
     <span data-testid="reference-sibling-2"></span>
   </div>
@@ -280,7 +284,8 @@
     {/if}
   </FloatingPortal>
 {:else if scenario === 'portal-aria-owns' || scenario === 'portal-owner-role'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   <FloatingPortal portalOwnerRole={scenario === 'portal-owner-role' ? 'group' : undefined}>
     {#if open}
       <FloatingFocusManager context={rootStore} modal={false}>
@@ -345,7 +350,8 @@
   {/if}
   <button>outside</button>
 {:else if scenario === 'last-connected'}
-  <button bind:this={refEl} data-testid="parent-reference" aria-label="parent" {...refProps}></button>
+  <button bind:this={refEl} data-testid="parent-reference" aria-label="parent" {...refProps}
+  ></button>
   {#if open}
     <FloatingFocusManager context={rootStore}>
       <div bind:this={floatingEl} {...floatProps}>
@@ -425,7 +431,8 @@
     <button>outside</button>
   {/if}
 {:else if scenario === 'tabindex-no-focusable'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   {#if open}
     <FloatingFocusManager context={rootStore} initialFocus={false} modal={false}>
       <div bind:this={floatingEl} data-testid="floating" role="dialog"></div>
@@ -441,9 +448,7 @@
     </div>
   </FloatingFocusManager>
 {:else if scenario === 'tabindex-listbox'}
-  <button data-testid="reference" bind:this={refEl} {...refProps}>
-    ref
-  </button>
+  <button data-testid="reference" bind:this={refEl} {...refProps}> ref </button>
   {#if open}
     <FloatingFocusManager context={rootStore} initialFocus={false} modal={false}>
       <div
@@ -459,7 +464,8 @@
     </FloatingFocusManager>
   {/if}
 {:else if scenario === 'tabindex-manual'}
-  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}></button>
+  <button data-testid="reference" aria-label="ref" bind:this={refEl} onclick={() => (open = true)}
+  ></button>
   {#if open}
     <FloatingFocusManager context={rootStore} modal={false}>
       <div bind:this={floatingEl} data-testid="floating" role="dialog"></div>

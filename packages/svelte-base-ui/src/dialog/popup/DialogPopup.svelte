@@ -51,9 +51,7 @@
   });
 
   const resolvedInitialFocus = $derived(
-    initialFocus === undefined
-      ? createDefaultInitialFocus(() => popupElement)
-      : initialFocus,
+    initialFocus === undefined ? createDefaultInitialFocus(() => popupElement) : initialFocus,
   );
 
   const popupAttachment: Attachment<HTMLElement> = (node) => {

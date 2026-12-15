@@ -9,14 +9,8 @@
   import { ownerDocument } from '../../utils/owner.js';
   import { isVirtualClick } from '../../floating/utils/event.js';
   import { useDialogRootContext } from '../../dialog/root/DialogRootContext.svelte.js';
-  import {
-    useDrawerProviderContext,
-    useDrawerRootContext,
-  } from '../DrawerContext.svelte.js';
-  import {
-    createSwipeDismiss,
-    getDisplacement,
-  } from '../utils/createSwipeDismiss.svelte.js';
+  import { useDrawerProviderContext, useDrawerRootContext } from '../DrawerContext.svelte.js';
+  import { createSwipeDismiss, getDisplacement } from '../utils/createSwipeDismiss.svelte.js';
   import { getElementTransform } from '../utils/getElementTransform.js';
   import {
     DRAWER_HEIGHT_VAR,

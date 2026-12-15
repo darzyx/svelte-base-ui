@@ -3,10 +3,7 @@
   import { Render } from '../use-render/index.js';
   import { createGenericEventDetails } from '../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../internals/reasons.js';
-  import {
-    setFormContext,
-    type FormFieldRegistration,
-  } from '../internals/form-context/index.js';
+  import { setFormContext, type FormFieldRegistration } from '../internals/form-context/index.js';
   import type { BaseUIEvent } from '../types/index.js';
   import type { FormProps, FormState } from './types.js';
 
@@ -27,9 +24,7 @@
   const elementRef: { current: HTMLFormElement | null } = { current: null };
   let submitCount = $state(0);
   let submittedPendingFocus = false;
-  let errors = $state<Record<string, string | string[]> | undefined>(
-    untrack(() => externalErrors),
-  );
+  let errors = $state<Record<string, string | string[]> | undefined>(untrack(() => externalErrors));
 
   // Sync externalErrors when parent updates it
   let prevExternalErrors = untrack(() => externalErrors);

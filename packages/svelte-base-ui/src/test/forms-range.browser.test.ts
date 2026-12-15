@@ -58,7 +58,12 @@ describe('Forms & Range Controls — Real Browser Parity', () => {
   });
 
   it('Slider multi-thumb picks the closer thumb on track click in real layout', async () => {
-    const screen = await render(SliderDeepHost, { defaultValue: [20, 80], min: 0, max: 100, step: 1 });
+    const screen = await render(SliderDeepHost, {
+      defaultValue: [20, 80],
+      min: 0,
+      max: 100,
+      step: 1,
+    });
     const track = screen.getByTestId('slider-track').element() as HTMLElement;
     const input0 = screen
       .getByTestId('thumb-0')

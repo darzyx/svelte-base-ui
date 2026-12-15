@@ -12,10 +12,7 @@
   import { error } from '../../utils/log.js';
   import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext.svelte.js';
   import { useDialogRootContext } from '../../dialog/root/DialogRootContext.svelte.js';
-  import {
-    useDrawerRootContext,
-    useDrawerViewportContext,
-  } from '../DrawerContext.svelte.js';
+  import { useDrawerRootContext, useDrawerViewportContext } from '../DrawerContext.svelte.js';
   import {
     createDrawerSnapPoints,
     getSnapPointSwipeMovement,
@@ -324,8 +321,8 @@
   const shouldApplySnapPoints = $derived(
     Boolean(
       snapPointsState.snapPoints &&
-        snapPointsState.snapPoints.length > 0 &&
-        (drawer.swipeDirection === 'down' || drawer.swipeDirection === 'up'),
+      snapPointsState.snapPoints.length > 0 &&
+      (drawer.swipeDirection === 'down' || drawer.swipeDirection === 'up'),
     ),
   );
 

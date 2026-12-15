@@ -1,8 +1,5 @@
 <script lang="ts" generics="Item = any">
-  import {
-    useComboboxGroupContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { useComboboxGroupContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxCollectionProps } from '../types.js';
 
   let { item: itemSnippet, children }: ComboboxCollectionProps<Item> = $props();

@@ -455,13 +455,7 @@
     </Combobox.Portal>
   </Combobox.Root>
 {:else if mode === 'multiple-outside'}
-  <Combobox.Root
-    {multiple}
-    {defaultOpen}
-    {onValueChange}
-    {onOpenChange}
-    {onInputValueChange}
-  >
+  <Combobox.Root {multiple} {defaultOpen} {onValueChange} {onOpenChange} {onInputValueChange}>
     <Combobox.Input data-testid="input" />
     <Combobox.Portal>
       <Combobox.Positioner>
@@ -476,14 +470,7 @@
     </Combobox.Portal>
   </Combobox.Root>
 {:else if mode === 'multiple-inside'}
-  <Combobox.Root
-    multiple
-    {items}
-    {defaultOpen}
-    {onValueChange}
-    {onOpenChange}
-    {onInputValueChange}
-  >
+  <Combobox.Root multiple {items} {defaultOpen} {onValueChange} {onOpenChange} {onInputValueChange}>
     <Combobox.Trigger data-testid="trigger">
       <Combobox.Value />
     </Combobox.Trigger>

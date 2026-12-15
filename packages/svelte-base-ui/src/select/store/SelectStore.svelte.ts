@@ -478,9 +478,7 @@ export class SelectStore {
       const current = Array.isArray(this.value) ? this.value : [];
       const exists = selectedValueIncludes(current, itemValue, comparer);
       // Always reassign a fresh array (never mutate $state proxy in place)
-      nextValue = exists
-        ? removeItem(current, itemValue, comparer)
-        : [...current, itemValue];
+      nextValue = exists ? removeItem(current, itemValue, comparer) : [...current, itemValue];
     } else {
       nextValue = itemValue;
     }
@@ -734,7 +732,11 @@ export class SelectStore {
     const selected = items.find((e) => !e.isDisabled() && this.isSelected(e.getValue()));
     if (selected) {
       // Do not scrollIntoView when aligned positioning owns scrollTop
-      this.setHighlightedElement(selected.element, focus, focus && !this.alignItemWithTriggerActive);
+      this.setHighlightedElement(
+        selected.element,
+        focus,
+        focus && !this.alignItemWithTriggerActive,
+      );
       return;
     }
 

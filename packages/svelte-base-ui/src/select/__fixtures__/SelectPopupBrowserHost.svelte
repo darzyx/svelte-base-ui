@@ -156,9 +156,7 @@
         <Select.Trigger
           style="width: 160px; display: flex; justify-content: flex-start; padding-inline-start: 12px; padding-inline-end: 28px;"
         >
-          <Select.Value data-testid="value">
-            With longer label
-          </Select.Value>
+          <Select.Value data-testid="value">With longer label</Select.Value>
         </Select.Trigger>
         <Select.Portal>
           <Select.Positioner data-testid="positioner">
@@ -187,9 +185,7 @@
         <Select.Trigger
           style="width: 160px; display: flex; justify-content: flex-start; padding-inline-start: 12px; padding-inline-end: 28px;"
         >
-          <Select.Value data-testid="value">
-            With longer label
-          </Select.Value>
+          <Select.Value data-testid="value">With longer label</Select.Value>
         </Select.Trigger>
         <Select.Portal>
           <Select.Positioner data-testid="positioner">
@@ -220,9 +216,7 @@
         <Select.Trigger
           style="width: 160px; display: flex; justify-content: flex-end; padding-inline-start: 28px; padding-inline-end: 12px;"
         >
-          <Select.Value data-testid="value">
-            With longer label
-          </Select.Value>
+          <Select.Value data-testid="value">With longer label</Select.Value>
         </Select.Trigger>
         <Select.Portal>
           <Select.Positioner data-testid="positioner">
@@ -279,7 +273,9 @@
           <Select.Popup style="width: 220px; max-height: none;">
             <Select.List style="padding-block: 4px; overflow-y: auto;">
               <Select.Group>
-                <Select.GroupLabel style="padding: 8px 16px 4px 30px; font-size: 11px; line-height: 16px;">
+                <Select.GroupLabel
+                  style="padding: 8px 16px 4px 30px; font-size: 11px; line-height: 16px;"
+                >
                   Fruits
                 </Select.GroupLabel>
                 <Select.Item value="apple" style={itemStyle}>

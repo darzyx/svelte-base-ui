@@ -71,11 +71,13 @@ export {
   type CreateListNavigationOptions,
   type ListNavigationOrientation,
 } from './interactions/createListNavigation.svelte.js';
+export { gridNavigation, type ListGridNavigator } from './interactions/gridNavigation.js';
 export {
-  gridNavigation,
-  type ListGridNavigator,
-} from './interactions/gridNavigation.js';
-export { getDelay, getRestMs, isClickLikeOpenEvent, isHoverOpenEvent } from './interactions/hoverShared.js';
+  getDelay,
+  getRestMs,
+  isClickLikeOpenEvent,
+  isHoverOpenEvent,
+} from './interactions/hoverShared.js';
 export {
   ACTIVE_KEY,
   ARROW_DOWN,

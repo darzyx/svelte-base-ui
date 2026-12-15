@@ -7,8 +7,10 @@ export type { SwitchRootState };
 export type SwitchRootChangeEventReason = typeof REASONS.none;
 export type SwitchRootChangeEventDetails = BaseUIChangeEventDetails<SwitchRootChangeEventReason>;
 
-export interface SwitchRootProps
-  extends Omit<BaseUIComponentProps<'span', SwitchRootState, HTMLElement>, 'onchange'> {
+export interface SwitchRootProps extends Omit<
+  BaseUIComponentProps<'span', SwitchRootState, HTMLElement>,
+  'onchange'
+> {
   id?: string | undefined;
   checked?: boolean | undefined;
   defaultChecked?: boolean | undefined;
@@ -18,8 +20,7 @@ export interface SwitchRootProps
   form?: string | undefined;
   nativeButton?: boolean | undefined;
   onCheckedChange?:
-    | ((checked: boolean, eventDetails: SwitchRootChangeEventDetails) => void)
-    | undefined;
+    ((checked: boolean, eventDetails: SwitchRootChangeEventDetails) => void) | undefined;
   readOnly?: boolean | undefined;
   required?: boolean | undefined;
   value?: string | undefined;
@@ -28,5 +29,8 @@ export interface SwitchRootProps
 
 export type SwitchThumbState = SwitchRootState;
 
-export interface SwitchThumbProps
-  extends BaseUIComponentProps<'span', SwitchThumbState, HTMLSpanElement> {}
+export interface SwitchThumbProps extends BaseUIComponentProps<
+  'span',
+  SwitchThumbState,
+  HTMLSpanElement
+> {}

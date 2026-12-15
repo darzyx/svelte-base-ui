@@ -105,7 +105,9 @@
     fieldName?: string;
     fieldInvalid?: boolean;
     fieldValidationMode?: 'onSubmit' | 'onBlur' | 'onChange';
-    fieldValidate?: (value: unknown) => string | string[] | null | Promise<string | string[] | null>;
+    fieldValidate?: (
+      value: unknown,
+    ) => string | string[] | null | Promise<string | string[] | null>;
     formErrors?: Record<string, string | string[]>;
     staticItems?: Array<string | { value: string; label: string }>;
     listStyle?: string;
@@ -133,11 +135,7 @@
     <button type="button">after</button>
   </Autocomplete.Root>
 {:else if scenario === 'input-inside-popup'}
-  <Autocomplete.Root
-    items={['alpha', 'alpine', 'beta']}
-    {autoHighlight}
-    {onValueChange}
-  >
+  <Autocomplete.Root items={['alpha', 'alpine', 'beta']} {autoHighlight} {onValueChange}>
     <Autocomplete.Trigger data-testid="trigger">
       <Autocomplete.Value />
     </Autocomplete.Trigger>
@@ -356,11 +354,7 @@
 {:else if scenario === 'submit-form-field'}
   <form onsubmit={onSubmit}>
     <Field.Root name={fieldName ?? 'q'}>
-      <Autocomplete.Root
-        items={items ?? ['alpha', 'alpine']}
-        {autoHighlight}
-        {submitOnItemClick}
-      >
+      <Autocomplete.Root items={items ?? ['alpha', 'alpine']} {autoHighlight} {submitOnItemClick}>
         <Autocomplete.Input />
         <Autocomplete.Portal>
           <Autocomplete.Positioner>
@@ -394,12 +388,7 @@
   <Switch.Root aria-label="Unrelated switch" />
 {:else if scenario === 'submit-external-form'}
   <form id="external-form" onsubmit={onSubmit}></form>
-  <Autocomplete.Root
-    items={['alpha', 'alpine']}
-    name="q"
-    form="external-form"
-    submitOnItemClick
-  >
+  <Autocomplete.Root items={['alpha', 'alpine']} name="q" form="external-form" submitOnItemClick>
     <Autocomplete.Input />
     <Autocomplete.Portal>
       <Autocomplete.Positioner>
@@ -549,11 +538,7 @@
 {:else if scenario === 'form-items-submit'}
   <Form onsubmit={onSubmit}>
     <Field.Root name={fieldName ?? 'search'}>
-      <Autocomplete.Root
-        items={items ?? ['alpha', 'beta']}
-        {openOnInputClick}
-        {submitOnItemClick}
-      >
+      <Autocomplete.Root items={items ?? ['alpha', 'beta']} {openOnInputClick} {submitOnItemClick}>
         <Autocomplete.Input />
         <Autocomplete.Portal>
           <Autocomplete.Positioner>
@@ -590,7 +575,9 @@
     </Field.Root>
   </Form>
 {:else if scenario === 'object-label'}
-  <Autocomplete.Root items={[{ label: 'United States' }, { label: 'Canada' }, { label: 'Australia' }]}>
+  <Autocomplete.Root
+    items={[{ label: 'United States' }, { label: 'Canada' }, { label: 'Australia' }]}
+  >
     <Autocomplete.Input data-testid="input" />
     <Autocomplete.Portal>
       <Autocomplete.Positioner>
@@ -623,7 +610,9 @@
     </Autocomplete.Portal>
   </Autocomplete.Root>
 {:else if scenario === 'object-value'}
-  <Autocomplete.Root items={[{ value: 'United States' }, { value: 'Canada' }, { value: 'Australia' }]}>
+  <Autocomplete.Root
+    items={[{ value: 'United States' }, { value: 'Canada' }, { value: 'Australia' }]}
+  >
     <Autocomplete.Input data-testid="input" />
     <Autocomplete.Portal>
       <Autocomplete.Positioner>
@@ -658,7 +647,11 @@
       <button type="submit">submit</button>
     </Form>
   {:else}
-    <Field.Root invalid={fieldInvalid} validationMode={fieldValidationMode} validate={fieldValidate}>
+    <Field.Root
+      invalid={fieldInvalid}
+      validationMode={fieldValidationMode}
+      validate={fieldValidate}
+    >
       <Autocomplete.Root {required} {defaultValue}>
         <Autocomplete.Input data-testid="input" />
         <Autocomplete.Portal>

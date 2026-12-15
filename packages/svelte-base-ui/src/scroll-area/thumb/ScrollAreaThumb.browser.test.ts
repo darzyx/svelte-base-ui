@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import ScrollAreaThumbHost from './__fixtures__/ScrollAreaThumbHost.svelte';
 
-function dispatchPointer(
-  target: Element,
-  type: string,
-  init: PointerEventInit = {},
-): PointerEvent {
+function dispatchPointer(target: Element, type: string, init: PointerEventInit = {}): PointerEvent {
   const event = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,

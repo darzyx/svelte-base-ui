@@ -28,10 +28,9 @@ export type SelectRootChangeEventReason =
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
-export type SelectRootChangeEventDetails =
-  BaseUIChangeEventDetails<SelectRootChangeEventReason> & {
-    preventUnmountOnClose: () => void;
-  };
+export type SelectRootChangeEventDetails = BaseUIChangeEventDetails<SelectRootChangeEventReason> & {
+  preventUnmountOnClose: () => void;
+};
 
 export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails;
 
@@ -60,7 +59,8 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
     | undefined;
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
-  onOpenChange?: ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void) | undefined;
+  onOpenChange?:
+    ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   multiple?: Multiple | undefined;
   items?: SelectItemsProp | undefined;
@@ -80,10 +80,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
   children?: Snippet | undefined;
 }
 
-export interface SelectLabelProps extends Omit<
-  BaseUIComponentProps<'div', FieldRootState>,
-  'id'
-> {
+export interface SelectLabelProps extends Omit<BaseUIComponentProps<'div', FieldRootState>, 'id'> {
   children?: Snippet | undefined;
 }
 

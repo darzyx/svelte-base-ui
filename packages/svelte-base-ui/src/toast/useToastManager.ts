@@ -13,8 +13,7 @@ export interface UseToastManagerReturn<Data extends object = any> {
   update: <T extends Data = Data>(
     id: string,
     updates:
-      | ToastManagerUpdateOptions<T>
-      | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
+      ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
   promise: <Value, T extends Data = Data>(
     promiseValue: Promise<Value>,

@@ -87,7 +87,8 @@
     {/if}
   {:else if Array.isArray(store.value)}
     {#each resolvedMultipleLabels as label, idx (idx)}
-      {#if idx > 0}{VALUE_SEPARATOR}{/if}{#if isSnippet(label)}{@render label()}{:else}{label ?? ''}{/if}
+      {#if idx > 0}{VALUE_SEPARATOR}{/if}{#if isSnippet(label)}{@render label()}{:else}{label ??
+          ''}{/if}
     {/each}
   {:else if isSnippet(resolvedSingleLabel)}
     {@render resolvedSingleLabel()}

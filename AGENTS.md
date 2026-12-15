@@ -18,6 +18,7 @@ Build a production-ready Svelte 5 library that users can adopt immediately—mat
 8. **Outcomes over dogma.** Earlier decisions—whether from a maintainer's prompt, a prior plan, an upstream convention, or an initial API draft—are hypotheses, not sacred rules. If implementation experience, TypeScript ergonomics, real-browser testing, or peer review reveals a clearly better design, challenge it and pivot coherently across the entire library.
 
 ### Tie-Breaker: Parity vs. Improvement
+
 - **Behavior** matches upstream `mui/base-ui@v1.9.0` by default.
 - **API divergence** is allowed only for genuine Svelte 5 idioms (and must be documented in `docs/DIFFERENCES.md`).
 - **Behavior divergence** is allowed only when fixing a confirmed upstream bug—each accompanied by a regression test and an entry in `docs/DIFFERENCES.md`.

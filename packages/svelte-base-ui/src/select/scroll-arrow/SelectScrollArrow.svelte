@@ -6,15 +6,8 @@
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
-  import {
-    getMaxScrollOffset,
-    normalizeScrollOffset,
-    SCROLL_EDGE_TOLERANCE_PX,
-  } from '../utils.js';
-  import {
-    useSelectPositionerContext,
-    useSelectRootContext,
-  } from '../SelectContext.svelte.js';
+  import { getMaxScrollOffset, normalizeScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../utils.js';
+  import { useSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectScrollArrowProps, SelectScrollArrowState } from '../types.js';
 
   function getTargetScrollTop(

@@ -8,12 +8,7 @@
   import { Tooltip } from '../../tooltip/index.js';
 
   export type PositionerConformanceKind =
-    | 'popover'
-    | 'tooltip'
-    | 'preview-card'
-    | 'menu'
-    | 'select'
-    | 'combobox';
+    'popover' | 'tooltip' | 'preview-card' | 'menu' | 'select' | 'combobox';
 
   let {
     kind,
@@ -106,7 +101,11 @@
           <Select.Value placeholder="T" />
         </Select.Trigger>
         <Select.Portal>
-          <Select.Positioner alignItemWithTrigger={false} data-testid="positioner" {...positionerProps}>
+          <Select.Positioner
+            alignItemWithTrigger={false}
+            data-testid="positioner"
+            {...positionerProps}
+          >
             <Select.Popup style={popupStyle}>
               <Select.Item value="a">P</Select.Item>
             </Select.Popup>

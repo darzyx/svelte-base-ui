@@ -58,9 +58,4 @@
   });
 </script>
 
-<span
-  {@attach dismissAttachment}
-  {...buttonProps}
-  aria-label="Dismiss"
-  style={dismissStyle}
-></span>
+<span {@attach dismissAttachment} {...buttonProps} aria-label="Dismiss" style={dismissStyle}></span>

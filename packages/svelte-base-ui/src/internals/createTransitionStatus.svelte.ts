@@ -23,9 +23,7 @@ export function createTransitionStatus(
   const initialOpen = untrack(getOpen);
   const initialIdle = untrack(getEnableIdleState);
 
-  let transitionStatus = $state<TransitionStatus>(
-    initialOpen && initialIdle ? 'idle' : undefined,
-  );
+  let transitionStatus = $state<TransitionStatus>(initialOpen && initialIdle ? 'idle' : undefined);
   let mounted = $state<boolean>(initialOpen && !animateInitialOpen);
 
   $effect.pre(() => {

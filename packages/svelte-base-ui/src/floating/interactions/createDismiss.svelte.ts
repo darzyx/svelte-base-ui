@@ -40,9 +40,7 @@ export interface CreateDismissOptions {
   outsidePress?: () => boolean | ((event: MouseEvent | TouchEvent) => boolean);
   outsidePressEvent?: () => OutsidePressEventOption;
   bubbles?: () =>
-    | boolean
-    | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined }
-    | undefined;
+    boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined } | undefined;
   externalTree?: FloatingTreeStore | undefined;
 }
 
@@ -131,7 +129,9 @@ export function createDismiss(
     );
   }
 
-  function closeOnReferencePress(event: MouseEvent | PointerEvent | TouchEvent | KeyboardEvent): void {
+  function closeOnReferencePress(
+    event: MouseEvent | PointerEvent | TouchEvent | KeyboardEvent,
+  ): void {
     if (!(options.referencePress?.() ?? false)) {
       return;
     }
@@ -693,6 +693,5 @@ export function createDismiss(
     ontouchmovecapture: markInsideReactTree,
   };
 
-  return () =>
-    (options.enabled?.() ?? true) ? { reference, floating, trigger: reference } : {};
+  return () => ((options.enabled?.() ?? true) ? { reference, floating, trigger: reference } : {});
 }

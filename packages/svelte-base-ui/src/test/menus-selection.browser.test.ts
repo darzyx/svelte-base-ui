@@ -39,7 +39,9 @@ describe('Menus & Selection Engines — Real Browser Parity', () => {
     await expect.poll(() => document.querySelector('[data-testid="cb-popup"]')).not.toBeNull();
 
     await userEvent.click(screen.getByTestId('cb-opt-Cherry'));
-    await expect.poll(() => document.querySelector('[data-testid="cb-chip-Cherry"]')).not.toBeNull();
+    await expect
+      .poll(() => document.querySelector('[data-testid="cb-chip-Cherry"]'))
+      .not.toBeNull();
     // Popup stays open in multiple mode
     expect(document.querySelector('[data-testid="cb-popup"]')).not.toBeNull();
 
@@ -80,8 +82,6 @@ describe('Menus & Selection Engines — Real Browser Parity', () => {
     await expect.poll(() => document.querySelector('[data-testid="nm-link-guide"]')).not.toBeNull();
 
     const popup = document.querySelector('[data-testid="nm-popup"]') as HTMLElement;
-    await expect
-      .poll(() => popup.style.getPropertyValue('--popup-width'))
-      .toBe('auto');
+    await expect.poll(() => popup.style.getPropertyValue('--popup-width')).toBe('auto');
   });
 });

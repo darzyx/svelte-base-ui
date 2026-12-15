@@ -98,7 +98,9 @@ describe('inlineRect', () => {
       current: { x: 1, y: 1, lineIndex: 0, element: trigger },
     };
 
-    getInlineRectTriggerProps(coordsRef, () => false).onmousemove?.(createMouseEvent(trigger, 5, 5));
+    getInlineRectTriggerProps(coordsRef, () => false).onmousemove?.(
+      createMouseEvent(trigger, 5, 5),
+    );
 
     expect(coordsRef.current).toBeUndefined();
   });
@@ -110,7 +112,9 @@ describe('inlineRect', () => {
     ]);
     const coordsRef: { current: InlineRectCoords | undefined } = { current: undefined };
 
-    getInlineRectTriggerProps(coordsRef, () => false).onmousemove?.(createMouseEvent(trigger, 5, 25));
+    getInlineRectTriggerProps(coordsRef, () => false).onmousemove?.(
+      createMouseEvent(trigger, 5, 25),
+    );
 
     expect(coordsRef.current).toEqual({ x: 5, y: 25, lineIndex: 1, element: trigger });
   });
@@ -124,7 +128,9 @@ describe('inlineRect', () => {
       current: { x: 1, y: 1, lineIndex: 0, element: trigger },
     };
 
-    getInlineRectTriggerProps(coordsRef, () => true).onmousemove?.(createMouseEvent(trigger, 5, 25));
+    getInlineRectTriggerProps(coordsRef, () => true).onmousemove?.(
+      createMouseEvent(trigger, 5, 25),
+    );
 
     expect(coordsRef.current).toEqual({ x: 1, y: 1, lineIndex: 0, element: trigger });
   });
@@ -138,7 +144,9 @@ describe('inlineRect', () => {
       current: { x: 1, y: 1, lineIndex: 0, element: trigger },
     };
 
-    getInlineRectTriggerProps(coordsRef, () => true).onmouseenter?.(createMouseEvent(trigger, 5, 25));
+    getInlineRectTriggerProps(coordsRef, () => true).onmouseenter?.(
+      createMouseEvent(trigger, 5, 25),
+    );
 
     expect(coordsRef.current).toEqual({ x: 1, y: 1, lineIndex: 0, element: trigger });
   });
@@ -195,7 +203,9 @@ describe('inlineRect', () => {
     const trigger = createTrigger(() => rects);
     const coordsRef: { current: InlineRectCoords | undefined } = { current: undefined };
 
-    getInlineRectTriggerProps(coordsRef, () => false).onmouseenter?.(createMouseEvent(trigger, 100, 5));
+    getInlineRectTriggerProps(coordsRef, () => false).onmouseenter?.(
+      createMouseEvent(trigger, 100, 5),
+    );
 
     rects = [
       { left: 80, top: 100, right: 120, bottom: 110, width: 40, height: 10 },

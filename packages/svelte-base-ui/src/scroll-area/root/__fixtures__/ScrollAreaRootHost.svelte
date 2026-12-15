@@ -57,9 +57,7 @@
   <div style="display: {visible ? 'block' : 'none'};">
     <ScrollArea.Root style="width: {VIEWPORT_SIZE}px; height: {VIEWPORT_SIZE}px;">
       <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
-        <div
-          style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"
-        ></div>
+        <div style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"></div>
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar orientation="vertical" style="display: flex;">
         <ScrollArea.Thumb data-testid="vertical-thumb" style="padding-block: 8px;" />
@@ -111,11 +109,7 @@
     <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
       <div style="width: {shrinkSize}px; height: {shrinkSize}px;"></div>
     </ScrollArea.Viewport>
-    <ScrollArea.Scrollbar
-      orientation="vertical"
-      keepMounted
-      style="width: {SCROLLBAR_WIDTH}px;"
-    >
+    <ScrollArea.Scrollbar orientation="vertical" keepMounted style="width: {SCROLLBAR_WIDTH}px;">
       <ScrollArea.Thumb />
     </ScrollArea.Scrollbar>
     <ScrollArea.Scrollbar
@@ -239,9 +233,7 @@
   <ScrollArea.Root data-testid="root" style="width: {VIEWPORT_SIZE}px; height: {VIEWPORT_SIZE}px;">
     <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
       <ScrollArea.Content data-testid="content">
-        <div
-          style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"
-        ></div>
+        <div style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"></div>
       </ScrollArea.Content>
     </ScrollArea.Viewport>
     <ScrollArea.Scrollbar orientation="vertical" data-testid="scrollbar-vertical">
@@ -259,9 +251,7 @@
   >
     <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
       <ScrollArea.Content data-testid="content">
-        <div
-          style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"
-        ></div>
+        <div style="width: {SCROLLABLE_CONTENT_SIZE}px; height: {SCROLLABLE_CONTENT_SIZE}px;"></div>
       </ScrollArea.Content>
     </ScrollArea.Viewport>
     <ScrollArea.Scrollbar orientation="vertical" data-testid="scrollbar-vertical">

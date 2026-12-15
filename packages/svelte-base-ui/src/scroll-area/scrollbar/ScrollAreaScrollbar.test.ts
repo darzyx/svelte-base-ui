@@ -346,17 +346,14 @@ describe('<ScrollArea.Scrollbar />', () => {
       { name: 'primary', button: 0 },
       { name: 'middle', button: 1 },
       { name: 'secondary', button: 2 },
-    ])(
-      'cancels a $name press on the track so focus stays on the active element',
-      ({ button }) => {
-        render(ScrollAreaScrollbarHost, { mode: 'track-mousedown' });
+    ])('cancels a $name press on the track so focus stays on the active element', ({ button }) => {
+      render(ScrollAreaScrollbarHost, { mode: 'track-mousedown' });
 
-        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button });
-        screen.getByTestId('scrollbar').dispatchEvent(event);
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button });
+      screen.getByTestId('scrollbar').dispatchEvent(event);
 
-        expect(event.defaultPrevented).toBe(true);
-      },
-    );
+      expect(event.defaultPrevented).toBe(true);
+    });
 
     it('cancels the press on the thumb so focus stays on the active element', () => {
       render(ScrollAreaScrollbarHost, { mode: 'track-mousedown' });

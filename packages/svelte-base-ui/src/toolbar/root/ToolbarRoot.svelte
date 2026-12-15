@@ -1,15 +1,8 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
-  import {
-    createCompositeRoot,
-    type CompositeMetadata,
-  } from '../../internals/composite/index.js';
+  import { createCompositeRoot, type CompositeMetadata } from '../../internals/composite/index.js';
   import { setToolbarRootContext } from './ToolbarRootContext.svelte.js';
-  import type {
-    ToolbarRootItemMetadata,
-    ToolbarRootProps,
-    ToolbarRootState,
-  } from '../types.js';
+  import type { ToolbarRootItemMetadata, ToolbarRootProps, ToolbarRootState } from '../types.js';
 
   let {
     disabled = false,

@@ -41,13 +41,8 @@
     onOpenChangeResolveAnim?: (open: boolean) => void;
   }
 
-  let {
-    scenario,
-    onOpenChange,
-    onRenderStatus,
-    onPanelRef,
-    onOpenChangeResolveAnim,
-  }: Props = $props();
+  let { scenario, onOpenChange, onRenderStatus, onPanelRef, onOpenChangeResolveAnim }: Props =
+    $props();
 
   let controlledOpen = $state(false);
   let externalOpen = $state(false);
@@ -241,7 +236,12 @@
 {:else if scenario === 'beforematch-anim-duration'}
   <Collapsible.Root>
     <Collapsible.Trigger>Trigger</Collapsible.Trigger>
-    <Collapsible.Panel class="animation-test-panel" data-testid="panel" hiddenUntilFound keepMounted>
+    <Collapsible.Panel
+      class="animation-test-panel"
+      data-testid="panel"
+      hiddenUntilFound
+      keepMounted
+    >
       {PANEL_CONTENT}
     </Collapsible.Panel>
   </Collapsible.Root>

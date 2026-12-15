@@ -4,12 +4,7 @@ import type { OffsetFunction } from '../internals/createAnchorPositioning.svelte
 import PositionerConformanceHost from './__fixtures__/PositionerConformanceHost.svelte';
 
 type PositionerConformanceKind =
-  | 'popover'
-  | 'tooltip'
-  | 'preview-card'
-  | 'menu'
-  | 'select'
-  | 'combobox';
+  'popover' | 'tooltip' | 'preview-card' | 'menu' | 'select' | 'combobox';
 
 const anchorWidth = 72;
 const anchorHeight = 36;

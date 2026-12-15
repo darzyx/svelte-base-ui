@@ -15,10 +15,7 @@
   } from '../../internals/field-root-context/index.js';
   import { createLabelableId } from '../../internals/labelable-provider/index.js';
   import type { StyleProperties } from '../../types/index.js';
-  import {
-    sliderStateAttributesMapping,
-    useSliderRootContext,
-  } from '../SliderContext.svelte.js';
+  import { sliderStateAttributesMapping, useSliderRootContext } from '../SliderContext.svelte.js';
   import {
     formatSliderNumber,
     getMidpoint,

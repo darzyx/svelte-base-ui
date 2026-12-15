@@ -110,9 +110,7 @@
     ]),
   );
 
-  const itemProps = $derived(
-    mergePropsN([click().item, listNavigation().item, dismiss().item]),
-  );
+  const itemProps = $derived(mergePropsN([click().item, listNavigation().item, dismiss().item]));
 </script>
 
 <button type="button" {@attach refAttachment} {...referenceProps}>Reference</button>

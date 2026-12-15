@@ -9,12 +9,15 @@ export interface ToggleState {
   disabled: boolean;
 }
 
-export interface ToggleProps<Value extends string = string>
-  extends Omit<BaseUIComponentProps<'button', ToggleState, HTMLElement>, 'value'> {
+export interface ToggleProps<Value extends string = string> extends Omit<
+  BaseUIComponentProps<'button', ToggleState, HTMLElement>,
+  'value'
+> {
   pressed?: boolean | undefined;
   defaultPressed?: boolean | undefined;
   disabled?: boolean | undefined;
-  onPressedChange?: ((pressed: boolean, eventDetails: ToggleChangeEventDetails) => void) | undefined;
+  onPressedChange?:
+    ((pressed: boolean, eventDetails: ToggleChangeEventDetails) => void) | undefined;
   value?: Value | undefined;
   nativeButton?: boolean | undefined;
 }

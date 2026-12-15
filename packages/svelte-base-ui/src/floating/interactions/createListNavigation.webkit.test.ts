@@ -3,10 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import ListNavigationBasicHost from './__fixtures__/ListNavigationBasicHost.svelte';
 
 vi.mock('../../utils/platform/index.js', async () => {
-  const actual =
-    await vi.importActual<typeof import('../../utils/platform/index.js')>(
-      '../../utils/platform/index.js',
-    );
+  const actual = await vi.importActual<typeof import('../../utils/platform/index.js')>(
+    '../../utils/platform/index.js',
+  );
 
   return {
     ...actual,

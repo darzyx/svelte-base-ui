@@ -1,4 +1,8 @@
-import type { BaseUIChangeEventDetails, BaseUIComponentProps, Orientation } from '../types/index.js';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIComponentProps,
+  Orientation,
+} from '../types/index.js';
 import type { REASONS } from '../internals/reasons.js';
 import type { TransitionStatus } from '../internals/stateAttributesMapping.js';
 
@@ -14,8 +18,11 @@ export interface AccordionRootState<Value = any> {
   orientation: Orientation;
 }
 
-export interface AccordionRootProps<Value = any>
-  extends BaseUIComponentProps<'div', AccordionRootState<Value>, HTMLDivElement> {
+export interface AccordionRootProps<Value = any> extends BaseUIComponentProps<
+  'div',
+  AccordionRootState<Value>,
+  HTMLDivElement
+> {
   value?: AccordionValue<Value> | undefined;
   defaultValue?: AccordionValue<Value> | undefined;
   disabled?: boolean | undefined;
@@ -38,22 +45,30 @@ export interface AccordionItemState extends AccordionRootState {
   open: boolean;
 }
 
-export interface AccordionItemProps
-  extends BaseUIComponentProps<'div', AccordionItemState, HTMLDivElement> {
+export interface AccordionItemProps extends BaseUIComponentProps<
+  'div',
+  AccordionItemState,
+  HTMLDivElement
+> {
   value?: any;
   disabled?: boolean | undefined;
   onOpenChange?:
-    | ((open: boolean, eventDetails: AccordionItemChangeEventDetails) => void)
-    | undefined;
+    ((open: boolean, eventDetails: AccordionItemChangeEventDetails) => void) | undefined;
 }
 
 export type AccordionHeaderState = AccordionItemState;
-export interface AccordionHeaderProps
-  extends BaseUIComponentProps<'h3', AccordionHeaderState, HTMLHeadingElement> {}
+export interface AccordionHeaderProps extends BaseUIComponentProps<
+  'h3',
+  AccordionHeaderState,
+  HTMLHeadingElement
+> {}
 
 export type AccordionTriggerState = AccordionItemState;
-export interface AccordionTriggerProps
-  extends BaseUIComponentProps<'button', AccordionTriggerState, HTMLElement> {
+export interface AccordionTriggerProps extends BaseUIComponentProps<
+  'button',
+  AccordionTriggerState,
+  HTMLElement
+> {
   disabled?: boolean | undefined;
   nativeButton?: boolean | undefined;
 }
@@ -62,8 +77,11 @@ export interface AccordionPanelState extends AccordionItemState {
   transitionStatus: TransitionStatus;
 }
 
-export interface AccordionPanelProps
-  extends BaseUIComponentProps<'div', AccordionPanelState, HTMLDivElement> {
+export interface AccordionPanelProps extends BaseUIComponentProps<
+  'div',
+  AccordionPanelState,
+  HTMLDivElement
+> {
   hiddenUntilFound?: boolean | undefined;
   keepMounted?: boolean | undefined;
 }

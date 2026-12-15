@@ -8,7 +8,8 @@
   import ToastListFixture from './ToastListFixture.svelte';
 
   export interface Tier3HostProps {
-    mode?: 'tooltip' | 'preview-card' | 'dialog' | 'nested-dialog' | 'alert-dialog' | 'drawer' | 'toast';
+    mode?:
+      'tooltip' | 'preview-card' | 'dialog' | 'nested-dialog' | 'alert-dialog' | 'drawer' | 'toast';
     defaultOpen?: boolean;
     delay?: number;
     toastManager?: ReturnType<typeof createToastManager>;
@@ -97,7 +98,10 @@
     <AlertDialog.Portal>
       <AlertDialog.Backdrop data-testid="ad-backdrop" />
       <AlertDialog.Viewport>
-        <AlertDialog.Popup data-testid="ad-popup" style="position: fixed; top: 40px; left: 40px; z-index: 1;">
+        <AlertDialog.Popup
+          data-testid="ad-popup"
+          style="position: fixed; top: 40px; left: 40px; z-index: 1;"
+        >
           <AlertDialog.Title data-testid="ad-title">Confirm delete</AlertDialog.Title>
           <AlertDialog.Description data-testid="ad-desc">Cannot undo.</AlertDialog.Description>
           <AlertDialog.Close data-testid="ad-close">Cancel</AlertDialog.Close>

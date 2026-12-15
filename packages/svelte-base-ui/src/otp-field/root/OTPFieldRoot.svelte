@@ -22,10 +22,7 @@
     createLabelableId,
     useLabelableContext,
   } from '../../internals/labelable-provider/index.js';
-  import {
-    otpRootStateAttributesMapping,
-    setOTPFieldContext,
-  } from '../OTPFieldContext.svelte.js';
+  import { otpRootStateAttributesMapping, setOTPFieldContext } from '../OTPFieldContext.svelte.js';
   import {
     getOTPValidationConfig,
     normalizeOTPValue,
@@ -114,7 +111,9 @@
     return renderSlotCounter++;
   }
 
-  let focusedIndex = $state(untrack(() => Math.min(normalizedValue.length, Math.max(length - 1, 0))));
+  let focusedIndex = $state(
+    untrack(() => Math.min(normalizedValue.length, Math.max(length - 1, 0))),
+  );
   let focused = $state(false);
   let pendingFocus: { index: number; value: string } | null = null;
   let pendingComplete: { value: string; eventDetails: OTPFieldRootCompleteEventDetails } | null =
@@ -140,7 +139,8 @@
   const inputAriaLabelledBy = $derived(ariaLabelledByProp == null ? ariaLabelledBy : undefined);
   const fieldDescProps = $derived(labelable.getDescriptionProps({}));
   const ariaDescribedBy = $derived(
-    [ariaDescribedByProp, fieldDescProps['aria-describedby']].filter(Boolean).join(' ') || undefined,
+    [ariaDescribedByProp, fieldDescProps['aria-describedby']].filter(Boolean).join(' ') ||
+      undefined,
   );
 
   $effect.pre(() => {
@@ -243,10 +243,7 @@
     }
   });
 
-  function setValue(
-    nextValue: string,
-    details: OTPFieldRootChangeEventDetails,
-  ): string | null {
+  function setValue(nextValue: string, details: OTPFieldRootChangeEventDetails): string | null {
     const nextNormalized = normalizeOTPValue(nextValue, length, validationType, normalizeValue);
     const canComplete =
       details.reason === REASONS.inputChange || details.reason === REASONS.inputPaste;
@@ -518,7 +515,7 @@
 {#if hasValidLength}
   <input
     {@attach hiddenInputAttachment}
-    {...(hiddenValidationProps as Record<string, any>)}
+    {...hiddenValidationProps as Record<string, any>}
     type="text"
     id={getId() && name == null ? `${getId()}-hidden-input` : undefined}
     {form}

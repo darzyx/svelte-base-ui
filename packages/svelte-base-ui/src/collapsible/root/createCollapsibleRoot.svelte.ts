@@ -3,10 +3,7 @@ import { createControllableState } from '../../internals/createControllableState
 import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
-import type {
-  CollapsibleRootChangeEventDetails,
-  CollapsibleRootState,
-} from '../types.js';
+import type { CollapsibleRootChangeEventDetails, CollapsibleRootState } from '../types.js';
 import type { CollapsibleRootContextValue } from './CollapsibleRootContext.svelte.js';
 
 export interface CreateCollapsibleRootOptions {

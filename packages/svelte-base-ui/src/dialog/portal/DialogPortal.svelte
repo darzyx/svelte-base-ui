@@ -45,14 +45,7 @@
 </script>
 
 {#if shouldRender}
-  <FloatingPortal
-    {container}
-    class={classProp}
-    style={styleProp}
-    {render}
-    bind:ref
-    {...restProps}
-  >
+  <FloatingPortal {container} class={classProp} style={styleProp} {render} bind:ref {...restProps}>
     {#if store.mounted && store.modal === true}
       <InternalBackdrop bind:ref={internalBackdropEl} inert={inertValue(!store.open)} />
     {/if}

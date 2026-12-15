@@ -101,8 +101,7 @@ export interface ComboboxRootProps<
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?:
-    | ((open: boolean, eventDetails: ComboboxRootChangeEventDetails) => void)
-    | undefined;
+    ((open: boolean, eventDetails: ComboboxRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   onItemHighlighted?:
     | ((highlightedValue: Value | undefined, eventDetails: ComboboxHighlightEventDetails) => void)

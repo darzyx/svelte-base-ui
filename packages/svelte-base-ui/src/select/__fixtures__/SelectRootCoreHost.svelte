@@ -157,10 +157,7 @@
 {:else if mode === 'manual-unmount'}
   <Select.Root
     bind:this={rootInstance}
-    bind:open={
-      () => internalOpen,
-      () => {}
-    }
+    bind:open={() => internalOpen, () => {}}
     onOpenChange={(nextOpen, details) => {
       onOpenChange?.(nextOpen, details);
       if (!details.isCanceled) {
@@ -601,7 +598,10 @@
       multiple
       defaultOpen
       defaultValue={[{ value: 'a', label: 'a' }]}
-      isItemEqualToValue={(a: { value: string; label: string }, b: { value: string; label: string }) => a.value === b.value}
+      isItemEqualToValue={(
+        a: { value: string; label: string },
+        b: { value: string; label: string },
+      ) => a.value === b.value}
     >
       <Select.Trigger data-testid="trigger">
         <Select.Value />

@@ -297,9 +297,7 @@
   const hiddenInputId = $derived(
     labelableId() && hiddenInputName == null ? `${labelableId()}-hidden-input` : undefined,
   );
-  const hiddenInputStyle = $derived(
-    serializeStyle(name ? visuallyHiddenInput : visuallyHidden),
-  );
+  const hiddenInputStyle = $derived(serializeStyle(name ? visuallyHiddenInput : visuallyHidden));
 
   const multipleHiddenValues = $derived.by(() => {
     const val = valueState.current;
@@ -377,11 +375,5 @@
 />
 
 {#each multipleHiddenValues as currentSerializedValue, i (`${currentSerializedValue}-${i}`)}
-  <input
-    type="hidden"
-    {form}
-    {name}
-    value={currentSerializedValue}
-    {disabled}
-  />
+  <input type="hidden" {form} {name} value={currentSerializedValue} {disabled} />
 {/each}

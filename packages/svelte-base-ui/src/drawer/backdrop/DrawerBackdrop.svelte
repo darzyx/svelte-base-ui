@@ -5,10 +5,7 @@
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { useDialogRootContext } from '../../dialog/root/DialogRootContext.svelte.js';
   import type { DrawerBackdropProps, DrawerBackdropState } from '../types.js';
-  import {
-    DRAWER_SWIPE_PROGRESS_VAR,
-    DRAWER_SWIPE_STRENGTH_VAR,
-  } from '../utils/constants.js';
+  import { DRAWER_SWIPE_PROGRESS_VAR, DRAWER_SWIPE_STRENGTH_VAR } from '../utils/constants.js';
 
   let {
     forceRender = false,

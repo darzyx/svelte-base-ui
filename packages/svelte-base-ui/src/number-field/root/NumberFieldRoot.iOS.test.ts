@@ -3,10 +3,9 @@ import { render, screen } from '@testing-library/svelte';
 import NumberFieldTestHost from '../__fixtures__/NumberFieldTestHost.svelte';
 
 vi.mock('../../utils/platform/index.js', async () => {
-  const actual =
-    await vi.importActual<typeof import('../../utils/platform/index.js')>(
-      '../../utils/platform/index.js',
-    );
+  const actual = await vi.importActual<typeof import('../../utils/platform/index.js')>(
+    '../../utils/platform/index.js',
+  );
 
   return {
     ...actual,

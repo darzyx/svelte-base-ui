@@ -98,7 +98,11 @@ describe('<Combobox.Root /> — keyboard, aria & autofill', () => {
 
     it('Escape closes the popup without committing when nothing highlighted', async () => {
       const user = userEvent.setup();
-      render(RootKeyboardAriaHost, { mode: 'keyboard-items', items: ['a', 'b'], defaultOpen: true });
+      render(RootKeyboardAriaHost, {
+        mode: 'keyboard-items',
+        items: ['a', 'b'],
+        defaultOpen: true,
+      });
 
       const input = screen.getByTestId('input');
       expect(screen.queryByRole('listbox')).not.toBe(null);
@@ -145,7 +149,11 @@ describe('<Combobox.Root /> — keyboard, aria & autofill', () => {
     it('bubbles Escape key when list is empty and popup hidden with CSS', async () => {
       const user = userEvent.setup();
       const onOuterKeyDown = vi.fn();
-      render(RootKeyboardAriaHost, { mode: 'keyboard-escape-empty', withEmpty: false, onOuterKeyDown });
+      render(RootKeyboardAriaHost, {
+        mode: 'keyboard-escape-empty',
+        withEmpty: false,
+        onOuterKeyDown,
+      });
 
       const positioner = await screen.findByTestId('positioner');
       positioner.style.display = 'none';
@@ -160,7 +168,11 @@ describe('<Combobox.Root /> — keyboard, aria & autofill', () => {
     it('does not bubble Escape key when Empty component is present', async () => {
       const user = userEvent.setup();
       const onOuterKeyDown = vi.fn();
-      render(RootKeyboardAriaHost, { mode: 'keyboard-escape-empty', withEmpty: true, onOuterKeyDown });
+      render(RootKeyboardAriaHost, {
+        mode: 'keyboard-escape-empty',
+        withEmpty: true,
+        onOuterKeyDown,
+      });
 
       const positioner = await screen.findByTestId('positioner');
       positioner.style.display = 'none';

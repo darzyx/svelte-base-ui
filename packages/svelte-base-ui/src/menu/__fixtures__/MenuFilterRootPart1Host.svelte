@@ -106,10 +106,8 @@
   let closeControlledOpen = $state(true);
   let customPopupId = $state(true);
 
-  const startsWithFilter = (item: string, query: string) =>
-    item.toLowerCase().startsWith(query);
-  const endsWithFilter = (item: string, query: string) =>
-    item.toLowerCase().endsWith(query);
+  const startsWithFilter = (item: string, query: string) => item.toLowerCase().startsWith(query);
+  const endsWithFilter = (item: string, query: string) => item.toLowerCase().endsWith(query);
   let activeFilter = $state<NonNullable<MenuFilterProviderOptions['filter']>>(startsWithFilter);
 
   const detachedHandle = Menu.createHandle();
@@ -318,10 +316,7 @@
     </Menu.Root>
   </Menu.FilterProvider>
 {:else if scenario === 'inline-filter-preview'}
-  <Menu.FilterProvider
-    autoHighlight="always"
-    filter={(text, query) => text.includes(query)}
-  >
+  <Menu.FilterProvider autoHighlight="always" filter={(text, query) => text.includes(query)}>
     <Menu.Root
       defaultOpen
       onItemHighlighted={(_, details) => {

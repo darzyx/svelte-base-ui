@@ -19,9 +19,9 @@ export function createDefaultInitialFocus(
   };
 }
 
-export function getDisabledMountTransitionStyles(
-  transitionStatus: TransitionStatus | undefined,
-): { style?: StyleProperties } {
+export function getDisabledMountTransitionStyles(transitionStatus: TransitionStatus | undefined): {
+  style?: StyleProperties;
+} {
   if (transitionStatus === 'starting') {
     return {
       style: {

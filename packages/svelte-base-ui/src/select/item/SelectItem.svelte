@@ -81,11 +81,8 @@
     const isMouseClick = pointerType !== 'touch';
     const clickPointerType = (event as PointerEvent).pointerType;
     const isVirtualMouseClick =
-      isMouseClick &&
-      isVirtualClick(event) &&
-      (clickPointerType !== undefined || highlighted);
-    const isInvalidMouseClick =
-      isMouseClick && !isVirtualMouseClick && !allowMouseSelection;
+      isMouseClick && isVirtualClick(event) && (clickPointerType !== undefined || highlighted);
+    const isInvalidMouseClick = isMouseClick && !isVirtualMouseClick && !allowMouseSelection;
 
     allowMouseSelection = false;
 
@@ -143,10 +140,8 @@
       return;
     }
 
-    const disallowSelectedMouseUp =
-      !store.selectionState.allowSelectedMouseUp && selected;
-    const disallowUnselectedMouseUp =
-      !store.selectionState.allowUnselectedMouseUp && !selected;
+    const disallowSelectedMouseUp = !store.selectionState.allowSelectedMouseUp && selected;
+    const disallowUnselectedMouseUp = !store.selectionState.allowUnselectedMouseUp && !selected;
 
     if (disallowSelectedMouseUp || disallowUnselectedMouseUp) {
       return;
@@ -183,7 +178,7 @@
     const cleanupButton = button.buttonAttachment(node);
     const getLabel = (): string | null => {
       if (labelProp !== undefined) return labelProp;
-      const text = (itemTextLabel || node.textContent?.trim() || '');
+      const text = itemTextLabel || node.textContent?.trim() || '';
       return text === '' ? null : text;
     };
     const unregister = store.registerItem({

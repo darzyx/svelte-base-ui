@@ -45,7 +45,9 @@ describe('<Tooltip.Root /> (browser)', () => {
       trigger.blur();
       await expect.poll(() => document.querySelector('[data-testid="popup"]')).toBeNull();
 
-      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+      );
       trigger.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       trigger.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
@@ -279,7 +281,9 @@ describe('<Tooltip.Root /> (browser)', () => {
       const screen = await render(TooltipRootHost, { scenario: 'hoverable-popup' });
 
       const trigger = screen.getByRole('button', { name: 'Trigger' }).element() as HTMLElement;
-      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+      );
       trigger.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       trigger.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 
@@ -312,7 +316,9 @@ describe('<Tooltip.Root /> (browser)', () => {
       });
 
       const trigger = screen.getByRole('button', { name: 'Trigger' }).element() as HTMLElement;
-      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+      trigger.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+      );
       trigger.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       trigger.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 

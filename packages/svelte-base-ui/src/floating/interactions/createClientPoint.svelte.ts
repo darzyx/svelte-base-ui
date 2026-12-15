@@ -1,6 +1,11 @@
 import { getWindow } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../utils/addEventListener.js';
-import type { ContextData, ElementProps, FloatingRootContextInput, VirtualElement } from '../types.js';
+import type {
+  ContextData,
+  ElementProps,
+  FloatingRootContextInput,
+  VirtualElement,
+} from '../types.js';
 import { contains, getTarget } from '../utils/element.js';
 import { isMouseLikePointerType } from '../utils/event.js';
 

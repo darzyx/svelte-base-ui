@@ -3,10 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
-  import {
-    useSelectPositionerContext,
-    useSelectRootContext,
-  } from '../SelectContext.svelte.js';
+  import { useSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectArrowProps, SelectArrowState } from '../types.js';
 
   let {

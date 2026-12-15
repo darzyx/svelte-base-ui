@@ -66,9 +66,7 @@ describe('<Slider.Root />', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       render(SliderRootHost, { scenario: 'single', defaultValue: 10, min: 10, max: 10 });
-      expect(warnSpy).toHaveBeenCalledWith(
-        'Base UI: Slider `max` must be greater than `min`.',
-      );
+      expect(warnSpy).toHaveBeenCalledWith('Base UI: Slider `max` must be greater than `min`.');
     } finally {
       warnSpy.mockRestore();
     }
@@ -568,7 +566,9 @@ describe('<Slider.Root />', () => {
     it('should pass "name" and "value" as part of the event.target for onValueChange', () => {
       const handleValueChange = vi
         .fn()
-        .mockImplementation((_newValue: number, data: SliderRootChangeEventDetails) => data.event.target);
+        .mockImplementation(
+          (_newValue: number, data: SliderRootChangeEventDetails) => data.event.target,
+        );
 
       render(SliderRootHost, {
         scenario: 'single',

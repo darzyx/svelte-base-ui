@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
-  import {
-    sliderStateAttributesMapping,
-    useSliderRootContext,
-  } from '../SliderContext.svelte.js';
+  import { sliderStateAttributesMapping, useSliderRootContext } from '../SliderContext.svelte.js';
   import { formatSliderNumber } from '../utils.js';
   import type { SliderValueProps } from '../types.js';
 

@@ -1,7 +1,4 @@
-<script
-  lang="ts"
-  generics="Value, Multiple extends boolean | undefined = false, Item = Value"
->
+<script lang="ts" generics="Value, Multiple extends boolean | undefined = false, Item = Value">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
@@ -81,7 +78,11 @@
   }: ComboboxRootProps<Value, Multiple, Item> = $props();
 
   function validateItemsProp(candidate: unknown): void {
-    if (candidate !== undefined && !Array.isArray(candidate) && !isComboboxItemCollection(candidate)) {
+    if (
+      candidate !== undefined &&
+      !Array.isArray(candidate) &&
+      !isComboboxItemCollection(candidate)
+    ) {
       throw new Error(
         'Base UI: The `items` prop is not a collection. Pass an array or the result of `Combobox.createItems()`.',
       );
@@ -148,14 +149,14 @@
         }
       }
       if (
-      !toLabel &&
-      typeof val === 'object' &&
-      'label' in val &&
-      typeof (val as any).label === 'function'
-    ) {
-      return (val as any).value != null ? String((val as any).value) : '';
-    }
-    return stringifyAsLabel(val, toLabel);
+        !toLabel &&
+        typeof val === 'object' &&
+        'label' in val &&
+        typeof (val as any).label === 'function'
+      ) {
+        return (val as any).value != null ? String((val as any).value) : '';
+      }
+      return stringifyAsLabel(val, toLabel);
     }
     if (
       !toLabel &&
@@ -183,7 +184,8 @@
     onPropWrite: (next) => {
       inputValue = next;
     },
-    defaultValue: () => (defaultInputValue !== undefined ? defaultInputValue : initialDerivedInputValue),
+    defaultValue: () =>
+      defaultInputValue !== undefined ? defaultInputValue : initialDerivedInputValue,
     name: componentName,
     state: 'inputValue',
   });
@@ -206,7 +208,9 @@
     filter: () => filter,
     value: () => valueState.current,
     inputValue: () =>
-      freeSolo && !hasExternalInputValue ? String(valueState.current ?? '') : inputValueState.current,
+      freeSolo && !hasExternalInputValue
+        ? String(valueState.current ?? '')
+        : inputValueState.current,
     hasInputValue: () => hasExternalInputValue || defaultInputValue !== undefined,
     open: () => openState.current,
     mounted: () => unmountLifecycle.mounted,
@@ -591,7 +595,12 @@
         if (untrack(() => inputValueState.current) !== expectedLabel) {
           store.setInputValue(expectedLabel, REASONS.none);
         }
-      } else if ((sourceChanged || labelChanged) && !store.hasEditedInput && currentVal !== null && currentVal !== undefined) {
+      } else if (
+        (sourceChanged || labelChanged) &&
+        !store.hasEditedInput &&
+        currentVal !== null &&
+        currentVal !== undefined
+      ) {
         if (untrack(() => inputValueState.current) !== expectedLabel) {
           store.setInputValue(expectedLabel, REASONS.none);
         }

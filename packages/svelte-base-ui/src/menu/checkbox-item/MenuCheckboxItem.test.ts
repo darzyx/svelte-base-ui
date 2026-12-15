@@ -103,7 +103,12 @@ describe('<Menu.CheckboxItem />', () => {
       details.cancel();
     });
     render(MenuPartsHost, {
-      props: { scenario: 'checkbox-item', defaultOpen: true, defaultChecked: false, onCheckedChange },
+      props: {
+        scenario: 'checkbox-item',
+        defaultOpen: true,
+        defaultChecked: false,
+        onCheckedChange,
+      },
     });
 
     const item = screen.getByRole('menuitemcheckbox', { name: 'Item 1' });

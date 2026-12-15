@@ -108,7 +108,9 @@
         <Menu.Popup>
           <Menu.Group>
             {#if showLabel}
-              <Menu.GroupLabel id={labelId} aria-hidden={labelAriaHidden}>{labelText}</Menu.GroupLabel>
+              <Menu.GroupLabel id={labelId} aria-hidden={labelAriaHidden}>
+                {labelText}
+              </Menu.GroupLabel>
             {/if}
             {#if showLabel2}
               <Menu.GroupLabel>Second label</Menu.GroupLabel>

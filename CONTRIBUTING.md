@@ -7,6 +7,7 @@ Thank you for your interest in contributing to `svelte-base-ui`!
 Please read [AGENTS.md](./AGENTS.md) before opening a PR—it documents our North Star, core engineering principles, Svelte 5 standards, and canonical verification checklist.
 
 Key rules in brief:
+
 - **Match upstream behavior by default** (`mui/base-ui@v1.9.0`, commit `ad7ecda5296b0295b41a51ecb01fce6204acd099`).
 - **Use modern Svelte 5 idioms** (runes, snippets, attachments, `$props.id()`, `createContext`). Never introduce Svelte 4 syntax.
 - **Document divergences & upstream bug fixes** in [docs/DIFFERENCES.md](./docs/DIFFERENCES.md) (with regression tests for every bug fix).

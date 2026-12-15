@@ -59,7 +59,9 @@ export function isElementVisible(
     return false;
   }
 
-  if (typeof (element as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function') {
+  if (
+    typeof (element as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function'
+  ) {
     return (element as Element & { checkVisibility: () => boolean }).checkVisibility();
   }
 

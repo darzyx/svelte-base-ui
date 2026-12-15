@@ -19,10 +19,7 @@
   } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
-  import {
-    setSliderRootContext,
-    sliderStateAttributesMapping,
-  } from '../SliderContext.svelte.js';
+  import { setSliderRootContext, sliderStateAttributesMapping } from '../SliderContext.svelte.js';
   import { asc, getSliderValue, validateMinimumDistance } from '../utils.js';
   import type {
     SliderRootChangeEventDetails,

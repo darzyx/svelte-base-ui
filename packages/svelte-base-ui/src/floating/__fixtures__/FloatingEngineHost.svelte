@@ -86,13 +86,9 @@
     closeDelay: () => closeDelay,
   });
 
-  const triggerProps = $derived(
-    mergePropsN([click().reference, dismiss().reference, hoverRef()]),
-  );
+  const triggerProps = $derived(mergePropsN([click().reference, dismiss().reference, hoverRef()]));
 
-  const floatingProps = $derived(
-    mergePropsN([dismiss().floating, { [FOCUSABLE_ATTRIBUTE]: '' }]),
-  );
+  const floatingProps = $derived(mergePropsN([dismiss().floating, { [FOCUSABLE_ATTRIBUTE]: '' }]));
 </script>
 
 <div>
@@ -104,19 +100,8 @@
 
   {#if open}
     <FloatingPortal>
-      <FloatingFocusManager
-        context={store}
-        {modal}
-        {initialFocus}
-        {returnFocus}
-        {closeOnFocusOut}
-      >
-        <div
-          bind:this={floatingEl}
-          role="dialog"
-          data-testid="floating"
-          {...floatingProps}
-        >
+      <FloatingFocusManager context={store} {modal} {initialFocus} {returnFocus} {closeOnFocusOut}>
+        <div bind:this={floatingEl} role="dialog" data-testid="floating" {...floatingProps}>
           <input data-testid="inside-input" type="text" />
           <button type="button" data-testid="inside-btn">Inside Action</button>
         </div>

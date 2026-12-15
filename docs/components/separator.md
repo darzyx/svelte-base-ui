@@ -12,8 +12,10 @@ An accessible separator element (`role="separator"`).
 ```
 
 ## Props
+
 - `orientation`: `'horizontal' | 'vertical'` (default `'horizontal'`)
 - `render`, `class`, `style`, `ref` (`bind:ref`), standard `<div>` attributes.
 
 ## Data Attributes
+
 - `data-orientation="horizontal" | "vertical"`

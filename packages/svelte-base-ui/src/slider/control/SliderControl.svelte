@@ -15,10 +15,7 @@
   import { REASONS } from '../../internals/reasons.js';
   import { isTouchLikePointerType } from '../../internals/usePressAndHold.svelte.js';
   import { useDirection } from '../../direction-provider/index.js';
-  import {
-    sliderStateAttributesMapping,
-    useSliderRootContext,
-  } from '../SliderContext.svelte.js';
+  import { sliderStateAttributesMapping, useSliderRootContext } from '../SliderContext.svelte.js';
   import {
     getMidpoint,
     resolveThumbCollision,
@@ -57,8 +54,11 @@
     const end = !vertical ? 'InlineEnd' : 'Bottom';
 
     return {
-      start: parseSize(styles[`border${start}Width` as any]) + parseSize(styles[`padding${start}` as any]),
-      end: parseSize(styles[`border${end}Width` as any]) + parseSize(styles[`padding${end}` as any]),
+      start:
+        parseSize(styles[`border${start}Width` as any]) +
+        parseSize(styles[`padding${start}` as any]),
+      end:
+        parseSize(styles[`border${end}Width` as any]) + parseSize(styles[`padding${end}` as any]),
     };
   }
 
@@ -159,7 +159,10 @@
     const controlOffset = getControlOffset(stylesRef, vertical);
     const currentInsetOffset = slider.inset ? insetThumbOffset : 0;
     const controlSize =
-      (vertical ? height : width) - controlOffset.start - controlOffset.end - currentInsetOffset * 2;
+      (vertical ? height : width) -
+      controlOffset.start -
+      controlOffset.end -
+      currentInsetOffset * 2;
     const thumbCenterOffset = slider.pressedThumbCenterOffsetRef.current ?? 0;
     const fingerX = fingerCoords.x - thumbCenterOffset;
     const fingerY = fingerCoords.y - thumbCenterOffset;
@@ -253,7 +256,8 @@
   }
 
   function focusThumb(thumbIndex: number): void {
-    const input = getThumbInput(slider.thumbElements[thumbIndex]) ?? slider.getThumbInput(thumbIndex);
+    const input =
+      getThumbInput(slider.thumbElements[thumbIndex]) ?? slider.getThumbInput(thumbIndex);
     if (!input) {
       return;
     }

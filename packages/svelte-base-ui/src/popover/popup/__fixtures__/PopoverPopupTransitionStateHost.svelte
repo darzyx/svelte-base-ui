@@ -31,9 +31,7 @@
     <Popover.Positioner>
       <Popover.Popup class="transition-state-popup">
         {#snippet render(props, state)}
-          <div {...props} data-enter={track(state)}>
-            Content
-          </div>
+          <div {...props} data-enter={track(state)}>Content</div>
         {/snippet}
       </Popover.Popup>
     </Popover.Positioner>

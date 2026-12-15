@@ -1,8 +1,5 @@
 <script lang="ts" generics="Payload = unknown">
-  import {
-    setMenuParentContext,
-    useMenuRootContext,
-  } from '../MenuContext.svelte.js';
+  import { setMenuParentContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import MenuRoot from '../root/MenuRoot.svelte';
   import type { MenuSubmenuRootProps } from '../types.js';
 

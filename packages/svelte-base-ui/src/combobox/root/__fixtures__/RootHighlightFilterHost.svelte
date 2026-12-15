@@ -520,7 +520,9 @@
       <Dialog.Portal keepMounted>
         <Dialog.Popup
           aria-label="Fruit chooser"
-          style={dialogOpen ? 'opacity: 1; transition: opacity 50ms' : 'opacity: 0; transition: opacity 50ms'}
+          style={dialogOpen
+            ? 'opacity: 1; transition: opacity 50ms'
+            : 'opacity: 0; transition: opacity 50ms'}
         >
           <Combobox.Input />
           <Combobox.List>

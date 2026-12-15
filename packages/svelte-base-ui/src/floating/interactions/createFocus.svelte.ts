@@ -148,10 +148,7 @@ export function createFocus(
       const delay = options.delay?.();
 
       if ((store.open && movedFromOtherEnabledTrigger) || !delay) {
-        store.setOpen(
-          true,
-          createChangeEventDetails(REASONS.triggerFocus, event, currentTarget),
-        );
+        store.setOpen(true, createChangeEventDetails(REASONS.triggerFocus, event, currentTarget));
         return;
       }
 

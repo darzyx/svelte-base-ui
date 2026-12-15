@@ -1,14 +1,8 @@
 import type { Snippet } from 'svelte';
-import type {
-  BaseUIChangeEventDetails,
-  BaseUIComponentProps,
-} from '../types/index.js';
+import type { BaseUIChangeEventDetails, BaseUIComponentProps } from '../types/index.js';
 import type { REASONS } from '../internals/reasons.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
-import type {
-  FieldRootState,
-  FieldValidityData,
-} from '../internals/field-root-context/index.js';
+import type { FieldRootState, FieldValidityData } from '../internals/field-root-context/index.js';
 import type { FormValidationMode } from '../internals/form-context/index.js';
 
 export type { FieldRootState, FieldValidityData };
@@ -17,8 +11,11 @@ export interface FieldRootActions {
   validate: () => void;
 }
 
-export interface FieldRootProps
-  extends BaseUIComponentProps<'div', FieldRootState, HTMLDivElement> {
+export interface FieldRootProps extends BaseUIComponentProps<
+  'div',
+  FieldRootState,
+  HTMLDivElement
+> {
   disabled?: boolean | undefined;
   name?: string | undefined;
   validate?:
@@ -34,13 +31,19 @@ export interface FieldRootProps
   touched?: boolean | undefined;
 }
 
-export interface FieldLabelProps
-  extends BaseUIComponentProps<'label', FieldRootState, HTMLElement> {
+export interface FieldLabelProps extends BaseUIComponentProps<
+  'label',
+  FieldRootState,
+  HTMLElement
+> {
   nativeLabel?: boolean | undefined;
 }
 
-export interface FieldDescriptionProps
-  extends BaseUIComponentProps<'p', FieldRootState, HTMLParagraphElement> {}
+export interface FieldDescriptionProps extends BaseUIComponentProps<
+  'p',
+  FieldRootState,
+  HTMLParagraphElement
+> {}
 
 export type FieldErrorMatch =
   | boolean
@@ -60,8 +63,11 @@ export interface FieldErrorState extends FieldRootState {
   transitionStatus: TransitionStatus;
 }
 
-export interface FieldErrorProps
-  extends BaseUIComponentProps<'div', FieldErrorState, HTMLDivElement> {
+export interface FieldErrorProps extends BaseUIComponentProps<
+  'div',
+  FieldErrorState,
+  HTMLDivElement
+> {
   match?: FieldErrorMatch | undefined;
   forceShow?: boolean | undefined;
 }
@@ -72,13 +78,14 @@ export type FieldControlChangeEventDetails =
 
 export interface FieldControlState extends FieldRootState {}
 
-export interface FieldControlProps<El extends HTMLElement = HTMLElement>
-  extends Omit<BaseUIComponentProps<'input', FieldControlState, El>, 'value'> {
+export interface FieldControlProps<El extends HTMLElement = HTMLElement> extends Omit<
+  BaseUIComponentProps<'input', FieldControlState, El>,
+  'value'
+> {
   value?: string | number | readonly string[] | undefined;
   defaultValue?: string | number | readonly string[] | undefined;
   onValueChange?:
-    | ((value: string, eventDetails: FieldControlChangeEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: FieldControlChangeEventDetails) => void) | undefined;
 }
 
 export interface FieldValidityState extends Omit<FieldValidityData, 'state'> {
@@ -92,7 +99,10 @@ export interface FieldValidityProps {
 
 export interface FieldItemState extends FieldRootState {}
 
-export interface FieldItemProps
-  extends BaseUIComponentProps<'div', FieldItemState, HTMLDivElement> {
+export interface FieldItemProps extends BaseUIComponentProps<
+  'div',
+  FieldItemState,
+  HTMLDivElement
+> {
   disabled?: boolean | undefined;
 }

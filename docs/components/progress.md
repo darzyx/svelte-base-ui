@@ -17,8 +17,10 @@ Displays task completion status (`role="progressbar"`) with accessible formattin
 ```
 
 ## Parts
+
 - `Progress.Root`: `value: number | null`, `min` (`0`), `max` (`100`), `format`, `locale`, `getAriaValueText`
 - `Progress.Label`, `Progress.Track`, `Progress.Indicator`, `Progress.Value` (supports `{#snippet children(formattedValue, value)}`)
 
 ## Data Attributes
+
 - `data-indeterminate`, `data-progressing`, `data-complete`

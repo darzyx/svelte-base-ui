@@ -23,14 +23,11 @@ export type DrawerSwipeDirection = 'up' | 'down' | 'left' | 'right';
 export type DrawerSnapPoint = number | string;
 
 export type DrawerRootChangeEventReason =
-  | DialogRootChangeEventReason
-  | typeof REASONS.closeWatcher
-  | typeof REASONS.swipe;
+  DialogRootChangeEventReason | typeof REASONS.closeWatcher | typeof REASONS.swipe;
 
-export type DrawerRootChangeEventDetails =
-  BaseUIChangeEventDetails<DrawerRootChangeEventReason> & {
-    preventUnmountOnClose: () => void;
-  };
+export type DrawerRootChangeEventDetails = BaseUIChangeEventDetails<DrawerRootChangeEventReason> & {
+  preventUnmountOnClose: () => void;
+};
 
 export type DrawerSnapPointChangeEventReason = DrawerRootChangeEventReason;
 export type DrawerSnapPointChangeEventDetails =
@@ -55,10 +52,7 @@ export interface DrawerRootProps<Payload = unknown> extends Omit<
   snapPoint?: DrawerSnapPoint | null | undefined;
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   onSnapPointChange?:
-    | ((
-        snapPoint: DrawerSnapPoint | null,
-        eventDetails: DrawerSnapPointChangeEventDetails,
-      ) => void)
+    | ((snapPoint: DrawerSnapPoint | null, eventDetails: DrawerSnapPointChangeEventDetails) => void)
     | undefined;
   snapToSequentialPoints?: boolean | undefined;
 }

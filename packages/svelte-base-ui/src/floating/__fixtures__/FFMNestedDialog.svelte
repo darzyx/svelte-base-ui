@@ -83,7 +83,11 @@
         {#snippet renderContent({ close })}
           <Self scenario="nested-return" wrapTree={false} triggerTestId="open-nested-dialog">
             {#snippet renderContent({ close: closeNested })}
-              <button onclick={closeNested} data-testid="close-nested-dialog" aria-label="close-nested"></button>
+              <button
+                onclick={closeNested}
+                data-testid="close-nested-dialog"
+                aria-label="close-nested"
+              ></button>
             {/snippet}
           </Self>
           <button onclick={close} data-testid="close-dialog" aria-label="close-dialog"></button>
@@ -100,9 +104,18 @@
           ></button>
         {/snippet}
         {#snippet sideChildren()}
-          <Self scenario="mixed-modality" wrapTree={false} modal={true} controlledOpen={sideDialogOpen}>
+          <Self
+            scenario="mixed-modality"
+            wrapTree={false}
+            modal={true}
+            controlledOpen={sideDialogOpen}
+          >
             {#snippet renderContent({ close: closeNested })}
-              <button onclick={closeNested} data-testid="close-nested-dialog" aria-label="close-nested"></button>
+              <button
+                onclick={closeNested}
+                data-testid="close-nested-dialog"
+                aria-label="close-nested"
+              ></button>
             {/snippet}
           </Self>
         {/snippet}
@@ -122,7 +135,8 @@
         <button data-testid="open-dialog" aria-label="open-dialog"></button>
       </div>
     {:else if triggerTestId}
-      <button data-testid={triggerTestId} aria-label={triggerTestId} bind:this={refEl} {...refProps}></button>
+      <button data-testid={triggerTestId} aria-label={triggerTestId} bind:this={refEl} {...refProps}
+      ></button>
     {/if}
     <FloatingPortal>
       {#if open}

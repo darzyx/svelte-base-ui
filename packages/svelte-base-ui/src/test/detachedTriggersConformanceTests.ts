@@ -10,12 +10,7 @@ import { Tooltip } from '../tooltip/index.js';
 import DetachedTriggersHost from './__fixtures__/DetachedTriggersHost.svelte';
 
 export type DetachedTriggersKind =
-  | 'dialog'
-  | 'alert-dialog'
-  | 'popover'
-  | 'tooltip'
-  | 'preview-card'
-  | 'menu';
+  'dialog' | 'alert-dialog' | 'popover' | 'tooltip' | 'preview-card' | 'menu';
 
 export interface DetachedTriggersConformanceConfig {
   kind: DetachedTriggersKind;

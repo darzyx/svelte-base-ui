@@ -112,9 +112,9 @@ describe('<Menu.SubmenuTrigger />', () => {
   it('throws when Menu.SubmenuRoot is rendered outside a menu', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(() =>
-        render(MenuSubmenuTriggerHost, { props: { scenario: 'orphan-root' } }),
-      ).toThrow('Base UI: MenuRootContext is missing.');
+      expect(() => render(MenuSubmenuTriggerHost, { props: { scenario: 'orphan-root' } })).toThrow(
+        'Base UI: MenuRootContext is missing.',
+      );
     } finally {
       errorSpy.mockRestore();
     }

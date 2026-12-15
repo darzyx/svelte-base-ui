@@ -110,7 +110,12 @@ describe('<Drawer />', () => {
           clientY: 100,
         });
         await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 50, clientY: 100 });
-        await fireEvent.pointerMove(popup, { buttons: 1, pointerId: 1, clientX: 200, clientY: 100 });
+        await fireEvent.pointerMove(popup, {
+          buttons: 1,
+          pointerId: 1,
+          clientX: 200,
+          clientY: 100,
+        });
         expect(popup.style.getPropertyValue('--drawer-swipe-movement-x')).toBeTruthy();
         await fireEvent.pointerUp(popup, { pointerId: 1, clientX: 200, clientY: 100 });
         await tick();

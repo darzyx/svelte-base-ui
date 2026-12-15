@@ -133,7 +133,9 @@ describe('mergeProps', () => {
       { style: { color: 'blue', backgroundColor: 'blue', '--anchor-width': '100px' } },
       { style: 'color: red; z-index: 10' },
     );
-    expect(merged.style).toBe('color: red; background-color: blue; --anchor-width: 100px; z-index: 10');
+    expect(merged.style).toBe(
+      'color: red; background-color: blue; --anchor-width: 100px; z-index: 10',
+    );
   });
 
   it('preserves distinct Symbol attachment keys via Reflect.ownKeys without altering function identity', () => {
@@ -370,12 +372,9 @@ describe('mergeProps', () => {
         return props;
       });
 
-      mergeProps<'div'>(
-        { role: 'button', class: 'test-class' },
-        { role: 'tab' },
-        propsGetter,
-        { id: 'one' },
-      );
+      mergeProps<'div'>({ role: 'button', class: 'test-class' }, { role: 'tab' }, propsGetter, {
+        id: 'one',
+      });
       expect(propsGetter).toHaveBeenCalledTimes(1);
       expect(observedProps).toEqual({ role: 'tab', class: 'test-class' });
     });
@@ -393,11 +392,9 @@ describe('mergeProps', () => {
     });
 
     it('accepts the result of the props getter as replacement', () => {
-      const result = mergeProps<'div'>(
-        { id: 'two', role: 'tab' },
-        { id: 'one' },
-        () => ({ class: 'test-class' }),
-      );
+      const result = mergeProps<'div'>({ id: 'two', role: 'tab' }, { id: 'one' }, () => ({
+        class: 'test-class',
+      }));
       expect(result).toEqual({ class: 'test-class' });
     });
 

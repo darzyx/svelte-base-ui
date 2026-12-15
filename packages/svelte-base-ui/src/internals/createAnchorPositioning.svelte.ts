@@ -54,11 +54,7 @@ export interface SideShiftMode {
 export type CollisionAvoidance = SideFlipMode | SideShiftMode;
 
 export type AnchorProp =
-  | Element
-  | null
-  | VirtualElement
-  | (() => Element | VirtualElement | null)
-  | undefined;
+  Element | null | VirtualElement | (() => Element | VirtualElement | null) | undefined;
 
 export interface CreateAnchorPositioningOptions {
   floatingRootContext: FloatingRootContext;
@@ -159,7 +155,7 @@ export function createAnchorPositioning(
 
   const mountSide = $derived(mountPlacement ? getSide(mountPlacement) : null);
   const mountAlign = $derived(
-    mountPlacement && lockAlign ? (getAlignment(mountPlacement) || 'center') : null,
+    mountPlacement && lockAlign ? getAlignment(mountPlacement) || 'center' : null,
   );
 
   const physicalPreferredSide = $derived<PhysicalSide>(
@@ -222,7 +218,9 @@ export function createAnchorPositioning(
 
     const commonCollisionProps = {
       boundary:
-        collisionBoundary === 'clipping-ancestors' ? ('clippingAncestors' as const) : collisionBoundary,
+        collisionBoundary === 'clipping-ancestors'
+          ? ('clippingAncestors' as const)
+          : collisionBoundary,
       padding: cp,
     };
 
@@ -282,8 +280,7 @@ export function createAnchorPositioning(
                   const { width, height } = currentArrow.getBoundingClientRect();
                   const sideAxis = getSideAxis(getSide(limitData.placement));
                   const arrowSize = sideAxis === 'y' ? width : height;
-                  const offsetAmount =
-                    sideAxis === 'y' ? cp.left + cp.right : cp.top + cp.bottom;
+                  const offsetAmount = sideAxis === 'y' ? cp.left + cp.right : cp.top + cp.bottom;
                   return {
                     offset: arrowSize / 2 + offsetAmount / 2,
                   };
@@ -315,7 +312,10 @@ export function createAnchorPositioning(
 
           const floatingStyle = floating.style;
           floatingStyle.setProperty(CommonPositionerCssVars.availableWidth, `${availableWidth}px`);
-          floatingStyle.setProperty(CommonPositionerCssVars.availableHeight, `${availableHeight}px`);
+          floatingStyle.setProperty(
+            CommonPositionerCssVars.availableHeight,
+            `${availableHeight}px`,
+          );
           floatingStyle.setProperty(CommonPositionerCssVars.anchorWidth, `${anchorWidth}px`);
           floatingStyle.setProperty(CommonPositionerCssVars.anchorHeight, `${anchorHeight}px`);
         },
@@ -480,7 +480,8 @@ export function createAnchorPositioning(
 
   const positionerStyles = $derived.by<StyleProperties>(() => {
     const adaptive = options.adaptiveOrigin?.();
-    const adaptiveData = (floating.middlewareData as Record<string, any>).adaptiveOrigin || DEFAULT_SIDES;
+    const adaptiveData =
+      (floating.middlewareData as Record<string, any>).adaptiveOrigin || DEFAULT_SIDES;
     const resolvedPosition: 'absolute' | 'fixed' = floating.isPositioned ? positionMethod : 'fixed';
 
     let base: StyleProperties;
@@ -501,8 +502,10 @@ export function createAnchorPositioning(
 
   const arrowStyles = $derived<StyleProperties>({
     position: 'absolute',
-    top: floating.middlewareData.arrow?.y != null ? `${floating.middlewareData.arrow.y}px` : undefined,
-    left: floating.middlewareData.arrow?.x != null ? `${floating.middlewareData.arrow.x}px` : undefined,
+    top:
+      floating.middlewareData.arrow?.y != null ? `${floating.middlewareData.arrow.y}px` : undefined,
+    left:
+      floating.middlewareData.arrow?.x != null ? `${floating.middlewareData.arrow.x}px` : undefined,
   });
 
   const arrowUncentered = $derived(floating.middlewareData.arrow?.centerOffset !== 0);

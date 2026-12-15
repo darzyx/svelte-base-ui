@@ -218,9 +218,7 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
 
       const reopenedPopup = screen.getByTestId('popup').element() as HTMLElement;
       const positioner = screen.getByTestId('positioner').element() as HTMLElement;
-      await Promise.all(
-        positioner.getAnimations().map((a) => a.finished.catch(() => {})),
-      );
+      await Promise.all(positioner.getAnimations().map((a) => a.finished.catch(() => {})));
 
       expect(reopenedPopup).not.toHaveAttribute('data-instant');
     });
@@ -245,7 +243,10 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
       `);
 
       const endingInstants: (string | undefined)[] = [];
-      let controls: { setOpen: (v: boolean) => void; setTriggerId?: (v: string | null) => void } | null = null;
+      let controls: {
+        setOpen: (v: boolean) => void;
+        setTriggerId?: (v: string | null) => void;
+      } | null = null;
 
       const screen = await render(PopoverDetachedTriggersHost, {
         scenario: 'prop-driven-close-after-switch',

@@ -175,9 +175,7 @@
     ]),
   );
 
-  const itemProps = $derived(
-    mergePropsN([click().item, dismiss().item, listNavigation().item]),
-  );
+  const itemProps = $derived(mergePropsN([click().item, dismiss().item, listNavigation().item]));
 </script>
 
 {#if mode === 'autocomplete'}

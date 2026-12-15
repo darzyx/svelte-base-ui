@@ -5,11 +5,7 @@ import type { InteractionType } from '../floating/types.js';
 import PopupFocusPropsHost from './__fixtures__/PopupFocusPropsHost.svelte';
 
 export type PopupFocusPropsKind =
-  | 'dialog-modal'
-  | 'dialog-non-modal'
-  | 'popover'
-  | 'menu'
-  | 'select';
+  'dialog-modal' | 'dialog-non-modal' | 'popover' | 'menu' | 'select';
 
 export interface FocusTargets {
   readonly outside: { readonly current: HTMLInputElement | null };
@@ -75,7 +71,10 @@ export function describePopupFocusProps(config: PopupFocusPropsConfig): void {
           render(PopupFocusPropsHost, {
             kind,
             withPopupInputs: true,
-            makeInitialFocus: ({ inside }: FocusTargets) => () => inside.current,
+            makeInitialFocus:
+              ({ inside }: FocusTargets) =>
+              () =>
+                inside.current,
           });
 
           await user.click(getTrigger());
@@ -219,7 +218,10 @@ export function describePopupFocusProps(config: PopupFocusPropsConfig): void {
         const user = userEvent.setup();
         render(PopupFocusPropsHost, {
           kind,
-          makeFinalFocus: ({ outside }: FocusTargets) => () => outside.current,
+          makeFinalFocus:
+            ({ outside }: FocusTargets) =>
+            () =>
+              outside.current,
         });
 
         await user.click(getTrigger());

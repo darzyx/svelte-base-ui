@@ -56,7 +56,10 @@
   };
 
   const setDynamicPopupHeight: Attachment<HTMLElement> = (node) => {
-    Object.defineProperty(node, 'offsetHeight', { configurable: true, get: () => getPopupHeight() });
+    Object.defineProperty(node, 'offsetHeight', {
+      configurable: true,
+      get: () => getPopupHeight(),
+    });
   };
 
   const setChild100: Attachment<HTMLElement> = (node) => {
@@ -192,9 +195,7 @@
             />
             <Drawer.Portal keepMounted>
               <Drawer.Viewport>
-                <Drawer.Popup initialFocus={false} {@attach setChild100}>
-                  Child drawer
-                </Drawer.Popup>
+                <Drawer.Popup initialFocus={false} {@attach setChild100}>Child drawer</Drawer.Popup>
               </Drawer.Viewport>
             </Drawer.Portal>
           </Drawer.Root>

@@ -43,9 +43,7 @@ export function setMenuRootContext<Payload = unknown>(store: MenuStore<Payload> 
 
 export function useMenuRootContext<Payload = unknown>(optional?: false): MenuStore<Payload>;
 export function useMenuRootContext<Payload = unknown>(optional: true): MenuStore<Payload> | null;
-export function useMenuRootContext<Payload = unknown>(
-  optional = false,
-): MenuStore<Payload> | null {
+export function useMenuRootContext<Payload = unknown>(optional = false): MenuStore<Payload> | null {
   const ctx = getContext<MenuStore<Payload> | undefined>(MENU_ROOT_KEY) ?? null;
   if (!ctx && !optional) {
     throw new Error(

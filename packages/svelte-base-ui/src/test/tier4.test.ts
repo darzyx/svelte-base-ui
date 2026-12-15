@@ -178,7 +178,10 @@ describe('Tier 4 Complex Inputs & ScrollArea (Slider, NumberField, OTPField, Scr
       expect(slot2.value).toBe('3');
       expect(slot3.value).toBe('4');
       expect(getByTestId('otp-root')).toHaveAttribute('data-complete');
-      expect(onOtpComplete).toHaveBeenCalledWith('1234', expect.objectContaining({ reason: 'input-paste' }));
+      expect(onOtpComplete).toHaveBeenCalledWith(
+        '1234',
+        expect.objectContaining({ reason: 'input-paste' }),
+      );
 
       // Backspace removes character at slot 3
       await fireEvent.keyDown(slot3, { key: 'Backspace' });

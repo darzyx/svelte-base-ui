@@ -17,9 +17,7 @@ describe('<NavigationMenu.Arrow />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(NavMenuPartsHost, { scenario: 'arrow-missing-positioner' }),
-      ).toThrow(
+      expect(() => render(NavMenuPartsHost, { scenario: 'arrow-missing-positioner' })).toThrow(
         'Base UI: NavigationMenuPositionerContext is missing. NavigationMenuPositioner parts must be placed within <NavigationMenu.Positioner>.',
       );
     } finally {

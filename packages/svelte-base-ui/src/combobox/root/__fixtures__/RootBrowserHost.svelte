@@ -198,7 +198,12 @@
     </Combobox.Portal>
   </Combobox.Root>
 {:else if scenario === 'scroll-inline-mount-items'}
-  <Combobox.Root items={['apple', 'banana', 'cherry']} inline bind:open={() => true, () => {}} defaultValue="banana">
+  <Combobox.Root
+    items={['apple', 'banana', 'cherry']}
+    inline
+    bind:open={() => true, () => {}}
+    defaultValue="banana"
+  >
     <Combobox.Input data-testid="input" />
     <Combobox.List>
       {#snippet item(it: string)}
@@ -258,7 +263,11 @@
     </Combobox.List>
   </Combobox.Root>
 {:else if scenario === 'inline-no-stale-clear'}
-  <Combobox.Root items={['apple', 'banana', 'blueberry', 'cherry']} inline bind:open={() => true, () => {}}>
+  <Combobox.Root
+    items={['apple', 'banana', 'blueberry', 'cherry']}
+    inline
+    bind:open={() => true, () => {}}
+  >
     <Combobox.Input data-testid="input" />
     <Combobox.List>
       {#snippet item(it: string)}
@@ -599,7 +608,12 @@
     </Combobox.Portal>
   </Combobox.Root>
 {:else if scenario === 'controlled-open-ignores-close'}
-  <Combobox.Root multiple items={['apple', 'apricot', 'banana']} bind:open={() => true, () => {}} onOpenChange={() => {}}>
+  <Combobox.Root
+    multiple
+    items={['apple', 'apricot', 'banana']}
+    bind:open={() => true, () => {}}
+    onOpenChange={() => {}}
+  >
     <Combobox.Input data-testid="input" />
     <Combobox.Portal>
       <Combobox.Positioner>

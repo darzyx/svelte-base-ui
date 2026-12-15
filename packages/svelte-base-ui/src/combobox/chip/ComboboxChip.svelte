@@ -105,12 +105,7 @@
         store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
       });
       nextIndex = undefined;
-    } else if (
-      event.key.length === 1 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    ) {
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       nextIndex = undefined;
     } else {
       return;

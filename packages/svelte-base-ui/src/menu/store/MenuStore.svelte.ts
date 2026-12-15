@@ -572,7 +572,9 @@ export class MenuStore<Payload = unknown> {
         const label = entry ? entry.getLabel() : undefined;
         this.#options.onItemHighlighted(
           nextReported,
-          createGenericEventDetails(reason, event as any, { label }) as MenuRootHighlightEventDetails,
+          createGenericEventDetails(reason, event as any, {
+            label,
+          }) as MenuRootHighlightEventDetails,
         );
       }
     }
@@ -640,7 +642,11 @@ export class MenuStore<Payload = unknown> {
     const win = el.ownerDocument?.defaultView;
     if (win) {
       const style = win.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse'
+      ) {
         return false;
       }
     }
@@ -756,9 +762,7 @@ export class MenuStore<Payload = unknown> {
     }
 
     const current = this.#highlight.current;
-    const currentIdx = current
-      ? list.findIndex((i) => i.element === current)
-      : -1;
+    const currentIdx = current ? list.findIndex((i) => i.element === current) : -1;
 
     let nextIdx: number;
     if (currentIdx === -1) {

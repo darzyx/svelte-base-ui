@@ -47,10 +47,12 @@ export type AutocompleteLeafItem<Items> = Items extends readonly {
     : Items;
 
 export type AutocompleteItemsSource<Item = any> =
-  | readonly { readonly items: readonly Item[] }[]
-  | readonly Item[];
+  readonly { readonly items: readonly Item[] }[] | readonly Item[];
 
-export interface AutocompleteRootProps<Item = any, Items extends readonly any[] = AutocompleteItemsSource<Item>> {
+export interface AutocompleteRootProps<
+  Item = any,
+  Items extends readonly any[] = AutocompleteItemsSource<Item>,
+> {
   items?: Items | undefined;
   filteredItems?: AutocompleteItemsSource<Item> | undefined;
   filter?:
@@ -68,8 +70,7 @@ export interface AutocompleteRootProps<Item = any, Items extends readonly any[] 
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?:
-    | ((open: boolean, eventDetails: AutocompleteRootChangeEventDetails) => void)
-    | undefined;
+    ((open: boolean, eventDetails: AutocompleteRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   onItemHighlighted?:
     | ((itemValue: Item | undefined, eventDetails: AutocompleteHighlightEventDetails) => void)

@@ -38,7 +38,9 @@
   }: Record<string, any> = $props();
 
   const hookFilter = $derived(
-    useFilterValue !== undefined ? Combobox.useFilter({ value: useFilterValue }).contains : undefined,
+    useFilterValue !== undefined
+      ? Combobox.useFilter({ value: useFilterValue }).contains
+      : undefined,
   );
   const resolvedFilter = $derived(filter !== undefined ? filter : hookFilter);
 
@@ -169,13 +171,7 @@
     </Combobox.List>
   </Combobox.Root>
 {:else if mode === 'virtualized-external'}
-  <Combobox.Root
-    {items}
-    virtualized
-    defaultOpen
-    {onValueChange}
-    {onItemHighlighted}
-  >
+  <Combobox.Root {items} virtualized defaultOpen {onValueChange} {onItemHighlighted}>
     <Combobox.Input data-testid="input" />
     <Combobox.List>
       <VirtualizedUserItems />
@@ -220,7 +216,7 @@
     </Combobox.List>
   </Combobox.Root>
 {:else if mode === 'invalid-items'}
-  <Combobox.Root items={items} />
+  <Combobox.Root {items} />
 {:else}
   <Combobox.Root
     {items}
@@ -294,9 +290,7 @@
               {:else if typeof entry === 'string'}
                 <Combobox.Item value={entry}>{entry}</Combobox.Item>
               {:else}
-                <Combobox.Item
-                  value={isItemEqualToValue ? entry.name.toLowerCase() : entry.id}
-                >
+                <Combobox.Item value={isItemEqualToValue ? entry.name.toLowerCase() : entry.id}>
                   {entry.name}
                 </Combobox.Item>
               {/if}

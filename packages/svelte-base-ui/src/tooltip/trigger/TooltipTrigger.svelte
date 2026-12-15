@@ -90,7 +90,11 @@
   });
 
   $effect.pre(() => {
-    if (isOpenedByThisTrigger || isMountedByThisTrigger || store.context.triggerElements.size <= 1) {
+    if (
+      isOpenedByThisTrigger ||
+      isMountedByThisTrigger ||
+      store.context.triggerElements.size <= 1
+    ) {
       store.setIsInstantPhase(delayGroup.isInstantPhase);
     }
   });
@@ -104,7 +108,11 @@
     if (!el) {
       return undefined;
     }
-    return store.registerTrigger(id, el, untrack(() => payload));
+    return store.registerTrigger(
+      id,
+      el,
+      untrack(() => payload),
+    );
   });
 
   $effect.pre(() => {
@@ -189,11 +197,7 @@
     const triggerEl = triggerElement;
     const targetInsideTrigger = Boolean(triggerEl && target && contains(triggerEl, target));
 
-    if (
-      nestedTriggerHovered &&
-      store.open &&
-      store.lastOpenChangeReason === REASONS.triggerHover
-    ) {
+    if (nestedTriggerHovered && store.open && store.lastOpenChangeReason === REASONS.triggerHover) {
       store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
       return;
     }

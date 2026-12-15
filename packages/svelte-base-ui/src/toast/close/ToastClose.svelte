@@ -1,10 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
-  import {
-    useToastProviderContext,
-    useToastRootContext,
-  } from '../ToastContext.svelte.js';
+  import { useToastProviderContext, useToastRootContext } from '../ToastContext.svelte.js';
   import type { ToastCloseProps, ToastCloseState } from '../types.js';
 
   let {

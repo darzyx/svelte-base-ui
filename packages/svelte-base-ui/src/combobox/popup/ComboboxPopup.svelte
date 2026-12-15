@@ -148,7 +148,9 @@
     };
   };
 
-  const resolvedId = $derived(idProp ?? (store.inputInsidePopup ? store.defaultPopupId : undefined));
+  const resolvedId = $derived(
+    idProp ?? (store.inputInsidePopup ? store.defaultPopupId : undefined),
+  );
 
   $effect.pre(() => {
     store.setPopupId(popupElement?.id || resolvedId);
@@ -171,7 +173,9 @@
     {
       id: resolvedId,
       role: store.inputInsidePopup ? 'dialog' : 'presentation',
-      ...(store.inputInsidePopup ? FOCUSABLE_POPUP_PROPS : { [Object.keys(FOCUSABLE_POPUP_PROPS)[0]!]: '' }),
+      ...(store.inputInsidePopup
+        ? FOCUSABLE_POPUP_PROPS
+        : { [Object.keys(FOCUSABLE_POPUP_PROPS)[0]!]: '' }),
       onfocus,
       onblur,
       onpointermove,

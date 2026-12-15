@@ -94,7 +94,12 @@ export function replaceOTPValue(
   const nextChars = Array.from(normalizedValue);
   const prefix = chars.slice(0, index).join('');
   const suffix = chars.slice(index + nextChars.length).join('');
-  return normalizeOTPValue(`${prefix}${normalizedValue}${suffix}`, length, validationType, normalizeValue);
+  return normalizeOTPValue(
+    `${prefix}${normalizedValue}${suffix}`,
+    length,
+    validationType,
+    normalizeValue,
+  );
 }
 
 export function removeOTPCharacter(currentValue: string, index: number): string {

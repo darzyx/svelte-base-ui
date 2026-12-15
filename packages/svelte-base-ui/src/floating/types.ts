@@ -95,7 +95,8 @@ export interface FloatingRootContext {
   readonly positionReference: ReferenceType | null;
   readonly floatingId: string | undefined;
   readonly context: {
-    onOpenChange: ((open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void) | undefined;
+    onOpenChange:
+      ((open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void) | undefined;
     readonly dataRef: { current: ContextData };
     readonly events: FloatingEvents;
     nested: boolean;
@@ -159,10 +160,7 @@ export interface HandleClose {
 export type SafePolygonOptions = HandleCloseOptions;
 
 export type PortalContainer =
-  | HTMLElement
-  | ShadowRoot
-  | null
-  | (() => HTMLElement | ShadowRoot | null);
+  HTMLElement | ShadowRoot | null | (() => HTMLElement | ShadowRoot | null);
 
 export type InitialFocusProp =
   | boolean

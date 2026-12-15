@@ -78,9 +78,7 @@
     getRetainGroup: () => submenuStore.mounted,
   });
 
-  const visible = $derived(
-    parentFilterRuntime ? filterItem.visible || submenuStore.mounted : true,
-  );
+  const visible = $derived(parentFilterRuntime ? filterItem.visible || submenuStore.mounted : true);
 
   // Filtering the trigger out unmounts it, leaving its submenu open with no anchor.
   $effect.pre(() => {
@@ -193,10 +191,7 @@
 
     if (submenuRootContext?.onTriggerKeyDown) {
       submenuRootContext.onTriggerKeyDown(event);
-      if (
-        event.defaultPrevented ||
-        (event as BaseUIEvent<KeyboardEvent>).baseUIHandlerPrevented
-      ) {
+      if (event.defaultPrevented || (event as BaseUIEvent<KeyboardEvent>).baseUIHandlerPrevented) {
         return;
       }
     }
@@ -255,8 +250,7 @@
     if (
       submenuStore.open &&
       (interactionType === 'keyboard' ||
-        (interactionType === 'mouse' &&
-          submenuStore.openChangeReason === REASONS.triggerPress))
+        (interactionType === 'mouse' && submenuStore.openChangeReason === REASONS.triggerPress))
     ) {
       submenuStore.virtualFocusElement?.focus({ preventScroll: true });
     }

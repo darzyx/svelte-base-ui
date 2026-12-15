@@ -65,9 +65,7 @@ const pointerEventsMutationOwnerByScopeElement = new WeakMap<
   PointerEventsMutationState
 >();
 
-export function clearSafePolygonPointerEventsMutation(
-  instance: PointerEventsMutationState,
-): void {
+export function clearSafePolygonPointerEventsMutation(instance: PointerEventsMutationState): void {
   if (!instance.performedPointerEventsMutation) {
     return;
   }
@@ -329,8 +327,7 @@ export function createHoverReferenceInteraction(
           ? false
           : isOverInactiveTrigger(currentDomReference, triggerNode, eventTarget);
       const isOpen = store.open;
-      const isInClosingTransition =
-        options.isClosing?.() ?? store.transitionStatus === 'ending';
+      const isInClosingTransition = options.isClosing?.() ?? store.transitionStatus === 'ending';
       const isHoverCloseTransition = !isOpen && isInClosingTransition && isHoverCloseActive;
       const isReenteringSameTriggerDuringCloseTransition =
         !isOverInactive &&
@@ -359,10 +356,7 @@ export function createHoverReferenceInteraction(
       if (openDelay) {
         instance.openChangeTimeout.start(openDelay, () => {
           if (shouldOpen && checkShouldOpen()) {
-            store.setOpen(
-              true,
-              createChangeEventDetails(REASONS.triggerHover, event, triggerNode),
-            );
+            store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerNode));
           }
         });
       } else if (shouldOpen) {
@@ -520,10 +514,7 @@ export function createHoverReferenceInteraction(
         const latestStore = getStore();
         const latestOpen = latestStore.open;
         if (!instance.blockMouseMove && (!latestOpen || isOverInactive) && checkShouldOpen()) {
-          latestStore.setOpen(
-            true,
-            createChangeEventDetails(REASONS.triggerHover, event, trigger),
-          );
+          latestStore.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, trigger));
         }
       }
 

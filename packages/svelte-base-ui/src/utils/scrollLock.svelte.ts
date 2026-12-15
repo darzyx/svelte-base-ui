@@ -28,7 +28,9 @@ function hasInsetScrollbars(referenceElement: Element | null): boolean {
 
 function supportsStableScrollbarGutter(referenceElement: Element | null): boolean {
   const supported =
-    typeof CSS !== 'undefined' && Boolean(CSS.supports) && CSS.supports('scrollbar-gutter', 'stable');
+    typeof CSS !== 'undefined' &&
+    Boolean(CSS.supports) &&
+    CSS.supports('scrollbar-gutter', 'stable');
 
   if (!supported || typeof document === 'undefined') {
     return false;

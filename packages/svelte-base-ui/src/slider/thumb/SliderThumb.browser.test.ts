@@ -278,10 +278,18 @@ describe('<Slider.Thumb /> (browser)', () => {
           getHorizontalSliderRect(1000),
         );
 
-        dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 20, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 199, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 199, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 199, clientY: 0 }]);
+        dispatchTouchEvent(sliderControl, 'touchstart', [
+          { identifier: 1, clientX: 20, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 199, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 199, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 199, clientY: 0 },
+        ]);
 
         expect(thumbStyles.getPropertyValue('left')).toBe('200px');
         dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 0, clientY: 0 }]);
@@ -301,10 +309,18 @@ describe('<Slider.Thumb /> (browser)', () => {
           getHorizontalSliderRect(1000),
         );
 
-        dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 400, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 699, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 699, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 699, clientY: 0 }]);
+        dispatchTouchEvent(sliderControl, 'touchstart', [
+          { identifier: 1, clientX: 400, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 699, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 699, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 699, clientY: 0 },
+        ]);
 
         expect(computedStyles.thumb2.getPropertyValue('left')).toBe('700px');
         dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 0, clientY: 0 }]);

@@ -147,10 +147,7 @@ export function describePopupConformance(config: PopupConformanceConfig): void {
       it('is called with the new open state and the change details', async () => {
         const user = userEvent.setup();
         const handleOpenChange = vi.fn();
-        render(
-          PopupConformanceHost,
-          baseProps({ root: { onOpenChange: handleOpenChange } }),
-        );
+        render(PopupConformanceHost, baseProps({ root: { onOpenChange: handleOpenChange } }));
         expect(handleOpenChange).not.toHaveBeenCalled();
 
         await openWithTrigger(user);
@@ -186,10 +183,7 @@ export function describePopupConformance(config: PopupConformanceConfig): void {
             eventDetails.cancel();
           }
         });
-        render(
-          PopupConformanceHost,
-          baseProps({ root: { onOpenChange: handleOpenChange } }),
-        );
+        render(PopupConformanceHost, baseProps({ root: { onOpenChange: handleOpenChange } }));
 
         await openWithTrigger(user);
         await waitFor(() => {
@@ -212,20 +206,14 @@ export function describePopupConformance(config: PopupConformanceConfig): void {
       describe('ARIA attributes', () => {
         if (expectedPopupRole) {
           it(`has the ${expectedPopupRole} role on the popup`, () => {
-            render(
-              PopupConformanceHost,
-              baseProps({ root: { open: true }, controlled: true }),
-            );
+            render(PopupConformanceHost, baseProps({ root: { open: true }, controlled: true }));
             expect(getPopup()).toHaveAttribute('role', expectedPopupRole);
           });
         }
 
         if (triggerMouseAction === 'click') {
           it('has the `aria-controls` attribute on the trigger', () => {
-            render(
-              PopupConformanceHost,
-              baseProps({ root: { open: true }, controlled: true }),
-            );
+            render(PopupConformanceHost, baseProps({ root: { open: true }, controlled: true }));
             const trigger = getTrigger();
             const popup = getPopup();
             if (combobox) {

@@ -29,7 +29,10 @@
 <main class="page">
   <header>
     <h1>svelte-base-ui Playground</h1>
-    <p>Interactive showcase of unstyled, accessible Svelte 5 components ported from MUI Base UI v1.9.0.</p>
+    <p>
+      Interactive showcase of unstyled, accessible Svelte 5 components ported from MUI Base UI
+      v1.9.0.
+    </p>
   </header>
 
   <Tabs.Root bind:value={activeTab}>
@@ -92,7 +95,8 @@
               <Accordion.Trigger class="btn">What is svelte-base-ui?</Accordion.Trigger>
             </Accordion.Header>
             <Accordion.Panel>
-              An idiomatic Svelte 5 port of MUI Base UI v1.9.0 with full accessibility and cross-browser parity.
+              An idiomatic Svelte 5 port of MUI Base UI v1.9.0 with full accessibility and
+              cross-browser parity.
             </Accordion.Panel>
           </Accordion.Item>
         </Accordion.Root>
@@ -144,7 +148,10 @@
     <Tabs.Panel value="selection" class="panel">
       <section class="card">
         <h2>Select ({fruit ?? 'none'})</h2>
-        <Select.Root bind:value={fruit} items={{ apple: 'Apple', banana: 'Banana', cherry: 'Cherry' }}>
+        <Select.Root
+          bind:value={fruit}
+          items={{ apple: 'Apple', banana: 'Banana', cherry: 'Cherry' }}
+        >
           <Select.Trigger class="btn">
             <Select.Value placeholder="Choose fruit…" />
             <Select.Icon />
@@ -153,9 +160,15 @@
             <Select.Positioner sideOffset={6}>
               <Select.Popup class="popup menu">
                 <Select.List>
-                  <Select.Item value="apple" class="option"><Select.ItemText>Apple</Select.ItemText></Select.Item>
-                  <Select.Item value="banana" class="option"><Select.ItemText>Banana</Select.ItemText></Select.Item>
-                  <Select.Item value="cherry" class="option"><Select.ItemText>Cherry</Select.ItemText></Select.Item>
+                  <Select.Item value="apple" class="option">
+                    <Select.ItemText>Apple</Select.ItemText>
+                  </Select.Item>
+                  <Select.Item value="banana" class="option">
+                    <Select.ItemText>Banana</Select.ItemText>
+                  </Select.Item>
+                  <Select.Item value="cherry" class="option">
+                    <Select.ItemText>Cherry</Select.ItemText>
+                  </Select.Item>
                 </Select.List>
               </Select.Popup>
             </Select.Positioner>
@@ -208,7 +221,10 @@
 
 <style>
   .page {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
     max-width: 760px;
     margin: 0 auto;
     padding: 2rem 1.5rem;

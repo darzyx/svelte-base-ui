@@ -262,9 +262,11 @@ describe('<Checkbox.Root />', () => {
     });
 
     it('does not update its state when onCheckedChange cancels the event', async () => {
-      const handleChange = vi.fn((_checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => {
-        eventDetails.cancel();
-      });
+      const handleChange = vi.fn(
+        (_checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => {
+          eventDetails.cancel();
+        },
+      );
 
       render(Checkbox.Root, { onCheckedChange: handleChange });
       const checkbox = screen.getByRole('checkbox');

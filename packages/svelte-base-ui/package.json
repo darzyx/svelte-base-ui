@@ -20,6 +20,10 @@
     "url": "git+https://github.com/darzyx/svelte-base-ui.git",
     "directory": "packages/svelte-base-ui"
   },
+  "homepage": "https://github.com/darzyx/svelte-base-ui#readme",
+  "bugs": {
+    "url": "https://github.com/darzyx/svelte-base-ui/issues"
+  },
   "files": [
     "dist",
     "docs",

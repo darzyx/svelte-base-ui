@@ -98,7 +98,10 @@
   });
 
   const formError = $derived.by(() => {
-    if (!effectiveName || !Object.prototype.hasOwnProperty.call(formContext.errors, effectiveName)) {
+    if (
+      !effectiveName ||
+      !Object.prototype.hasOwnProperty.call(formContext.errors, effectiveName)
+    ) {
       return null;
     }
     return formContext.errors[effectiveName] ?? null;

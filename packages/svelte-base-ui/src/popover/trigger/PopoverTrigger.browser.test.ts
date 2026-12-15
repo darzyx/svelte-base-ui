@@ -13,7 +13,9 @@ describe('<Popover.Trigger /> (browser)', () => {
     await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('Content');
-      expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+      expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(
+        true,
+      );
     });
 
     await userEvent.tab({ shift: true });

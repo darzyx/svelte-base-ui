@@ -75,8 +75,12 @@ describe('<NavigationMenu.Root /> (browser)', () => {
     const trigger1 = screen.getByTestId('trigger-1').element() as HTMLElement;
     const trigger2 = screen.getByTestId('trigger-2');
 
-    trigger1.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }));
-    trigger1.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    trigger1.dispatchEvent(
+      new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }),
+    );
+    trigger1.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }),
+    );
     trigger1.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
     trigger1.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await tick();
@@ -98,14 +102,22 @@ describe('<NavigationMenu.Root /> (browser)', () => {
     const trigger = screen.getByTestId('trigger-1');
     const triggerEl = trigger.element() as HTMLElement;
 
-    triggerEl.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }));
-    triggerEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    triggerEl.dispatchEvent(
+      new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }),
+    );
+    triggerEl.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }),
+    );
     triggerEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
     triggerEl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await tick();
 
-    await expect.poll(() => document.querySelector('[data-testid="nested-trigger-2"]')).not.toBeNull();
-    const nestedTrigger2 = document.querySelector('[data-testid="nested-trigger-2"]') as HTMLElement;
+    await expect
+      .poll(() => document.querySelector('[data-testid="nested-trigger-2"]'))
+      .not.toBeNull();
+    const nestedTrigger2 = document.querySelector(
+      '[data-testid="nested-trigger-2"]',
+    ) as HTMLElement;
 
     nestedTrigger2.dispatchEvent(
       new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }),
@@ -119,7 +131,9 @@ describe('<NavigationMenu.Root /> (browser)', () => {
     nestedTrigger2.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await tick();
 
-    await expect.poll(() => document.querySelector('[data-testid="nested-popup-2"]')).not.toBeNull();
+    await expect
+      .poll(() => document.querySelector('[data-testid="nested-popup-2"]'))
+      .not.toBeNull();
 
     await userEvent.click(screen.getByTestId('outside'));
     await expect.poll(() => document.querySelector('[data-testid="popup-1"]')).toBeNull();
@@ -153,7 +167,9 @@ describe('<NavigationMenu.Root /> (browser)', () => {
       triggerProduct.click();
       await tick();
 
-      await expect.poll(() => document.querySelector('.test-navigation-menu-content')).not.toBeNull();
+      await expect
+        .poll(() => document.querySelector('.test-navigation-menu-content'))
+        .not.toBeNull();
       const productContent = document.querySelector('.test-navigation-menu-content') as HTMLElement;
       const productContentAnimations = mockAnimations(productContent);
       const productContentCloseAnimation = productContentAnimations.start();

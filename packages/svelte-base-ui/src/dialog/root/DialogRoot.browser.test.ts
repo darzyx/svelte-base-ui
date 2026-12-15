@@ -240,9 +240,13 @@ describe('<Dialog.Root /> (browser)', () => {
           expect(document.querySelector('[role="menu"]')).not.toBe(null);
         });
 
-        const menuPositioner = document.querySelector('[data-testid="menu-positioner"]') as HTMLElement;
+        const menuPositioner = document.querySelector(
+          '[data-testid="menu-positioner"]',
+        ) as HTMLElement;
         const menuInternalBackdrop = menuPositioner.previousElementSibling as HTMLElement;
-        menuInternalBackdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        menuInternalBackdrop.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+        );
         menuInternalBackdrop.click();
 
         await vi.waitFor(() => {
@@ -253,7 +257,9 @@ describe('<Dialog.Root /> (browser)', () => {
         const dialogPopup = document.querySelector('[data-testid="dialog-popup"]') as HTMLElement;
         const dialogInternalBackdrop = dialogPopup.previousElementSibling
           ?.previousElementSibling as HTMLElement;
-        dialogInternalBackdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        dialogInternalBackdrop.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+        );
         dialogInternalBackdrop.click();
 
         await vi.waitFor(() => {
@@ -279,9 +285,13 @@ describe('<Dialog.Root /> (browser)', () => {
           expect(pos?.previousElementSibling).not.toBe(null);
         });
 
-        const selectPositioner = document.querySelector('[data-testid="select-positioner"]') as HTMLElement;
+        const selectPositioner = document.querySelector(
+          '[data-testid="select-positioner"]',
+        ) as HTMLElement;
         const selectInternalBackdrop = selectPositioner.previousElementSibling as HTMLElement;
-        selectInternalBackdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        selectInternalBackdrop.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+        );
         selectInternalBackdrop.click();
 
         await vi.waitFor(() => {
@@ -292,7 +302,9 @@ describe('<Dialog.Root /> (browser)', () => {
         const dialogPopup = document.querySelector('[data-testid="dialog-popup"]') as HTMLElement;
         const dialogInternalBackdrop = dialogPopup.previousElementSibling
           ?.previousElementSibling as HTMLElement;
-        dialogInternalBackdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        dialogInternalBackdrop.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+        );
         dialogInternalBackdrop.click();
 
         await vi.waitFor(() => {
@@ -352,60 +364,57 @@ describe('<Dialog.Root /> (browser)', () => {
         });
       });
 
-      it(
-        'dismisses on first outside click after NumberField scrub interaction (pointer lock path)',
-        async () => {
-          const originalRequestPointerLock = Element.prototype.requestPointerLock;
-          const requestPointerLockSpy = vi.fn(() => Promise.resolve());
-          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      it('dismisses on first outside click after NumberField scrub interaction (pointer lock path)', async () => {
+        const originalRequestPointerLock = Element.prototype.requestPointerLock;
+        const requestPointerLockSpy = vi.fn(() => Promise.resolve());
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-          try {
-            Element.prototype.requestPointerLock =
-              requestPointerLockSpy as typeof originalRequestPointerLock;
+        try {
+          Element.prototype.requestPointerLock =
+            requestPointerLockSpy as typeof originalRequestPointerLock;
 
-            await render(DialogRootUpstreamHost, {
-              scenario: 'numberfield-scrub',
-            });
+          await render(DialogRootUpstreamHost, {
+            scenario: 'numberfield-scrub',
+          });
 
-            const scrubArea = document.querySelector('[data-testid="scrub-area"]') as HTMLElement;
+          const scrubArea = document.querySelector('[data-testid="scrub-area"]') as HTMLElement;
 
-            scrubArea.dispatchEvent(
-              new PointerEvent('pointerdown', {
-                bubbles: true,
-                cancelable: true,
-                pointerType: 'mouse',
-                button: 0,
-              }),
-            );
-            scrubArea.dispatchEvent(
-              new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
-            );
-            document.body.dispatchEvent(
-              new PointerEvent('pointerup', {
-                bubbles: true,
-                cancelable: true,
-                pointerType: 'mouse',
-                button: 0,
-              }),
-            );
-            document.body.dispatchEvent(
-              new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }),
-            );
-            // Advance the legitimate 0ms prevented-press suppression timer in createDismiss.
-            vi.advanceTimersByTime(0);
+          scrubArea.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              cancelable: true,
+              pointerType: 'mouse',
+              button: 0,
+            }),
+          );
+          scrubArea.dispatchEvent(
+            new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          document.body.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              cancelable: true,
+              pointerType: 'mouse',
+              button: 0,
+            }),
+          );
+          document.body.dispatchEvent(
+            new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          // Advance the legitimate 0ms prevented-press suppression timer in createDismiss.
+          vi.advanceTimersByTime(0);
 
-            document.body.click();
+          document.body.click();
 
-            await vi.waitFor(() => {
-              expect(document.querySelector('[role="dialog"]')).toBe(null);
-            });
-            expect(requestPointerLockSpy.mock.calls.length).toBe(platform.engine.webkit ? 0 : 1);
-          } finally {
-            vi.useRealTimers();
-            Element.prototype.requestPointerLock = originalRequestPointerLock;
-          }
-        },
-      );
+          await vi.waitFor(() => {
+            expect(document.querySelector('[role="dialog"]')).toBe(null);
+          });
+          expect(requestPointerLockSpy.mock.calls.length).toBe(platform.engine.webkit ? 0 : 1);
+        } finally {
+          vi.useRealTimers();
+          Element.prototype.requestPointerLock = originalRequestPointerLock;
+        }
+      });
     });
 
     describe('prop: onOpenChangeComplete', () => {
@@ -440,7 +449,9 @@ describe('<Dialog.Root /> (browser)', () => {
         openBtn.click();
 
         await vi.waitFor(() => {
-          const popup = document.querySelector('[data-testid="dialog-popup"]') as HTMLElement | null;
+          const popup = document.querySelector(
+            '[data-testid="dialog-popup"]',
+          ) as HTMLElement | null;
           expect(popup).not.toBe(null);
           expect(popup!.getAnimations().length).not.toBe(0);
         });
@@ -498,7 +509,9 @@ describe('<Dialog.Root /> (browser)', () => {
 
         const internalBackdrop = popup.previousElementSibling
           ?.previousElementSibling as HTMLElement;
-        internalBackdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+        internalBackdrop.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, button: 0 }),
+        );
         internalBackdrop.click();
 
         await vi.waitFor(() => {
@@ -612,9 +625,7 @@ describe('<Dialog.Root /> (browser)', () => {
       outside.dispatchEvent(
         createTouchEvent('touchstart', { touches: [touch1Start, touch2Start] }),
       );
-      outside.dispatchEvent(
-        createTouchEvent('touchmove', { touches: [touch1End, touch2Start] }),
-      );
+      outside.dispatchEvent(createTouchEvent('touchmove', { touches: [touch1End, touch2Start] }));
       outside.dispatchEvent(
         createTouchEvent('touchend', {
           changedTouches: [touch1End],
@@ -646,9 +657,7 @@ describe('<Dialog.Root /> (browser)', () => {
       outside.dispatchEvent(
         createTouchEvent('touchstart', { touches: [touch1Start, touch2Start] }),
       );
-      outside.dispatchEvent(
-        createTouchEvent('touchmove', { touches: [touch1End, touch2End] }),
-      );
+      outside.dispatchEvent(createTouchEvent('touchmove', { touches: [touch1End, touch2End] }));
       outside.dispatchEvent(
         createTouchEvent('touchend', {
           changedTouches: [touch1End, touch2End],
@@ -680,9 +689,7 @@ describe('<Dialog.Root /> (browser)', () => {
       outside.dispatchEvent(
         createTouchEvent('touchstart', { touches: [touch1Start, touch2Start] }),
       );
-      outside.dispatchEvent(
-        createTouchEvent('touchmove', { touches: [touch1Move, touch2Move] }),
-      );
+      outside.dispatchEvent(createTouchEvent('touchmove', { touches: [touch1Move, touch2Move] }));
 
       await flushMicrotasks();
 

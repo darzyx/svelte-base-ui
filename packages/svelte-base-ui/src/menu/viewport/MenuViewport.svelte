@@ -3,10 +3,7 @@
   import { popupViewportStateMapping } from '../../utils/popupStateMapping.js';
   import { createPopupViewport } from '../../utils/popups/createPopupViewport.svelte.js';
   import PopupViewportContent from '../../utils/popups/PopupViewportContent.svelte';
-  import {
-    useMenuPositionerContext,
-    useMenuRootContext,
-  } from '../MenuContext.svelte.js';
+  import { useMenuPositionerContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import type { MenuViewportProps, MenuViewportState } from '../types.js';
 
   let {

@@ -28,8 +28,14 @@ if (fs.existsSync(srcDocs)) {
 }
 
 // Copy LICENSE and README into package root for publishing
-fs.copyFileSync(path.join(repoRoot, 'LICENSE'), path.join(repoRoot, 'packages', 'svelte-base-ui', 'LICENSE'));
-fs.copyFileSync(path.join(repoRoot, 'README.md'), path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'));
+fs.copyFileSync(
+  path.join(repoRoot, 'LICENSE'),
+  path.join(repoRoot, 'packages', 'svelte-base-ui', 'LICENSE'),
+);
+fs.copyFileSync(
+  path.join(repoRoot, 'README.md'),
+  path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'),
+);
 
 // Strip test harnesses, co-located test files, and __fixtures__ from dist/ before publishing
 const distDir = path.join(repoRoot, 'packages', 'svelte-base-ui', 'dist');

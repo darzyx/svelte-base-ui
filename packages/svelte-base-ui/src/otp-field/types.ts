@@ -20,16 +20,13 @@ export type OTPFieldRootChangeEventReason =
 export type OTPFieldRootChangeEventDetails =
   BaseUIChangeEventDetails<OTPFieldRootChangeEventReason>;
 
-export type OTPFieldRootInvalidEventReason =
-  | typeof REASONS.inputChange
-  | typeof REASONS.inputPaste;
+export type OTPFieldRootInvalidEventReason = typeof REASONS.inputChange | typeof REASONS.inputPaste;
 
 export type OTPFieldRootInvalidEventDetails =
   BaseUIGenericEventDetails<OTPFieldRootInvalidEventReason>;
 
 export type OTPFieldRootCompleteEventReason =
-  | typeof REASONS.inputChange
-  | typeof REASONS.inputPaste;
+  typeof REASONS.inputChange | typeof REASONS.inputPaste;
 
 export type OTPFieldRootCompleteEventDetails =
   BaseUIGenericEventDetails<OTPFieldRootCompleteEventReason>;
@@ -60,14 +57,11 @@ export interface OTPFieldRootProps extends BaseUIComponentProps<'div', OTPFieldR
   value?: string | undefined;
   defaultValue?: string | undefined;
   onValueChange?:
-    | ((value: string, eventDetails: OTPFieldRootChangeEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: OTPFieldRootChangeEventDetails) => void) | undefined;
   onValueInvalid?:
-    | ((value: string, eventDetails: OTPFieldRootInvalidEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: OTPFieldRootInvalidEventDetails) => void) | undefined;
   onValueComplete?:
-    | ((value: string, eventDetails: OTPFieldRootCompleteEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: OTPFieldRootCompleteEventDetails) => void) | undefined;
   children?: Snippet | undefined;
 }
 

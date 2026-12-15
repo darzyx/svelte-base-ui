@@ -50,9 +50,11 @@
                         <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">
                           Build product UI without giving up control
                         </h2>
-                        <p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: rgb(75 85 99);">
-                          Hover Composition, then move off the right edge of the trigger and into the
-                          popup across the gap.
+                        <p
+                          style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: rgb(75 85 99);"
+                        >
+                          Hover Composition, then move off the right edge of the trigger and into
+                          the popup across the gap.
                         </p>
                       </div>
 

@@ -50,38 +50,38 @@
       {name}
       {onValueChange}
     >
-    <Combobox.InputGroup data-testid="cb-group">
-      {#if multiple}
-        <Combobox.Chips data-testid="cb-chips">
-          {#each (Array.isArray(value ?? defaultValue) ? (value ?? defaultValue) : []) as chip (chip)}
-            <Combobox.Chip data-testid={`cb-chip-${chip}`}>
-              {chip}
-              <Combobox.ChipRemove data-testid={`cb-chip-rm-${chip}`}>×</Combobox.ChipRemove>
-            </Combobox.Chip>
-          {/each}
-        </Combobox.Chips>
-      {/if}
-      <Combobox.Input data-testid="cb-input" />
-      <Combobox.Clear data-testid="cb-clear">Clear</Combobox.Clear>
-      <Combobox.Trigger data-testid="cb-trigger">Toggle</Combobox.Trigger>
-    </Combobox.InputGroup>
-    <Combobox.Status data-testid="cb-status">Ready</Combobox.Status>
-    <Combobox.Portal>
-      <Combobox.Positioner data-testid="cb-pos">
-        <Combobox.Popup data-testid="cb-popup">
-          <Combobox.Empty data-testid="cb-empty">No matches</Combobox.Empty>
-          <Combobox.List data-testid="cb-list">
-            {#snippet item(entry)}
-              <Combobox.Item value={entry} data-testid={`cb-opt-${entry}`}>
-                <Combobox.ItemIndicator data-testid={`cb-ind-${entry}`}>✓</Combobox.ItemIndicator>
-                {entry}
-              </Combobox.Item>
-            {/snippet}
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Positioner>
-    </Combobox.Portal>
-  </Combobox.Root>
+      <Combobox.InputGroup data-testid="cb-group">
+        {#if multiple}
+          <Combobox.Chips data-testid="cb-chips">
+            {#each Array.isArray(value ?? defaultValue) ? (value ?? defaultValue) : [] as chip (chip)}
+              <Combobox.Chip data-testid={`cb-chip-${chip}`}>
+                {chip}
+                <Combobox.ChipRemove data-testid={`cb-chip-rm-${chip}`}>×</Combobox.ChipRemove>
+              </Combobox.Chip>
+            {/each}
+          </Combobox.Chips>
+        {/if}
+        <Combobox.Input data-testid="cb-input" />
+        <Combobox.Clear data-testid="cb-clear">Clear</Combobox.Clear>
+        <Combobox.Trigger data-testid="cb-trigger">Toggle</Combobox.Trigger>
+      </Combobox.InputGroup>
+      <Combobox.Status data-testid="cb-status">Ready</Combobox.Status>
+      <Combobox.Portal>
+        <Combobox.Positioner data-testid="cb-pos">
+          <Combobox.Popup data-testid="cb-popup">
+            <Combobox.Empty data-testid="cb-empty">No matches</Combobox.Empty>
+            <Combobox.List data-testid="cb-list">
+              {#snippet item(entry)}
+                <Combobox.Item value={entry} data-testid={`cb-opt-${entry}`}>
+                  <Combobox.ItemIndicator data-testid={`cb-ind-${entry}`}>✓</Combobox.ItemIndicator>
+                  {entry}
+                </Combobox.Item>
+              {/snippet}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
   </DirectionProvider>
 {/snippet}
 

@@ -1,8 +1,5 @@
 import { untrack } from 'svelte';
-import {
-  useMenuFilterGroupContext,
-  type MenuFilterRuntime,
-} from './MenuFilterState.svelte.js';
+import { useMenuFilterGroupContext, type MenuFilterRuntime } from './MenuFilterState.svelte.js';
 
 export interface CreateFilterItemParams {
   runtime: MenuFilterRuntime | null;

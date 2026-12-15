@@ -1,4 +1,8 @@
-import type { BaseUIChangeEventDetails, BaseUIComponentProps, Orientation } from '../types/index.js';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIComponentProps,
+  Orientation,
+} from '../types/index.js';
 import type { REASONS } from '../internals/reasons.js';
 import type { TransitionStatus } from '../internals/stateAttributesMapping.js';
 
@@ -25,10 +29,7 @@ export interface TabsTabMetadata {
 }
 
 export type TabsRootChangeEventReason =
-  | typeof REASONS.none
-  | typeof REASONS.disabled
-  | typeof REASONS.missing
-  | typeof REASONS.initial;
+  typeof REASONS.none | typeof REASONS.disabled | typeof REASONS.missing | typeof REASONS.initial;
 
 export type TabsRootChangeEventDetails = BaseUIChangeEventDetails<
   TabsRootChangeEventReason,
@@ -40,20 +41,17 @@ export interface TabsRootState {
   tabActivationDirection: TabsTabActivationDirection;
 }
 
-export interface TabsRootProps
-  extends BaseUIComponentProps<'div', TabsRootState, HTMLDivElement> {
+export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState, HTMLDivElement> {
   value?: TabsTabValue | undefined;
   defaultValue?: TabsTabValue | undefined;
   orientation?: TabsRootOrientation | undefined;
   onValueChange?:
-    | ((value: TabsTabValue, eventDetails: TabsRootChangeEventDetails) => void)
-    | undefined;
+    ((value: TabsTabValue, eventDetails: TabsRootChangeEventDetails) => void) | undefined;
 }
 
 export type TabsListState = TabsRootState;
 
-export interface TabsListProps
-  extends BaseUIComponentProps<'div', TabsListState, HTMLDivElement> {
+export interface TabsListProps extends BaseUIComponentProps<'div', TabsListState, HTMLDivElement> {
   activateOnFocus?: boolean | undefined;
   loopFocus?: boolean | undefined;
 }
@@ -65,8 +63,10 @@ export interface TabsTabState {
   tabActivationDirection: TabsTabActivationDirection;
 }
 
-export interface TabsTabProps
-  extends Omit<BaseUIComponentProps<'button', TabsTabState, HTMLElement>, 'value'> {
+export interface TabsTabProps extends Omit<
+  BaseUIComponentProps<'button', TabsTabState, HTMLElement>,
+  'value'
+> {
   value: TabsTabValue;
   disabled?: boolean | undefined;
   nativeButton?: boolean | undefined;
@@ -77,8 +77,11 @@ export interface TabsIndicatorState extends TabsRootState {
   activeTabSize: TabsTabSize | null;
 }
 
-export interface TabsIndicatorProps
-  extends BaseUIComponentProps<'span', TabsIndicatorState, HTMLSpanElement> {
+export interface TabsIndicatorProps extends BaseUIComponentProps<
+  'span',
+  TabsIndicatorState,
+  HTMLSpanElement
+> {
   renderBeforeHydration?: boolean | undefined;
 }
 
@@ -87,8 +90,10 @@ export interface TabsPanelState extends TabsRootState {
   transitionStatus: TransitionStatus;
 }
 
-export interface TabsPanelProps
-  extends Omit<BaseUIComponentProps<'div', TabsPanelState, HTMLDivElement>, 'value'> {
+export interface TabsPanelProps extends Omit<
+  BaseUIComponentProps<'div', TabsPanelState, HTMLDivElement>,
+  'value'
+> {
   value: TabsTabValue;
   keepMounted?: boolean | undefined;
 }

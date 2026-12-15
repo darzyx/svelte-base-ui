@@ -11,11 +11,7 @@ import type {
   OffsetFunction,
   Side,
 } from '../internals/createAnchorPositioning.svelte.js';
-import type {
-  InitialFocusProp,
-  PortalContainer,
-  ReturnFocusProp,
-} from '../floating/types.js';
+import type { InitialFocusProp, PortalContainer, ReturnFocusProp } from '../floating/types.js';
 import type { BaseUIComponentProps } from '../types/index.js';
 import type { PopoverHandle } from './store/PopoverHandle.js';
 

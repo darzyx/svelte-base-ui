@@ -15,8 +15,10 @@ export interface CheckboxRootState extends FieldRootState {
   indeterminate: boolean;
 }
 
-export interface CheckboxRootProps
-  extends Omit<BaseUIComponentProps<'span', CheckboxRootState, HTMLElement>, 'onchange' | 'value'> {
+export interface CheckboxRootProps extends Omit<
+  BaseUIComponentProps<'span', CheckboxRootState, HTMLElement>,
+  'onchange' | 'value'
+> {
   id?: string | undefined;
   name?: string | undefined;
   form?: string | undefined;
@@ -24,8 +26,7 @@ export interface CheckboxRootProps
   defaultChecked?: boolean | undefined;
   disabled?: boolean | undefined;
   onCheckedChange?:
-    | ((checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => void)
-    | undefined;
+    ((checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => void) | undefined;
   readOnly?: boolean | undefined;
   required?: boolean | undefined;
   indeterminate?: boolean | undefined;
@@ -40,7 +41,10 @@ export interface CheckboxIndicatorState extends CheckboxRootState {
   transitionStatus: TransitionStatus;
 }
 
-export interface CheckboxIndicatorProps
-  extends BaseUIComponentProps<'span', CheckboxIndicatorState, HTMLSpanElement> {
+export interface CheckboxIndicatorProps extends BaseUIComponentProps<
+  'span',
+  CheckboxIndicatorState,
+  HTMLSpanElement
+> {
   keepMounted?: boolean | undefined;
 }

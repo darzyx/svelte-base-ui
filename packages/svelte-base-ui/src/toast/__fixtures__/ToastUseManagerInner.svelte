@@ -27,7 +27,14 @@
     label?: string;
     initialTitle?: string;
     onManager?: (manager: ReturnType<typeof useToastManager>) => void;
-    listMode?: 'default' | 'custom-title' | 'custom-description' | 'custom-type' | 'promise' | 'title-only' | 'dialog';
+    listMode?:
+      | 'default'
+      | 'custom-title'
+      | 'custom-description'
+      | 'custom-type'
+      | 'promise'
+      | 'title-only'
+      | 'dialog';
   } = $props();
 
   const manager = useToastManager();

@@ -6,10 +6,7 @@
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
-  import {
-    setComboboxItemContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { setComboboxItemContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxItemProps, ComboboxItemState } from '../types.js';
 
   let {
@@ -99,10 +96,7 @@
     if (disabled || !isRegistered || event.button !== 0 || !itemElement) return;
     // Drag-selection: commit on mouseup if this item is highlighted and pointerdown did NOT
     // start on this item itself (otherwise normal click handles it).
-    if (
-      store.highlightedElement === itemElement &&
-      store.pointerDownItemElement !== itemElement
-    ) {
+    if (store.highlightedElement === itemElement && store.pointerDownItemElement !== itemElement) {
       committedOnMouseUp = true;
       store.dragSelectFromTrigger = false;
       store.selectItem(value, event);

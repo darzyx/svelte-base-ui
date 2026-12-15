@@ -3,10 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { LIST_FUNCTIONAL_STYLES } from '../utils.js';
-  import {
-    useSelectPositionerContext,
-    useSelectRootContext,
-  } from '../SelectContext.svelte.js';
+  import { useSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectListProps } from '../types.js';
 
   let {

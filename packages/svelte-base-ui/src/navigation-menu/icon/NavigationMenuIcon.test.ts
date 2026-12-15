@@ -16,9 +16,7 @@ describe('<NavigationMenu.Icon />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(NavMenuPartsHost, { scenario: 'icon-missing-item' }),
-      ).toThrow(
+      expect(() => render(NavMenuPartsHost, { scenario: 'icon-missing-item' })).toThrow(
         'Base UI: NavigationMenuItem parts must be used within a <NavigationMenu.Item>.',
       );
     } finally {

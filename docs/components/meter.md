@@ -17,5 +17,6 @@ Displays a scalar measurement within a known range (`role="meter"`).
 ```
 
 ## Parts
+
 - `Meter.Root`: `value: number`, `min` (`0`), `max` (`100`), `format`, `locale`, `getAriaValueText`
 - `Meter.Label`, `Meter.Track`, `Meter.Indicator`, `Meter.Value` (supports `{#snippet children(formattedValue, value)}`)

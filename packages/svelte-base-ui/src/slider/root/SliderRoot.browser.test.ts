@@ -49,28 +49,25 @@ describe('<Slider.Root /> (browser)', () => {
     });
   });
 
-  it.skipIf(isWebKit)(
-    'should not break when initial value is out of range',
-    async () => {
-      const onValueChange = vi.fn();
-      const screen = await render(SliderRootHost, {
-        scenario: 'range',
-        value: [19, 41],
-        min: 20,
-        max: 40,
-        onValueChange,
-      });
+  it.skipIf(isWebKit)('should not break when initial value is out of range', async () => {
+    const onValueChange = vi.fn();
+    const screen = await render(SliderRootHost, {
+      scenario: 'range',
+      value: [19, 41],
+      min: 20,
+      max: 40,
+      onValueChange,
+    });
 
-      const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+    const sliderControl = screen.getByTestId('control').element() as HTMLElement;
+    vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-      dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 100, clientY: 0 }]);
-      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 20, clientY: 0 }]);
+    dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 100, clientY: 0 }]);
+    dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 20, clientY: 0 }]);
 
-      expect(document.querySelectorAll('input[type="range"]')).toHaveLength(2);
-      expect(onValueChange).toHaveBeenLastCalledWith([24, 40], expect.anything());
-    },
-  );
+    expect(document.querySelectorAll('input[type="range"]')).toHaveLength(2);
+    expect(onValueChange).toHaveBeenLastCalledWith([24, 40], expect.anything());
+  });
 
   describe.skipIf(isWebKit)('rtl', () => {
     it('should handle RTL', async () => {
@@ -97,31 +94,24 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: disabled', () => {
-    it.skipIf(isWebKit)(
-      'should not respond to drag events after becoming disabled',
-      async () => {
-        const result = await render(SliderRootHost, { scenario: 'single', defaultValue: 0 });
-        const sliderControl = result.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+    it.skipIf(isWebKit)('should not respond to drag events after becoming disabled', async () => {
+      const result = await render(SliderRootHost, { scenario: 'single', defaultValue: 0 });
+      const sliderControl = result.getByTestId('control').element() as HTMLElement;
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        dispatchTouchEvent(sliderControl, 'touchstart', [
-          { identifier: 1, clientX: 21, clientY: 0 },
-        ]);
+      dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 21, clientY: 0 }]);
 
-        const thumb = document.querySelector<HTMLInputElement>('input[type="range"]')!;
-        expect(thumb.getAttribute('aria-valuenow')).toBe('21');
-        expect(document.activeElement).toBe(thumb);
+      const thumb = document.querySelector<HTMLInputElement>('input[type="range"]')!;
+      expect(thumb.getAttribute('aria-valuenow')).toBe('21');
+      expect(document.activeElement).toBe(thumb);
 
-        await result.rerender({ scenario: 'single', defaultValue: 0, disabled: true });
-        expect(document.activeElement).not.toBe(thumb);
+      await result.rerender({ scenario: 'single', defaultValue: 0, disabled: true });
+      expect(document.activeElement).not.toBe(thumb);
 
-        dispatchTouchEvent(sliderControl, 'touchmove', [
-          { identifier: 1, clientX: 30, clientY: 0 },
-        ]);
+      dispatchTouchEvent(sliderControl, 'touchmove', [{ identifier: 1, clientX: 30, clientY: 0 }]);
 
-        expect(thumb.getAttribute('aria-valuenow')).toBe('21');
-      },
-    );
+      expect(thumb.getAttribute('aria-valuenow')).toBe('21');
+    });
 
     it.skipIf(isWebKit)('should not respond to drag events if disabled', async () => {
       const screen = await render(SliderRootHost, {
@@ -141,34 +131,31 @@ describe('<Slider.Root /> (browser)', () => {
       expect(thumb.getAttribute('aria-valuenow')).toBe('21');
     });
 
-    it.skipIf(isWebKit)(
-      'does not drag a disabled thumb with touch events',
-      async () => {
-        const handleValueChange = vi.fn();
-        const screen = await render(SliderRootHost, {
-          scenario: 'disabled-second-thumb',
-          onValueChange: handleValueChange,
-        });
+    it.skipIf(isWebKit)('does not drag a disabled thumb with touch events', async () => {
+      const handleValueChange = vi.fn();
+      const screen = await render(SliderRootHost, {
+        scenario: 'disabled-second-thumb',
+        onValueChange: handleValueChange,
+      });
 
-        const control = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      const control = screen.getByTestId('control').element() as HTMLElement;
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        const [enabledInput, disabledInput] = Array.from(
-          document.querySelectorAll<HTMLInputElement>('input[type="range"]'),
-        );
-        expect(disabledInput?.disabled).toBe(true);
+      const [enabledInput, disabledInput] = Array.from(
+        document.querySelectorAll<HTMLInputElement>('input[type="range"]'),
+      );
+      expect(disabledInput?.disabled).toBe(true);
 
-        dispatchTouchEvent(screen.getByTestId('thumb-1').element(), 'touchstart', [
-          { identifier: 1, clientX: 80, clientY: 0 },
-        ]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 40, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 40, clientY: 0 }]);
+      dispatchTouchEvent(screen.getByTestId('thumb-1').element(), 'touchstart', [
+        { identifier: 1, clientX: 80, clientY: 0 },
+      ]);
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 40, clientY: 0 }]);
+      dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 40, clientY: 0 }]);
 
-        expect(handleValueChange).not.toHaveBeenCalled();
-        expect(enabledInput?.getAttribute('aria-valuenow')).toBe('20');
-        expect(disabledInput?.getAttribute('aria-valuenow')).toBe('80');
-      },
-    );
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(enabledInput?.getAttribute('aria-valuenow')).toBe('20');
+      expect(disabledInput?.getAttribute('aria-valuenow')).toBe('80');
+    });
 
     it('does not select a disabled thumb when pressing the track', async () => {
       const screen = await render(SliderRootHost, {
@@ -272,14 +259,18 @@ describe('<Slider.Root /> (browser)', () => {
         slider.focus();
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         expect(slider.getAttribute('aria-valuenow')).toBe('2e-8');
 
         dispatchTouchEvent(sliderControl, 'touchstart', [
           { identifier: 1, clientX: 20, clientY: 0 },
         ]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 80, clientY: 0 }]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 80, clientY: 0 },
+        ]);
         expect(slider.getAttribute('aria-valuenow')).toBe('8e-8');
       },
     );
@@ -299,14 +290,18 @@ describe('<Slider.Root /> (browser)', () => {
         slider.focus();
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         expect(slider.getAttribute('aria-valuenow')).toBe('-2e-8');
 
         dispatchTouchEvent(sliderControl, 'touchstart', [
           { identifier: 1, clientX: 80, clientY: 0 },
         ]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 20, clientY: 0 }]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 20, clientY: 0 },
+        ]);
         expect(slider.getAttribute('aria-valuenow')).toBe('-8e-8');
       },
     );
@@ -348,39 +343,34 @@ describe('<Slider.Root /> (browser)', () => {
   });
 
   describe('prop: onValueCommitted', () => {
-    it.each(['touch', 'pen'])(
-      'commits a %s track tap',
-      async (pointerType: string) => {
-        const handleValueCommitted = vi.fn();
+    it.each(['touch', 'pen'])('commits a %s track tap', async (pointerType: string) => {
+      const handleValueCommitted = vi.fn();
 
-        const screen = await render(SliderRootHost, {
-          scenario: 'controlled-tap',
-          onValueCommitted: handleValueCommitted,
-        });
+      const screen = await render(SliderRootHost, {
+        scenario: 'controlled-tap',
+        onValueCommitted: handleValueCommitted,
+      });
 
-        const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      const sliderControl = screen.getByTestId('control').element() as HTMLElement;
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        dispatchPointerEvent(sliderControl, 'pointerdown', {
-          pointerType,
-          pointerId: 1,
-          buttons: 1,
-          clientX: 50,
-        });
-        dispatchTouchEvent(sliderControl, 'touchstart', [
-          { identifier: 1, clientX: 50, clientY: 0 },
-        ]);
-        dispatchPointerEvent(sliderControl, 'pointerup', {
-          pointerType,
-          pointerId: 1,
-          clientX: 50,
-        });
-        dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 50, clientY: 0 }]);
+      dispatchPointerEvent(sliderControl, 'pointerdown', {
+        pointerType,
+        pointerId: 1,
+        buttons: 1,
+        clientX: 50,
+      });
+      dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 50, clientY: 0 }]);
+      dispatchPointerEvent(sliderControl, 'pointerup', {
+        pointerType,
+        pointerId: 1,
+        clientX: 50,
+      });
+      dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 50, clientY: 0 }]);
 
-        expect(handleValueCommitted.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(50);
-      },
-    );
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(50);
+    });
 
     it.skipIf(!isBlink)('commits a real touch track tap', async () => {
       const { cdp } = await import('vitest/browser');
@@ -417,40 +407,35 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(50);
     });
 
-    it(
-      'keeps tracking a touch drag with touch listeners after the browser cancels the pointer',
-      async () => {
-        const handleValueCommitted = vi.fn();
+    it('keeps tracking a touch drag with touch listeners after the browser cancels the pointer', async () => {
+      const handleValueCommitted = vi.fn();
 
-        const screen = await render(SliderRootHost, {
-          scenario: 'single',
-          defaultValue: 0,
-          onValueCommitted: handleValueCommitted,
-        });
+      const screen = await render(SliderRootHost, {
+        scenario: 'single',
+        defaultValue: 0,
+        onValueCommitted: handleValueCommitted,
+      });
 
-        const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      const sliderControl = screen.getByTestId('control').element() as HTMLElement;
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        dispatchPointerEvent(sliderControl, 'pointerdown', {
-          pointerType: 'touch',
-          pointerId: 1,
-          buttons: 1,
-          clientX: 50,
-        });
-        dispatchTouchEvent(sliderControl, 'touchstart', [
-          { identifier: 1, clientX: 50, clientY: 0 },
-        ]);
-        dispatchPointerEvent(sliderControl, 'pointercancel', {
-          pointerType: 'touch',
-          pointerId: 1,
-        });
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 70, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 70, clientY: 0 }]);
+      dispatchPointerEvent(sliderControl, 'pointerdown', {
+        pointerType: 'touch',
+        pointerId: 1,
+        buttons: 1,
+        clientX: 50,
+      });
+      dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 50, clientY: 0 }]);
+      dispatchPointerEvent(sliderControl, 'pointercancel', {
+        pointerType: 'touch',
+        pointerId: 1,
+      });
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 70, clientY: 0 }]);
+      dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 70, clientY: 0 }]);
 
-        expect(handleValueCommitted.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(70);
-      },
-    );
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls[0]?.[0]).toBe(70);
+    });
 
     it.each(['mouse', 'pen', 'touch'])(
       'handles a touch press normally after a cancelled %s gesture',
@@ -467,7 +452,9 @@ describe('<Slider.Root /> (browser)', () => {
         });
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         dispatchPointerEvent(sliderControl, 'pointerdown', {
           pointerType,
@@ -528,7 +515,9 @@ describe('<Slider.Root /> (browser)', () => {
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
         const thumb = screen.getByTestId('thumb').element() as HTMLElement;
 
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
         vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => makeRect(95, 0, 10, 10));
 
         dispatchPointerEvent(thumb, 'pointerdown', {
@@ -611,7 +600,9 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueChange).not.toHaveBeenCalled();
       expect(handleValueCommitted).not.toHaveBeenCalled();
       expect(
-        document.querySelector<HTMLInputElement>('input[type="range"]')?.getAttribute('aria-valuenow'),
+        document
+          .querySelector<HTMLInputElement>('input[type="range"]')
+          ?.getAttribute('aria-valuenow'),
       ).toBe('50');
     });
 
@@ -850,48 +841,41 @@ describe('<Slider.Root /> (browser)', () => {
       expect(handleValueChange.mock.calls[1]?.[0]).toEqual([22, 30]);
     });
 
-    it.skipIf(isWebKit)(
-      'should only listen to changes from the same touchpoint',
-      async () => {
-        const handleValueChange = vi.fn();
-        const handleValueCommitted = vi.fn();
+    it.skipIf(isWebKit)('should only listen to changes from the same touchpoint', async () => {
+      const handleValueChange = vi.fn();
+      const handleValueCommitted = vi.fn();
 
-        const screen = await render(SliderRootHost, {
-          scenario: 'single',
-          onValueChange: handleValueChange,
-          onValueCommitted: handleValueCommitted,
-          value: 0,
-        });
+      const screen = await render(SliderRootHost, {
+        scenario: 'single',
+        onValueChange: handleValueChange,
+        onValueCommitted: handleValueCommitted,
+        value: 0,
+      });
 
-        const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      const sliderControl = screen.getByTestId('control').element() as HTMLElement;
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
 
-        dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 0, clientY: 0 }]);
-        expect(handleValueChange.mock.calls.length).toBe(0);
-        expect(handleValueCommitted.mock.calls.length).toBe(0);
+      dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 0, clientY: 0 }]);
+      expect(handleValueChange.mock.calls.length).toBe(0);
+      expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        dispatchTouchEvent(document.body, 'touchstart', [
-          { identifier: 2, clientX: 40, clientY: 0 },
-        ]);
-        expect(handleValueChange.mock.calls.length).toBe(0);
-        expect(handleValueCommitted.mock.calls.length).toBe(0);
+      dispatchTouchEvent(document.body, 'touchstart', [{ identifier: 2, clientX: 40, clientY: 0 }]);
+      expect(handleValueChange.mock.calls.length).toBe(0);
+      expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 1, clientY: 0 }]);
-        expect(handleValueChange.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls.length).toBe(0);
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 1, clientY: 0 }]);
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        dispatchTouchEvent(document.body, 'touchmove', [
-          { identifier: 2, clientX: 41, clientY: 0 },
-        ]);
-        expect(handleValueChange.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls.length).toBe(0);
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 2, clientX: 41, clientY: 0 }]);
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls.length).toBe(0);
 
-        dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 2, clientY: 0 }]);
-        expect(handleValueChange.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls.length).toBe(1);
-        expect(handleValueCommitted.mock.calls[0]?.[1].reason).toBe('drag');
-      },
-    );
+      dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 2, clientY: 0 }]);
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls[0]?.[1].reason).toBe('drag');
+    });
 
     it.skipIf(isWebKit)(
       'does not call onValueCommitted on outside taps after a touch interaction',
@@ -905,10 +889,16 @@ describe('<Slider.Root /> (browser)', () => {
         });
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
-        dispatchTouchEvent(sliderControl, 'touchstart', [{ identifier: 1, clientX: 5, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 10, clientY: 0 }]);
+        dispatchTouchEvent(sliderControl, 'touchstart', [
+          { identifier: 1, clientX: 5, clientY: 0 },
+        ]);
+        dispatchTouchEvent(document.body, 'touchmove', [
+          { identifier: 1, clientX: 10, clientY: 0 },
+        ]);
         dispatchTouchEvent(document.body, 'touchend', [{ identifier: 1, clientX: 20, clientY: 0 }]);
 
         expect(handleValueCommitted.mock.calls.length).toBe(1);
@@ -930,7 +920,9 @@ describe('<Slider.Root /> (browser)', () => {
         const screen = await render(SliderRootHost, { scenario: 'single', defaultValue: 0 });
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         const addedListeners: EventListenerOrEventListenerObject[] = [];
         const removedListeners: EventListenerOrEventListenerObject[] = [];
@@ -965,7 +957,9 @@ describe('<Slider.Root /> (browser)', () => {
           ]);
 
           expect(addedListeners.length).toBeGreaterThan(0);
-          expect(addedListeners.every((listener) => removedListeners.includes(listener))).toBe(true);
+          expect(addedListeners.every((listener) => removedListeners.includes(listener))).toBe(
+            true,
+          );
         } finally {
           addEventListenerSpy.mockRestore();
           removeEventListenerSpy.mockRestore();
@@ -1008,39 +1002,36 @@ describe('<Slider.Root /> (browser)', () => {
       expect(document.activeElement).toBe(slider);
     });
 
-    it.skipIf(isWebKit)(
-      'should not override the event.target on touch events',
-      async () => {
-        const handleValueChange = vi.fn();
-        const handleNativeEvent = vi.fn();
-        const handleEvent = vi.fn();
+    it.skipIf(isWebKit)('should not override the event.target on touch events', async () => {
+      const handleValueChange = vi.fn();
+      const handleNativeEvent = vi.fn();
+      const handleEvent = vi.fn();
 
-        document.addEventListener('touchstart', handleNativeEvent);
-        try {
-          const screen = await render(SliderRootHost, {
-            scenario: 'touch-target-wrapper',
-            onValueChange: handleValueChange,
-            onWrapperTouchStart: handleEvent,
-          });
-          const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
-            getHorizontalSliderRect,
-          );
+      document.addEventListener('touchstart', handleNativeEvent);
+      try {
+        const screen = await render(SliderRootHost, {
+          scenario: 'touch-target-wrapper',
+          onValueChange: handleValueChange,
+          onWrapperTouchStart: handleEvent,
+        });
+        const sliderControl = screen.getByTestId('control').element() as HTMLElement;
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
-          dispatchTouchEvent(sliderControl, 'touchstart', [
-            { identifier: 1, clientX: 0, clientY: 0 },
-          ]);
+        dispatchTouchEvent(sliderControl, 'touchstart', [
+          { identifier: 1, clientX: 0, clientY: 0 },
+        ]);
 
-          expect(handleValueChange.mock.calls.length).toBe(0);
-          expect(handleNativeEvent.mock.calls.length).toBe(1);
-          expect(handleNativeEvent.mock.calls[0]?.[0]).toHaveProperty('target', sliderControl);
-          expect(handleEvent.mock.calls.length).toBe(1);
-          expect(handleEvent.mock.calls[0]?.[0]).toHaveProperty('target', sliderControl);
-        } finally {
-          document.removeEventListener('touchstart', handleNativeEvent);
-        }
-      },
-    );
+        expect(handleValueChange.mock.calls.length).toBe(0);
+        expect(handleNativeEvent.mock.calls.length).toBe(1);
+        expect(handleNativeEvent.mock.calls[0]?.[0]).toHaveProperty('target', sliderControl);
+        expect(handleEvent.mock.calls.length).toBe(1);
+        expect(handleEvent.mock.calls[0]?.[0]).toHaveProperty('target', sliderControl);
+      } finally {
+        document.removeEventListener('touchstart', handleNativeEvent);
+      }
+    });
   });
 
   describe.skipIf(isWebKit)('dragging state', () => {
@@ -1099,7 +1090,9 @@ describe('<Slider.Root /> (browser)', () => {
         const screen = await render(SliderRootHost, { scenario: 'single', defaultValue: 40 });
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         const slider = document.querySelector<HTMLInputElement>('input[type="range"]')!;
 
@@ -1137,9 +1130,7 @@ describe('<Slider.Root /> (browser)', () => {
       const thirdThumb = document.querySelectorAll<HTMLElement>('[data-testid="thumb"]')[2]!;
 
       vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
-      vi.spyOn(thirdThumb, 'getBoundingClientRect').mockImplementation(() =>
-        makeRect(60, 0, 0, 0),
-      );
+      vi.spyOn(thirdThumb, 'getBoundingClientRect').mockImplementation(() => makeRect(60, 0, 0, 0));
 
       dispatchPointerEvent(thirdThumb, 'pointerdown', { pointerId: 1, buttons: 1, clientX: 60 });
       dispatchPointerEvent(document, 'pointermove', { pointerId: 1, buttons: 1, clientX: 80 });
@@ -1288,15 +1279,15 @@ describe('<Slider.Root /> (browser)', () => {
         });
 
         const sliderControl = screen.getByTestId('control').element() as HTMLElement;
-        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
 
         dispatchPointerEvent(sliderControl, 'pointerdown', { buttons: 1, clientX: 41 });
 
         expect(handleValueChange.mock.calls.length).toBe(1);
         expect(handleValueChange.mock.calls[0]?.[0]).not.toBe(value);
-        expect(handleValueChange.mock.calls[0]?.[0]).toEqual(
-          value.slice().sort((a, b) => a - b),
-        );
+        expect(handleValueChange.mock.calls[0]?.[0]).toEqual(value.slice().sort((a, b) => a - b));
       },
     );
 

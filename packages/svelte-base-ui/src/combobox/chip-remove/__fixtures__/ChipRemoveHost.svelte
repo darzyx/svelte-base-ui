@@ -152,7 +152,15 @@
     </Combobox.Chips>
   </Combobox.Root>
 {:else}
-  <Combobox.Root multiple {disabled} {readOnly} {defaultOpen} {defaultValue} {items} {onValueChange}>
+  <Combobox.Root
+    multiple
+    {disabled}
+    {readOnly}
+    {defaultOpen}
+    {defaultValue}
+    {items}
+    {onValueChange}
+  >
     <Combobox.Input data-testid="input" />
     <Combobox.Chips>
       <Combobox.Chip data-testid="chip-apple">

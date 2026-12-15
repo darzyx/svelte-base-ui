@@ -32,10 +32,7 @@
     LIST_FUNCTIONAL_STYLES,
     SCROLL_EDGE_TOLERANCE_PX,
   } from '../utils.js';
-  import {
-    useSelectPositionerContext,
-    useSelectRootContext,
-  } from '../SelectContext.svelte.js';
+  import { useSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectPopupProps, SelectPopupState } from '../types.js';
 
   const TRANSFORM_STYLE_RESETS = [
@@ -252,13 +249,7 @@
     // Re-run alignment if items mount/update while opening
     void store.itemsVersion;
 
-    if (
-      !store.open ||
-      !triggerEl ||
-      !posEl ||
-      !popupEl ||
-      (isAlignActive && !isPositioned)
-    ) {
+    if (!store.open || !triggerEl || !posEl || !popupEl || (isAlignActive && !isPositioned)) {
       return;
     }
 
@@ -317,8 +308,7 @@
       const availableSpaceBeneathTrigger = viewportHeight - triggerRect.bottom + triggerHeight;
 
       let textRect: ClientRectObject | undefined;
-      let alignedLeft =
-        dir === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
+      let alignedLeft = dir === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
       let offsetY = 0;
 
       if (textEl && valueEl) {

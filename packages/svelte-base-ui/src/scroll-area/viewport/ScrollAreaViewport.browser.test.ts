@@ -39,9 +39,7 @@ describe('<ScrollArea.Viewport /> (browser)', () => {
             targetRef = new WeakRef(target);
 
             for (const element of [target, pausedTarget]) {
-              element
-                .animate({ opacity: [0, 1] }, { duration: 1000, fill: 'forwards' })
-                .pause();
+              element.animate({ opacity: [0, 1] }, { duration: 1000, fill: 'forwards' }).pause();
             }
 
             const getAnimations = node.getAnimations.bind(node);

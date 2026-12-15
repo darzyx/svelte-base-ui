@@ -9,7 +9,7 @@ An unstyled, accessible Svelte 5 component library—an independent, idiomatic S
 - **Complete Base UI v1.9.0 coverage (44/44 public entrypoints):** All 38 unstyled components plus 6 providers/utilities—matching MUI Base UI on WAI-ARIA contracts, keyboard navigation, roving focus, scroll locking, Floating UI positioning, `data-*` state attributes, CSS custom properties, and cross-browser workarounds (Chromium, WebKit/Safari, Firefox, RTL, Shadow DOM).
 - **Idiomatic Svelte 5 from the ground up:** Built natively with Svelte 5 Runes (`$state`, `$derived`, `$bindable`, `$props.id()`), Snippets (`render` snippets, `{#snippet item}`), and Attachments (`{@attach}`, `createAttachmentKey()`). Zero React shims or legacy Svelte 4 syntax.
 - **SSR & hydration first-class:** Safe server rendering, deterministic `$props.id()` ARIA links, `PrehydrationScript` support, and real SSR-to-client hydration verification in the test suite.
-- **Tree-shakable & lean:** Subpath imports (`svelte-base-ui/dialog`, `svelte-base-ui/select`, etc.), `"sideEffects": false`, and only two runtime dependencies (`@floating-ui/dom`, `@floating-ui/utils`).
+- **Tree-shakable & lean:** Subpath imports (`svelte-base-ui/dialog`, `svelte-base-ui/select`, etc.), `"sideEffects": false`, and minimal runtime dependencies (`@floating-ui/dom`, `@floating-ui/utils`, and `esm-env`, which is already a direct dependency of `svelte`).
 
 ## Requirements
 
@@ -57,14 +57,14 @@ pnpm add svelte-base-ui
 
 ## Included Components (38) & Utilities (6)
 
-| Category | Entrypoints |
-| --- | --- |
-| **Inputs & Forms** | `button`, `checkbox`, `checkbox-group`, `field`, `fieldset`, `form`, `input`, `number-field`, `otp-field`, `radio`, `radio-group`, `slider`, `switch`, `toggle`, `toggle-group` |
-| **Selection & Search** | `autocomplete`, `combobox`, `select` |
-| **Menus & Navigation** | `context-menu`, `menu`, `menubar`, `navigation-menu`, `tabs`, `toolbar` |
-| **Overlays & Feedback** | `alert-dialog`, `dialog`, `drawer`, `popover`, `preview-card`, `toast`, `tooltip` |
-| **Layout & Data Display** | `accordion`, `avatar`, `collapsible`, `meter`, `progress`, `scroll-area`, `separator` |
-| **Providers & Primitives** | `csp-provider`, `direction-provider`, `merge-props`, `types`, `unstable-use-media-query`, `use-render` |
+| Category                   | Entrypoints                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inputs & Forms**         | `button`, `checkbox`, `checkbox-group`, `field`, `fieldset`, `form`, `input`, `number-field`, `otp-field`, `radio`, `radio-group`, `slider`, `switch`, `toggle`, `toggle-group` |
+| **Selection & Search**     | `autocomplete`, `combobox`, `select`                                                                                                                                            |
+| **Menus & Navigation**     | `context-menu`, `menu`, `menubar`, `navigation-menu`, `tabs`, `toolbar`                                                                                                         |
+| **Overlays & Feedback**    | `alert-dialog`, `dialog`, `drawer`, `popover`, `preview-card`, `toast`, `tooltip`                                                                                               |
+| **Layout & Data Display**  | `accordion`, `avatar`, `collapsible`, `meter`, `progress`, `scroll-area`, `separator`                                                                                           |
+| **Providers & Primitives** | `csp-provider`, `direction-provider`, `merge-props`, `types`, `unstable-use-media-query`, `use-render`                                                                          |
 
 ## Documentation
 

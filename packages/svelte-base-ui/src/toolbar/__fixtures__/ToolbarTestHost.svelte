@@ -28,7 +28,11 @@
     <Toolbar.Button disabled={true} focusableWhenDisabled={false} data-testid="btn-skip">
       Skip
     </Toolbar.Button>
-    <Toolbar.Button disabled={true} focusableWhenDisabled={true} data-testid="btn-focusable-disabled">
+    <Toolbar.Button
+      disabled={true}
+      focusableWhenDisabled={true}
+      data-testid="btn-focusable-disabled"
+    >
       Disabled Focusable
     </Toolbar.Button>
     <Toolbar.Separator data-testid="sep" />

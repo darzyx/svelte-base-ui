@@ -246,10 +246,7 @@
       if (!store.open && !store.inline) {
         store.setOpenMethod('keyboard');
         const shouldHighlight = !store.hasEditedInput && !(store.freeSolo && !store.autoHighlight);
-        store.setOpen(
-          true,
-          createChangeEventDetails(REASONS.listNavigation, event, target),
-        );
+        store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event, target));
         if (shouldHighlight) {
           queueMicrotask(() => {
             if (store.open) {
@@ -273,10 +270,7 @@
       if (!store.open && !store.inline) {
         store.setOpenMethod('keyboard');
         const shouldHighlight = !store.hasEditedInput && !(store.freeSolo && !store.autoHighlight);
-        store.setOpen(
-          true,
-          createChangeEventDetails(REASONS.listNavigation, event, target),
-        );
+        store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event, target));
         if (shouldHighlight) {
           queueMicrotask(() => {
             if (store.open) {
@@ -410,9 +404,7 @@
     };
   };
 
-  const labelledBy = $derived(
-    !isInsidePositioner ? labelableCtx.labelId : undefined,
-  );
+  const labelledBy = $derived(!isInsidePositioner ? labelableCtx.labelId : undefined);
   const exposeComboboxSemantics = $derived(isNativeInput || store.open || store.inline);
 
   const componentState = $derived<ComboboxInputState>({

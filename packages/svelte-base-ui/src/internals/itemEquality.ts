@@ -17,7 +17,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * Compares plain objects/arrays structurally so Svelte 5 `$state` proxies wrapping an item
  * compare equal to the underlying raw item object (or another proxy of the same value).
  */
-function deepEqualPlain(a: unknown, b: unknown, seen = new WeakMap<object, WeakSet<object>>()): boolean {
+function deepEqualPlain(
+  a: unknown,
+  b: unknown,
+  seen = new WeakMap<object, WeakSet<object>>(),
+): boolean {
   if (Object.is(a, b)) {
     return true;
   }

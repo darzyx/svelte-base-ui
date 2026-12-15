@@ -61,7 +61,9 @@
   </Tooltip.Root>
 {:else if kind === 'preview-card'}
   <PreviewCard.Root bind:open={() => open, () => {}} {onOpenChange} {onOpenChangeComplete}>
-    <PreviewCard.Trigger href="#trigger" delay={0} data-testid="trigger">Trigger</PreviewCard.Trigger>
+    <PreviewCard.Trigger href="#trigger" delay={0} data-testid="trigger">
+      Trigger
+    </PreviewCard.Trigger>
     <PreviewCard.Portal {keepMounted}>
       <PreviewCard.Positioner>
         <PreviewCard.Popup data-testid="popup" class={popupClass}>Popup</PreviewCard.Popup>
@@ -93,7 +95,12 @@
     </Select.Portal>
   </Select.Root>
 {:else if kind === 'combobox'}
-  <Combobox.Root items={['Alpha', 'Beta']} bind:open={() => open, () => {}} {onOpenChange} {onOpenChangeComplete}>
+  <Combobox.Root
+    items={['Alpha', 'Beta']}
+    bind:open={() => open, () => {}}
+    {onOpenChange}
+    {onOpenChangeComplete}
+  >
     <Combobox.Input data-testid="trigger" />
     <Combobox.Portal {keepMounted}>
       <Combobox.Positioner>

@@ -88,22 +88,14 @@
 
   const referenceProps = $derived(listNavigation().reference ?? {});
   const floatingProps = $derived(
-    mergePropsN([
-      { tabindex: -1, [FOCUSABLE_ATTRIBUTE]: '' },
-      listNavigation().floating,
-    ]),
+    mergePropsN([{ tabindex: -1, [FOCUSABLE_ATTRIBUTE]: '' }, listNavigation().floating]),
   );
   const itemProps = $derived(listNavigation().item ?? {});
 </script>
 
 <input data-testid="virtual-grid-reference" {@attach refAttachment} {...referenceProps} />
 {#if open}
-  <div
-    role="grid"
-    data-testid="virtual-grid-floating"
-    {@attach floatAttachment}
-    {...floatingProps}
-  >
+  <div role="grid" data-testid="virtual-grid-floating" {@attach floatAttachment} {...floatingProps}>
     {#each Array.from({ length: VISIBLE_ROWS }, (_, rowIndex) => rowIndex) as rowIndex (rowIndex)}
       <div role="row">
         {#each Array.from({ length: COLUMNS }, (_, columnIndex) => columnIndex) as columnIndex (columnIndex)}

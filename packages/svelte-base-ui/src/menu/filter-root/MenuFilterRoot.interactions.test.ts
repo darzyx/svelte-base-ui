@@ -700,7 +700,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> (interactions)
         scenario: 'controlled-open-reason',
         controlledOpen: false,
         onValueChange: (val: string, details: MenuFilterProviderChangeEventDetails) =>
-            onValueChange(val, details.reason),
+          onValueChange(val, details.reason),
       });
 
       expect(onValueChange).toHaveBeenCalledWith('', 'popup-close');

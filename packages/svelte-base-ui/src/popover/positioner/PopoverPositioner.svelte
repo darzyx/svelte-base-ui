@@ -5,10 +5,7 @@
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { createTriggerSwitchTransition } from '../../internals/createTriggerSwitchTransition.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
-  import {
-    InternalBackdrop,
-    useFloatingParentNodeId,
-  } from '../../floating/index.js';
+  import { InternalBackdrop, useFloatingParentNodeId } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';

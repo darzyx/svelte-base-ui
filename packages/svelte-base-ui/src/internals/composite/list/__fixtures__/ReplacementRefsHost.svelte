@@ -1,9 +1,5 @@
 <script lang="ts">
-  import {
-    CompositeList,
-    type CompositeListRefObject,
-    type CompositeMetadata,
-  } from '../index.js';
+  import { CompositeList, type CompositeListRefObject, type CompositeMetadata } from '../index.js';
   import ListItem from './ListItem.svelte';
 
   interface Props {
@@ -14,13 +10,8 @@
     onMapChange?: ((map: Map<Element, CompositeMetadata<any>>) => void) | undefined;
   }
 
-  let {
-    firstElementsRef,
-    secondElementsRef,
-    firstLabelsRef,
-    secondLabelsRef,
-    onMapChange,
-  }: Props = $props();
+  let { firstElementsRef, secondElementsRef, firstLabelsRef, secondLabelsRef, onMapChange }: Props =
+    $props();
 
   let useSecondRef = $state(false);
 </script>

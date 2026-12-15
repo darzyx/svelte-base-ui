@@ -70,10 +70,7 @@
     <Popover.Portal {keepMounted}>
       <Popover.Backdrop data-testid="backdrop" />
       <Popover.Positioner data-testid="positioner" side="bottom" sideOffset={8}>
-        <Popover.Popup
-          data-testid="popup"
-          class={animateExit ? 'animated-popup' : undefined}
-        >
+        <Popover.Popup data-testid="popup" class={animateExit ? 'animated-popup' : undefined}>
           <button type="button" data-testid="inside-action">Inside Action</button>
           {#if showClose}
             <Popover.Close data-testid="close">Close</Popover.Close>

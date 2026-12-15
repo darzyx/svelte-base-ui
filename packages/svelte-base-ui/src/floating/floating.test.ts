@@ -176,11 +176,29 @@ describe('Floating UI & Popup Engine', () => {
       const ref = document.createElement('button');
       const floating = document.createElement('div');
       ref.getBoundingClientRect = () =>
-        ({ left: 100, right: 200, top: 100, bottom: 130, width: 100, height: 30, x: 100, y: 100 }) as DOMRect;
+        ({
+          left: 100,
+          right: 200,
+          top: 100,
+          bottom: 130,
+          width: 100,
+          height: 30,
+          x: 100,
+          y: 100,
+        }) as DOMRect;
 
       // Bottom placement
       floating.getBoundingClientRect = () =>
-        ({ left: 80, right: 220, top: 140, bottom: 240, width: 140, height: 100, x: 80, y: 140 }) as DOMRect;
+        ({
+          left: 80,
+          right: 220,
+          top: 140,
+          bottom: 240,
+          width: 140,
+          height: 100,
+          x: 80,
+          y: 140,
+        }) as DOMRect;
       const onCloseBottom = vi.fn();
       const moveBottom = safePolygon()({
         x: 150,
@@ -206,7 +224,16 @@ describe('Floating UI & Popup Engine', () => {
 
       // Right placement (submenu corridor)
       floating.getBoundingClientRect = () =>
-        ({ left: 210, right: 350, top: 80, bottom: 220, width: 140, height: 140, x: 210, y: 80 }) as DOMRect;
+        ({
+          left: 210,
+          right: 350,
+          top: 80,
+          bottom: 220,
+          width: 140,
+          height: 140,
+          x: 210,
+          y: 80,
+        }) as DOMRect;
       const onCloseRight = vi.fn();
       const moveRight = safePolygon()({
         x: 200,

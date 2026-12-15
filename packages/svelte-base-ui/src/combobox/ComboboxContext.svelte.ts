@@ -64,7 +64,8 @@ export function useComboboxPositionerContext(optional: true): ComboboxPositioner
 export function useComboboxPositionerContext(
   optional = false,
 ): ComboboxPositionerContextValue | null {
-  const ctx = getContext<ComboboxPositionerContextValue | undefined>(COMBOBOX_POSITIONER_KEY) ?? null;
+  const ctx =
+    getContext<ComboboxPositionerContextValue | undefined>(COMBOBOX_POSITIONER_KEY) ?? null;
   if (!ctx && !optional) {
     throw new Error(
       'Base UI: <Combobox.Popup> and <Combobox.Arrow> must be used within the <Combobox.Positioner> component',

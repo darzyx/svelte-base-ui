@@ -45,10 +45,7 @@ export interface MenuFilterKeyContext {
  * Decides what a key does while the filter input owns the keyboard.
  */
 export function getMenuFilterKeyAction(
-  event: Pick<
-    KeyboardEvent,
-    'key' | 'which' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
-  >,
+  event: Pick<KeyboardEvent, 'key' | 'which' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>,
   context: MenuFilterKeyContext,
 ): MenuFilterKeyAction {
   const { orientation, rtl, hasActiveItem, activeItemOpensSubmenu, hasValue } = context;
@@ -178,7 +175,8 @@ export function createMenuFilterKeyDown(
       case 'enter-list': {
         event.stopPropagation();
         const items = store.getFocusableItems();
-        const target = event.key === 'ArrowDown' ? items[0]?.element : items[items.length - 1]?.element;
+        const target =
+          event.key === 'ArrowDown' ? items[0]?.element : items[items.length - 1]?.element;
         if (target) {
           event.preventDefault();
           store.setHighlightedElement(target, false, false, REASONS.keyboard, event);

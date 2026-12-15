@@ -221,11 +221,17 @@
               <input data-testid="input" type="text" />
             </div>
           {:else if variant === 'two-scrollers'}
-            <div data-testid="scroll1" style="height: 200px; overflow-y: auto; padding-bottom: 10px;">
+            <div
+              data-testid="scroll1"
+              style="height: 200px; overflow-y: auto; padding-bottom: 10px;"
+            >
               <div style="height: 600px;"></div>
               <input data-testid="input1" type="text" />
             </div>
-            <div data-testid="scroll2" style="height: 200px; overflow-y: auto; padding-bottom: 10px;">
+            <div
+              data-testid="scroll2"
+              style="height: 200px; overflow-y: auto; padding-bottom: 10px;"
+            >
               <div style="height: 600px;"></div>
               <input data-testid="input2" type="text" />
             </div>
@@ -250,11 +256,7 @@
 
 {#snippet rootTree()}
   {#if open !== undefined}
-    <Drawer.Root
-      bind:open={() => open, () => {}}
-      {modal}
-      {onOpenChange}
-    >
+    <Drawer.Root bind:open={() => open, () => {}} {modal} {onOpenChange}>
       {#if withProvider}
         <Drawer.VirtualKeyboardProvider>
           {@render drawerPortalBody()}

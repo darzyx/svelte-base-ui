@@ -44,7 +44,9 @@
             <ContextMenu.Portal>
               <ContextMenu.Positioner>
                 <ContextMenu.Popup data-testid="context-submenu-popup">
-                  <ContextMenu.Item data-testid="context-submenu-item">Deep action</ContextMenu.Item>
+                  <ContextMenu.Item data-testid="context-submenu-item">
+                    Deep action
+                  </ContextMenu.Item>
                 </ContextMenu.Popup>
               </ContextMenu.Positioner>
             </ContextMenu.Portal>

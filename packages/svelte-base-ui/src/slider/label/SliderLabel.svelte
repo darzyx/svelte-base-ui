@@ -2,10 +2,7 @@
   import { isHTMLElement } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
   import { createLabel, getControlById } from '../../internals/labelable-provider/index.js';
-  import {
-    sliderStateAttributesMapping,
-    useSliderRootContext,
-  } from '../SliderContext.svelte.js';
+  import { sliderStateAttributesMapping, useSliderRootContext } from '../SliderContext.svelte.js';
   import type { SliderLabelProps } from '../types.js';
 
   let {

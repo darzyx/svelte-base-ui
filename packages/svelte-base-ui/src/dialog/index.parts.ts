@@ -7,4 +7,7 @@ export { default as Popup } from './popup/DialogPopup.svelte';
 export { default as Title } from './title/DialogTitle.svelte';
 export { default as Description } from './description/DialogDescription.svelte';
 export { default as Close } from './close/DialogClose.svelte';
-export { createDialogHandle as createHandle, DialogHandle as Handle } from './store/DialogHandle.js';
+export {
+  createDialogHandle as createHandle,
+  DialogHandle as Handle,
+} from './store/DialogHandle.js';

@@ -26,10 +26,7 @@
           <Select.ScrollUpArrow keepMounted data-testid="up" />
           <Select.List {@attach scrollerAttachment}>
             {#each itemOffsets as offsetTop, index (index)}
-              <Select.Item
-                value={`item-${index}`}
-                {@attach makeItemAttachment?.(offsetTop)}
-              >
+              <Select.Item value={`item-${index}`} {@attach makeItemAttachment?.(offsetTop)}>
                 Item {index}
               </Select.Item>
             {/each}
@@ -48,10 +45,7 @@
           <Select.ScrollUpArrow keepMounted data-testid="up" />
           {#if withItems}
             {#each itemOffsets as offsetTop, index (index)}
-              <Select.Item
-                value={`item-${index}`}
-                {@attach makeItemAttachment?.(offsetTop)}
-              >
+              <Select.Item value={`item-${index}`} {@attach makeItemAttachment?.(offsetTop)}>
                 Item {index}
               </Select.Item>
             {/each}

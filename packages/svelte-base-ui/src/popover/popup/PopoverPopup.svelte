@@ -6,10 +6,7 @@
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
   import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
-  import {
-    createHoverFloatingInteraction,
-    FloatingFocusManager,
-  } from '../../floating/index.js';
+  import { createHoverFloatingInteraction, FloatingFocusManager } from '../../floating/index.js';
   import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext.svelte.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import {
@@ -62,9 +59,7 @@
   });
 
   const resolvedInitialFocus = $derived(
-    initialFocus === undefined
-      ? createDefaultInitialFocus(() => popupElement)
-      : initialFocus,
+    initialFocus === undefined ? createDefaultInitialFocus(() => popupElement) : initialFocus,
   );
 
   // Match upstream: focus trap is only active when modal !== false AND a Close part is present.

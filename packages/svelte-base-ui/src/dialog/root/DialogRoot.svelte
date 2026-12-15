@@ -205,7 +205,8 @@
           return internalBackdrop || backdrop
             ? internalBackdrop === target ||
                 backdrop === target ||
-                (contains(target, store.popupElement) && !target?.hasAttribute('data-base-ui-portal'))
+                (contains(target, store.popupElement) &&
+                  !target?.hasAttribute('data-base-ui-portal'))
             : true;
         }
         return true;

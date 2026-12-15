@@ -14,9 +14,7 @@ vi.mock('../../internals/createAnchorPositioning.svelte.js', async () => {
 
   return {
     ...actual,
-    createAnchorPositioning: ((
-      ...args: Parameters<typeof actual.createAnchorPositioning>
-    ) => {
+    createAnchorPositioning: ((...args: Parameters<typeof actual.createAnchorPositioning>) => {
       createAnchorPositioningSpy(...args);
       return actual.createAnchorPositioning(...args);
     }) satisfies typeof actual.createAnchorPositioning,
@@ -36,9 +34,9 @@ describe('<Menu.Positioner />', () => {
   it('throws when rendered outside Menu.Portal', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(() =>
-        render(MenuPositionerHost, { props: { scenario: 'missing-portal' } }),
-      ).toThrow('Base UI: <Menu.Portal> is missing.');
+      expect(() => render(MenuPositionerHost, { props: { scenario: 'missing-portal' } })).toThrow(
+        'Base UI: <Menu.Portal> is missing.',
+      );
     } finally {
       errorSpy.mockRestore();
     }

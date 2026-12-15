@@ -1,11 +1,6 @@
 <script lang="ts">
   import { expectType } from '../test/expectType.js';
-  import {
-    Render,
-    useRender,
-    type RenderProps,
-    type UseRenderReturnValue,
-  } from './index.js';
+  import { Render, useRender, type RenderProps, type UseRenderReturnValue } from './index.js';
   import { Button } from '../button/index.js';
 
   interface CustomState {

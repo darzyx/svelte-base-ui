@@ -2,11 +2,7 @@
   import { Render } from '../../use-render/index.js';
   import { createCompositeItem } from '../../internals/composite/index.js';
   import { useToolbarRootContext } from '../root/ToolbarRootContext.svelte.js';
-  import type {
-    ToolbarLinkProps,
-    ToolbarLinkState,
-    ToolbarRootItemMetadata,
-  } from '../types.js';
+  import type { ToolbarLinkProps, ToolbarLinkState, ToolbarRootItemMetadata } from '../types.js';
 
   const TOOLBAR_LINK_METADATA: ToolbarRootItemMetadata = {
     disabled: false,

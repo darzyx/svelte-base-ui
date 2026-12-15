@@ -676,9 +676,9 @@ describe('<Select.Root /> browser', () => {
       };
 
       await waitFor(() => {
-        expect(
-          Math.abs(verticalCenter(anchorItem) - verticalCenter(trigger)),
-        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(verticalCenter(anchorItem) - verticalCenter(trigger))).toBeLessThanOrEqual(
+          1,
+        );
       });
     });
 

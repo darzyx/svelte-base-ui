@@ -107,12 +107,7 @@
   </Toolbar.Root>
 {:else if scenario === 'disabled-hover'}
   <Toolbar.Root>
-    <Toolbar.Button
-      disabled
-      {onclick}
-      {onmousemove}
-      style="width: 100px; height: 40px;"
-    >
+    <Toolbar.Button disabled {onclick} {onmousemove} style="width: 100px; height: 40px;">
       Hover
     </Toolbar.Button>
   </Toolbar.Root>

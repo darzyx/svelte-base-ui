@@ -10,15 +10,8 @@
   import { createSetFieldFocused } from '../../internals/field-root-context/index.js';
   import { platform } from '../../utils/platform/index.js';
   import { useDirection } from '../../direction-provider/index.js';
-  import {
-    otpInputStateAttributesMapping,
-    useOTPFieldContext,
-  } from '../OTPFieldContext.svelte.js';
-  import {
-    normalizeOTPValueWithDetails,
-    removeOTPCharacter,
-    replaceOTPValue,
-  } from '../otp.js';
+  import { otpInputStateAttributesMapping, useOTPFieldContext } from '../OTPFieldContext.svelte.js';
+  import { normalizeOTPValueWithDetails, removeOTPCharacter, replaceOTPValue } from '../otp.js';
   import type { OTPFieldInputProps, OTPFieldInputState } from '../types.js';
 
   let {
@@ -55,12 +48,7 @@
   // Dev warning if `aria-label` is provided on the first slot without an associated label
   let hasWarnedAriaLabel = false;
   $effect(() => {
-    if (
-      index !== 0 ||
-      externalAriaLabel == null ||
-      inputEl?.labels?.length ||
-      hasWarnedAriaLabel
-    ) {
+    if (index !== 0 || externalAriaLabel == null || inputEl?.labels?.length || hasWarnedAriaLabel) {
       return;
     }
     hasWarnedAriaLabel = true;
@@ -141,11 +129,7 @@
       otp.queueFocusInput(Math.min(index + nextChars.length, otp.length - 1), committed);
     } else {
       target.value = slotValue;
-      if (
-        reason === REASONS.inputChange &&
-        nextValue === otp.value &&
-        index < otp.length - 1
-      ) {
+      if (reason === REASONS.inputChange && nextValue === otp.value && index < otp.length - 1) {
         otp.focusInput(Math.min(index + nextChars.length, otp.length - 1));
       }
     }
@@ -264,10 +248,7 @@
     if (otp.readOnly) return;
 
     function setKeyboardValue(nextValue: string, targetIndex: number): void {
-      const committed = otp.setValue(
-        nextValue,
-        createChangeEventDetails(REASONS.keyboard, event),
-      );
+      const committed = otp.setValue(nextValue, createChangeEventDetails(REASONS.keyboard, event));
       if (committed != null) {
         otp.queueFocusInput(targetIndex, committed);
       }

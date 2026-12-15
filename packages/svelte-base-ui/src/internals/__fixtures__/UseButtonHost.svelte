@@ -54,12 +54,8 @@
   });
 
   const isNested = untrack(() => nestedNonNativeComposite);
-  const outer = isNested
-    ? createButton({ native: () => false, composite: () => true })
-    : null;
-  const inner = isNested
-    ? createButton({ native: () => false, composite: () => true })
-    : null;
+  const outer = isNested ? createButton({ native: () => false, composite: () => true }) : null;
+  const inner = isNested ? createButton({ native: () => false, composite: () => true }) : null;
 
   const computedProps = $derived.by(() => {
     const props =
@@ -84,11 +80,9 @@
     {#if tag === 'button'}
       <button {...computedProps} {@attach button.buttonAttachment}>{label}</button>
     {:else if tag === 'span'}
-      <span
-        {...computedProps}
-        {@attach button.buttonAttachment}
-        {@attach attachShadow}
-      >{label}</span>
+      <span {...computedProps} {@attach button.buttonAttachment} {@attach attachShadow}>
+        {label}
+      </span>
     {:else if tag === 'a'}
       <a href="#test" {...computedProps} {@attach button.buttonAttachment}>{label}</a>
     {:else}

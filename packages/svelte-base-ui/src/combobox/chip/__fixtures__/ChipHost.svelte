@@ -61,14 +61,7 @@
     </Combobox.Root>
   </DirectionProvider>
 {:else}
-  <Combobox.Root
-    multiple
-    {disabled}
-    {readOnly}
-    {defaultOpen}
-    {defaultValue}
-    {onValueChange}
-  >
+  <Combobox.Root multiple {disabled} {readOnly} {defaultOpen} {defaultValue} {onValueChange}>
     {#if withInput && !inputInsideChips}
       <Combobox.Input data-testid="input" />
     {/if}

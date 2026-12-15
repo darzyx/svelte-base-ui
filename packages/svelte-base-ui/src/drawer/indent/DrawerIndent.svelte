@@ -4,10 +4,7 @@
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { useDrawerProviderContext } from '../DrawerContext.svelte.js';
   import type { DrawerIndentProps, DrawerIndentState } from '../types.js';
-  import {
-    DRAWER_SWIPE_PROGRESS_VAR,
-    DRAWER_HEIGHT_VAR,
-  } from '../utils/constants.js';
+  import { DRAWER_SWIPE_PROGRESS_VAR, DRAWER_HEIGHT_VAR } from '../utils/constants.js';
 
   const stateAttributesMapping: StateAttributesMapping<DrawerIndentState> = {
     active(value) {

@@ -42,9 +42,7 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     await expect
       .poll(() => parseFloat(pos.element().style.getPropertyValue('--positioner-width') || '0'))
       .toBeGreaterThan(0);
-    await expect
-      .poll(() => popup.element().style.getPropertyValue('--popup-width'))
-      .toBeTruthy();
+    await expect.poll(() => popup.element().style.getPropertyValue('--popup-width')).toBeTruthy();
 
     await userEvent.keyboard('{Tab}');
     await expect.element(link).toHaveFocus();
@@ -63,9 +61,7 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     const valAfterClick = Number(valueEl.element().textContent);
     expect(valAfterClick).toBeLessThan(50);
 
-    await expect
-      .poll(() => document.activeElement?.getAttribute('type'))
-      .toBe('range');
+    await expect.poll(() => document.activeElement?.getAttribute('type')).toBe('range');
 
     await userEvent.keyboard('{ArrowRight}');
     await expect.poll(() => Number(valueEl.element().textContent)).toBe(valAfterClick + 1);
@@ -128,9 +124,7 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
     await expect.element(screen.getByTestId('nav-link-wide')).toBeVisible();
 
     try {
-      await expect
-        .poll(() => sawIntermediateWidth, { interval: 16 })
-        .toBe(true);
+      await expect.poll(() => sawIntermediateWidth, { interval: 16 }).toBe(true);
     } finally {
       sampling = false;
     }
@@ -140,15 +134,11 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
       .toBeGreaterThanOrEqual(355);
 
     // Once the morph animation completes, --popup-width resets back to 'auto' so late-loading content never clips
-    await expect
-      .poll(() => popup.element().style.getPropertyValue('--popup-width'))
-      .toBe('auto');
+    await expect.poll(() => popup.element().style.getPropertyValue('--popup-width')).toBe('auto');
 
     // Switch back to narrow, then dynamically insert a 400px block inside the open panel
     await narrowTrigger.click();
-    await expect
-      .poll(() => popup.element().getBoundingClientRect().width)
-      .toBeLessThanOrEqual(150);
+    await expect.poll(() => popup.element().getBoundingClientRect().width).toBeLessThanOrEqual(150);
 
     await screen.getByTestId('nav-add-dynamic').click();
     await expect.element(screen.getByTestId('nav-dynamic-wide')).toBeVisible();
@@ -193,9 +183,11 @@ describe('Opus audit real-browser regressions (Chromium, WebKit, Firefox)', () =
 
     // Legitimate component timer: ContextMenu's 500ms LONG_PRESS_DELAY threshold
     await new Promise((r) => setTimeout(r, 540));
-    subEmpty.element().dispatchEvent(
-      new MouseEvent('mouseup', { bubbles: true, button: 2, clientX: 120, clientY: 120 }),
-    );
+    subEmpty
+      .element()
+      .dispatchEvent(
+        new MouseEvent('mouseup', { bubbles: true, button: 2, clientX: 120, clientY: 120 }),
+      );
 
     await expect.element(screen.getByTestId('ctx-popup')).toBeVisible();
     await expect.element(screen.getByTestId('ctx-sub-popup')).toBeVisible();

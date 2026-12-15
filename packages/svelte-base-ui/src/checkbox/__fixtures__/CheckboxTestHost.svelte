@@ -73,11 +73,7 @@
     </CheckboxGroup>
   </Field.Root>
 {:else if mode === 'parent'}
-  <CheckboxGroup
-    allValues={['a', 'b', 'c']}
-    defaultValue={defaultGroupValue}
-    {onValueChange}
-  >
+  <CheckboxGroup allValues={['a', 'b', 'c']} defaultValue={defaultGroupValue} {onValueChange}>
     <Checkbox.Root parent data-testid="parent-cb">
       <Checkbox.Indicator data-testid="parent-ind">✓</Checkbox.Indicator>
     </Checkbox.Root>

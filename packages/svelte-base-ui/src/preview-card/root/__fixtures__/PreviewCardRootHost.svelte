@@ -79,7 +79,9 @@
   {/if}
   {#if variant === 'contained'}
     <PreviewCard.Root bind:this={rootInstance} {...effectiveRootProps}>
-      <PreviewCard.Trigger href="#" data-testid="trigger" {...triggerProps}>Link</PreviewCard.Trigger>
+      <PreviewCard.Trigger href="#" data-testid="trigger" {...triggerProps}>
+        Link
+      </PreviewCard.Trigger>
       <PreviewCard.Portal {...portalProps}>
         <PreviewCard.Positioner data-testid="positioner" {...positionerProps}>
           <PreviewCard.Popup data-testid="popup" {...popupProps}>Content</PreviewCard.Popup>

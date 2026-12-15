@@ -487,9 +487,7 @@ export function createListNavigation(
             // would regress that behavior (see mui/base-ui#2604).
             // The key came from the trigger, so it is read on the trigger's orientation.
             indexRef =
-              keyRef == null ||
-              isMainOrientationToEndKey(keyRef, triggerOrientation, rtl) ||
-              nested
+              keyRef == null || isMainOrientationToEndKey(keyRef, triggerOrientation, rtl) || nested
                 ? getMinListIndex(currentList)
                 : getMaxListIndex(currentList);
             keyRef = null;
@@ -562,8 +560,8 @@ export function createListNavigation(
   function getParentOrientation(): ListNavigationOrientation | undefined {
     return (
       options.parentOrientation?.() ??
-      (tree?.nodes.find((node) => node.id === parentId)?.context?.dataRef?.current
-        .orientation as ListNavigationOrientation | undefined)
+      (tree?.nodes.find((node) => node.id === parentId)?.context?.dataRef?.current.orientation as
+        ListNavigationOrientation | undefined)
     );
   }
 
@@ -781,8 +779,7 @@ export function createListNavigation(
       const parentNode = tree.nodes.find((node) => node.id === parentId);
       const parentFloating = parentNode?.context?.elements.floating;
       const parentHandler = parentNode?.context?.dataRef?.current.__onListNavigationKeyDown as
-        | ((ev: KeyboardEvent, targetOverride?: HTMLElement | null) => void)
-        | undefined;
+        ((ev: KeyboardEvent, targetOverride?: HTMLElement | null) => void) | undefined;
       if (parentHandler && parentFloating && !contains(parentFloating, store.floatingElement)) {
         parentHandler(event, parentFloating);
       }
@@ -887,11 +884,7 @@ export function createListNavigation(
   function openOnNavigationKeyDown(event: KeyboardEvent): void {
     getStore().setOpen(
       true,
-      createChangeEventDetails(
-        REASONS.listNavigation,
-        event,
-        event.currentTarget as HTMLElement,
-      ),
+      createChangeEventDetails(REASONS.listNavigation, event, event.currentTarget as HTMLElement),
     );
   }
 

@@ -91,9 +91,7 @@
     <button data-testid="prepend" onclick={() => (groupItems = ['a', ...groupItems])}>
       Prepend
     </button>
-    <button data-testid="reverse" onclick={() => (reversed = !reversed)}>
-      Reverse
-    </button>
+    <button data-testid="reverse" onclick={() => (reversed = !reversed)}> Reverse </button>
   </div>
 {:else if mode === 'inline-positioner'}
   <Select.Root>

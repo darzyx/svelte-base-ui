@@ -252,12 +252,7 @@
     </Slider.Control>
   </Slider.Root>
 {:else if scenario === 'disabled-second-thumb'}
-  <Slider.Root
-    defaultValue={[20, 80]}
-    {thumbCollisionBehavior}
-    {style}
-    {onValueChange}
-  >
+  <Slider.Root defaultValue={[20, 80]} {thumbCollisionBehavior} {style} {onValueChange}>
     <Slider.Control data-testid="control">
       <Slider.Track>
         <Slider.Indicator />
@@ -329,15 +324,7 @@
 {:else if scenario === 'keyboard-dir'}
   <div dir={direction}>
     <DirectionProvider {direction}>
-      <Slider.Root
-        {orientation}
-        {defaultValue}
-        {min}
-        {max}
-        {step}
-        {largeStep}
-        {onValueChange}
-      >
+      <Slider.Root {orientation} {defaultValue} {min} {max} {step} {largeStep} {onValueChange}>
         <Slider.Control>
           <Slider.Track>
             <Slider.Indicator />
@@ -516,10 +503,7 @@
     <button type="submit">submit</button>
   </Form>
 {:else if scenario === 'field-validate-on-blur'}
-  <Field.Root
-    validationMode="onBlur"
-    validate={(val) => ((val as number) > 1 ? 'error' : null)}
-  >
+  <Field.Root validationMode="onBlur" validate={(val) => ((val as number) > 1 ? 'error' : null)}>
     <Slider.Root>
       <Slider.Control>
         <Slider.Thumb />

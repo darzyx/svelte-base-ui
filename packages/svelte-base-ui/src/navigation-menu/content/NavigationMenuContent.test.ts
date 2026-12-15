@@ -12,43 +12,35 @@ async function flushMicrotasks(): Promise<void> {
 
 describe('<NavigationMenu.Content />', () => {
   describe('server-side rendering', () => {
-    it(
-      'keeps the content mounted (hidden) in the DOM when keepMounted is true',
-      async () => {
-        const result = await renderAndHydrate({
-          component: NavMenuPartsHost,
-          props: { scenario: 'content-keep-mounted', keepMounted: true },
-        });
-        try {
-          const ssrDiv = document.createElement('div');
-          ssrDiv.innerHTML = result.ssrHtml;
-          const contents = ssrDiv.querySelectorAll('[data-testid="content-1"]');
-          expect(contents.length).toBe(1);
-        } finally {
-          result.cleanup();
-        }
-      },
-      30000,
-    );
+    it('keeps the content mounted (hidden) in the DOM when keepMounted is true', async () => {
+      const result = await renderAndHydrate({
+        component: NavMenuPartsHost,
+        props: { scenario: 'content-keep-mounted', keepMounted: true },
+      });
+      try {
+        const ssrDiv = document.createElement('div');
+        ssrDiv.innerHTML = result.ssrHtml;
+        const contents = ssrDiv.querySelectorAll('[data-testid="content-1"]');
+        expect(contents.length).toBe(1);
+      } finally {
+        result.cleanup();
+      }
+    }, 30000);
 
-    it(
-      'does not keep the content mounted in the DOM when keepMounted is false',
-      async () => {
-        const result = await renderAndHydrate({
-          component: NavMenuPartsHost,
-          props: { scenario: 'content-keep-mounted', keepMounted: false },
-        });
-        try {
-          const ssrDiv = document.createElement('div');
-          ssrDiv.innerHTML = result.ssrHtml;
-          const contents = ssrDiv.querySelectorAll('[data-testid="content-1"]');
-          expect(contents.length).toBe(0);
-        } finally {
-          result.cleanup();
-        }
-      },
-      30000,
-    );
+    it('does not keep the content mounted in the DOM when keepMounted is false', async () => {
+      const result = await renderAndHydrate({
+        component: NavMenuPartsHost,
+        props: { scenario: 'content-keep-mounted', keepMounted: false },
+      });
+      try {
+        const ssrDiv = document.createElement('div');
+        ssrDiv.innerHTML = result.ssrHtml;
+        const contents = ssrDiv.querySelectorAll('[data-testid="content-1"]');
+        expect(contents.length).toBe(0);
+      } finally {
+        result.cleanup();
+      }
+    }, 30000);
   });
 
   it('keeps the content mounted (hidden) post-hydration when keepMounted is true', () => {

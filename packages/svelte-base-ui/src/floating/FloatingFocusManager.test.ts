@@ -311,9 +311,7 @@ describe('FloatingFocusManager', () => {
         await waitFor(() => {
           expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
         });
-        expect(focusSpy).not.toHaveBeenCalledWith(
-          expect.objectContaining({ focusVisible: true }),
-        );
+        expect(focusSpy).not.toHaveBeenCalledWith(expect.objectContaining({ focusVisible: true }));
       } finally {
         focusSpy.mockRestore();
       }
@@ -763,9 +761,7 @@ describe('FloatingFocusManager', () => {
         await waitFor(() => {
           expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
         });
-        expect(focusSpy).not.toHaveBeenCalledWith(
-          expect.objectContaining({ focusVisible: true }),
-        );
+        expect(focusSpy).not.toHaveBeenCalledWith(expect.objectContaining({ focusVisible: true }));
         expect(finalFocus).toHaveBeenLastCalledWith('');
 
         focusSpy.mockClear();
@@ -782,9 +778,7 @@ describe('FloatingFocusManager', () => {
         await waitFor(() => {
           expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
         });
-        expect(focusSpy).not.toHaveBeenCalledWith(
-          expect.objectContaining({ focusVisible: true }),
-        );
+        expect(focusSpy).not.toHaveBeenCalledWith(expect.objectContaining({ focusVisible: true }));
         expect(finalFocus).toHaveBeenCalledWith('');
 
         focusSpy.mockClear();

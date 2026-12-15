@@ -63,7 +63,10 @@
     onSubmit?: (event: SubmitEvent) => void;
     onNativeSubmit?: (event: SubmitEvent) => void;
     onInputRef?: (el: HTMLInputElement | null) => void;
-    validate?: (value: unknown, formValues: Record<string, unknown>) => string | string[] | null | Promise<string | string[] | null>;
+    validate?: (
+      value: unknown,
+      formValues: Record<string, unknown>,
+    ) => string | string[] | null | Promise<string | string[] | null>;
   }
 
   let {
@@ -159,11 +162,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div onclick={onParentClick}>
-    <Switch.Root
-      {nativeButton}
-      render={nativeButton ? buttonRender : undefined}
-      {onclick}
-    />
+    <Switch.Root {nativeButton} render={nativeButton ? buttonRender : undefined} {onclick} />
   </div>
 {:else if scenario === 'readonly-wrapping-label'}
   <label data-testid="label">

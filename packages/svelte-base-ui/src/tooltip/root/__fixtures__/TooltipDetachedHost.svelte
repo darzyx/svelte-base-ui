@@ -164,12 +164,7 @@
     <Tooltip.Trigger handle={activeHandle} payload={1} delay={0} style="pointer-events: none;">
       Trigger 1
     </Tooltip.Trigger>
-    <Tooltip.Trigger
-      handle={activeHandle}
-      payload={2}
-      disabled
-      style="pointer-events: none;"
-    >
+    <Tooltip.Trigger handle={activeHandle} payload={2} disabled style="pointer-events: none;">
       Trigger 2
     </Tooltip.Trigger>
     <Tooltip.Root handle={activeHandle}>

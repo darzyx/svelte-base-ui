@@ -112,9 +112,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> (scoping)', ()
     try {
       expect(() =>
         render(MenuFilterBatchCHost, { scenario: 'scoping-throw-plain-submenu' }),
-      ).toThrow(
-        'Base UI: <Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.',
-      );
+      ).toThrow('Base UI: <Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -478,7 +476,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> (scoping)', ()
       await waitFor(() =>
         expect(screen.queryByRole('menuitem', { name: 'Independent action' })).toBe(null),
       );
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Independent' })).toHaveFocus());
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Independent' })).toHaveFocus(),
+      );
     });
 
     describe('focus navigation', () => {

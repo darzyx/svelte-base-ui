@@ -128,7 +128,10 @@ export function createPopupViewport(parameters: CreatePopupViewportParameters) {
     };
   });
 
-  const runOnceAnimationsFinish = createAnimationsFinished(() => currentContainerEl, () => true);
+  const runOnceAnimationsFinish = createAnimationsFinished(
+    () => currentContainerEl,
+    () => true,
+  );
   const cleanupFrame = AnimationFrame.create();
   let cleanupController: AbortController | null = null;
 

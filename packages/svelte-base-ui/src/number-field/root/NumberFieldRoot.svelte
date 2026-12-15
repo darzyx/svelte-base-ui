@@ -27,10 +27,7 @@
     PLUS_SIGNS_WITH_ASCII,
     SPACE_SEPARATOR_RE,
   } from '../utils/parse.js';
-  import {
-    toValidatedNumber,
-    type NumberFormatOptionsWithRounding,
-  } from '../utils/validate.js';
+  import { toValidatedNumber, type NumberFormatOptionsWithRounding } from '../utils/validate.js';
   import type {
     NumberFieldRootChangeEventDetails,
     NumberFieldRootCommitEventDetails,
@@ -95,9 +92,7 @@
     current: untrack(() => valueState.current),
   };
 
-  let inputValue = $state<string>(
-    untrack(() => formatNumber(valueState.current, locale, format)),
-  );
+  let inputValue = $state<string>(untrack(() => formatNumber(valueState.current, locale, format)));
   let inputMode = $state<'numeric' | 'decimal' | 'text'>('numeric');
   let inputElement = $state.raw<HTMLInputElement | null>(null);
   let hiddenInputEl = $state.raw<HTMLInputElement | null>(null);
@@ -483,7 +478,7 @@
 </Render>
 <input
   {@attach hiddenInputAttachment}
-  {...(hiddenValidationProps as Record<string, any>)}
+  {...hiddenValidationProps as Record<string, any>}
   type="number"
   {form}
   {name}

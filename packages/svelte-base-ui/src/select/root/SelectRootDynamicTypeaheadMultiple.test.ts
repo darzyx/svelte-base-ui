@@ -687,7 +687,9 @@ describe('<Select.Root /> dynamic items, typeahead, multiple, equality, hover, g
     it('should serialize multiple values correctly for form submission', () => {
       const { container } = render(SelectRootDynamicHost, { mode: 'multi-serialize-form' });
 
-      const hiddenInputs = container.querySelectorAll('[name="select"]') as NodeListOf<HTMLInputElement>;
+      const hiddenInputs = container.querySelectorAll(
+        '[name="select"]',
+      ) as NodeListOf<HTMLInputElement>;
       expect(hiddenInputs).toHaveLength(2);
       const values = Array.from(hiddenInputs).map((input) => input.value);
       expect(values).toEqual(['a', 'c']);

@@ -17,10 +17,7 @@ export interface CreateTypeaheadOptions {
   onTypingChange?: (isTyping: boolean) => void;
   onTyping?: (isTyping: boolean) => void;
   enabled?: () => boolean;
-  findMatch?: (
-    list: Array<string | null>,
-    typedString: string,
-  ) => string | null | undefined;
+  findMatch?: (list: Array<string | null>, typedString: string) => string | null | undefined;
   resetMs?: () => number;
   ignoreKeys?: () => Array<string>;
   selectedIndex?: () => number | null;
@@ -79,16 +76,11 @@ export function createTypeahead(
         return false;
       }
       return (
-        disabledIndices == null ||
-        !isListIndexDisabled(EMPTY_ELEMENTS, index, disabledIndices)
+        disabledIndices == null || !isListIndexDisabled(EMPTY_ELEMENTS, index, disabledIndices)
       );
     }
 
-    function getMatchingIndex(
-      list: Array<string | null>,
-      str: string,
-      startIndex = 0,
-    ): number {
+    function getMatchingIndex(list: Array<string | null>, str: string, startIndex = 0): number {
       if (list.length === 0) {
         return -1;
       }

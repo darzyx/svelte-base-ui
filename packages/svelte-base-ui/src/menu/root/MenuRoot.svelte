@@ -83,7 +83,9 @@
   const isFilterable = filterProvider !== null;
 
   const disabled = $derived(
-    disabledProp || (menubar?.disabled ?? false) || (nested && parentMenu ? parentMenu.disabled : false),
+    disabledProp ||
+      (menubar?.disabled ?? false) ||
+      (nested && parentMenu ? parentMenu.disabled : false),
   );
   const modal = $derived(modalProp ?? (nested ? false : (menubar?.modal ?? true)));
 
@@ -103,9 +105,7 @@
   const animateInitialOpen = untrack(
     () => Boolean(open ?? defaultOpen) && parentMenu?.transitionStatus === 'starting',
   );
-  const seededInstantType = animateInitialOpen
-    ? untrack(() => parentMenu?.instantType)
-    : undefined;
+  const seededInstantType = animateInitialOpen ? untrack(() => parentMenu?.instantType) : undefined;
 
   const openState = createControllableState<boolean>({
     prop: () => open,
@@ -139,7 +139,13 @@
 
     if (isHTMLElement(focusedElement)) {
       parentReference = { reference: focusedElement, trigger };
-      parentMenu.setHighlightedElement(null, false, false, event ? REASONS.keyboard : REASONS.none, event);
+      parentMenu.setHighlightedElement(
+        null,
+        false,
+        false,
+        event ? REASONS.keyboard : REASONS.none,
+        event,
+      );
     }
   }
 
@@ -217,10 +223,7 @@
     onOpenChangeComplete(next) {
       onOpenChangeComplete?.(next);
     },
-    onItemHighlighted(
-      item: HTMLElement | undefined,
-      eventDetails: MenuRootHighlightEventDetails,
-    ) {
+    onItemHighlighted(item: HTMLElement | undefined, eventDetails: MenuRootHighlightEventDetails) {
       onItemHighlightedProp?.(item, eventDetails);
     },
     onForceUnmount() {
@@ -541,7 +544,8 @@
   $effect(() => {
     const activeTree = existingTree ?? store.context.floatingTreeRoot;
     function onTreeClose(
-      payload?: Event | { domEvent?: Event; reason?: typeof REASONS.itemPress | typeof REASONS.cancelOpen },
+      payload?:
+        Event | { domEvent?: Event; reason?: typeof REASONS.itemPress | typeof REASONS.cancelOpen },
     ): void {
       if (openState.current) {
         const isPayloadObj = payload != null && typeof payload === 'object' && 'reason' in payload;

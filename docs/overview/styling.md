@@ -36,9 +36,7 @@ Replace the default DOM element of any part using a Svelte 5 `render` snippet:
 ```svelte
 <Menu.Item>
   {#snippet render(props, state)}
-    <a {...props} href="/settings" class:active={state.highlighted}>
-      Settings
-    </a>
+    <a {...props} href="/settings" class:active={state.highlighted}> Settings </a>
   {/snippet}
 </Menu.Item>
 ```

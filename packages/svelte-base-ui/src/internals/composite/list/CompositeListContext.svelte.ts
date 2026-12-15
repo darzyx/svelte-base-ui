@@ -15,9 +15,7 @@ export interface CompositeListRegistration<Metadata> {
 export interface CompositeListContextValue<Metadata = any> {
   register: (node: Element, registration: CompositeListRegistration<Metadata>) => void;
   unregister: (node: Element) => void;
-  subscribeMapChange: (
-    fn: (map: Map<Element, CompositeMetadata<Metadata>>) => void,
-  ) => () => void;
+  subscribeMapChange: (fn: (map: Map<Element, CompositeMetadata<Metadata>>) => void) => () => void;
   nextIndexRef: CompositeListRefObject<number>;
 }
 

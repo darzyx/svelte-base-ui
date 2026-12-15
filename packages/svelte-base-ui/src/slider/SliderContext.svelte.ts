@@ -91,7 +91,11 @@ export interface SliderContextValue {
   ): void;
   setActive(index: number): void;
   setDragging(dragging: boolean): void;
-  setPressedState(index: number, centerOffset: number | null, values: readonly number[] | null): void;
+  setPressedState(
+    index: number,
+    centerOffset: number | null,
+    values: readonly number[] | null,
+  ): void;
   assignThumbRenderIndex(): number;
   registerThumb(
     element: HTMLElement,

@@ -925,30 +925,27 @@ describe('<Autocomplete.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', option.id);
       });
 
-      it(
-        'handles asynchronous results after an inline input blurs with autoHighlight=true',
-        async () => {
-          const user = userEvent.setup();
-          const { rerender } = render(AutocompleteRootHost, {
-            scenario: 'async-inline-blur',
-            autoHighlight: true,
-            items: [],
-          });
-          const input = screen.getByRole('combobox');
-          await user.type(input, '32');
-          await user.click(screen.getByRole('button', { name: 'Blur target' }));
-          await rerender({
-            scenario: 'async-inline-blur',
-            autoHighlight: true,
-            items: ['32'],
-          });
-          await flushMicrotasks();
+      it('handles asynchronous results after an inline input blurs with autoHighlight=true', async () => {
+        const user = userEvent.setup();
+        const { rerender } = render(AutocompleteRootHost, {
+          scenario: 'async-inline-blur',
+          autoHighlight: true,
+          items: [],
+        });
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await user.click(screen.getByRole('button', { name: 'Blur target' }));
+        await rerender({
+          scenario: 'async-inline-blur',
+          autoHighlight: true,
+          items: ['32'],
+        });
+        await flushMicrotasks();
 
-          const option = screen.getByRole('option');
-          expect(option.hasAttribute('data-highlighted')).toBe(false);
-          expect(input.getAttribute('aria-activedescendant')).toBe(null);
-        },
-      );
+        const option = screen.getByRole('option');
+        expect(option.hasAttribute('data-highlighted')).toBe(false);
+        expect(input.getAttribute('aria-activedescendant')).toBe(null);
+      });
 
       it('handles asynchronous results after an inline input blurs with autoHighlight=always', async () => {
         const user = userEvent.setup();
@@ -1592,49 +1589,41 @@ describe('<Autocomplete.Root />', () => {
       expect(handleSubmit.mock.results.at(-1)?.value).toBe('alp');
     });
 
-    it(
-      'server-renders only the inline input name for native FormData',
-      async () => {
-        const result = await renderAndHydrate({
-          component: AutocompleteSsrHost,
-          props: { scenario: 'inline' },
-        });
-        try {
-          const ssrDiv = document.createElement('div');
-          ssrDiv.innerHTML = result.ssrHtml;
-          const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
-            (element) => element.getAttribute('name') === 'search',
-          );
-          expect(namedInputs).toHaveLength(1);
-          expect(ssrDiv.querySelector('[data-testid="input"]')).toHaveAttribute('name', 'search');
-        } finally {
-          result.cleanup();
-        }
-      },
-      30000,
-    );
+    it('server-renders only the inline input name for native FormData', async () => {
+      const result = await renderAndHydrate({
+        component: AutocompleteSsrHost,
+        props: { scenario: 'inline' },
+      });
+      try {
+        const ssrDiv = document.createElement('div');
+        ssrDiv.innerHTML = result.ssrHtml;
+        const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
+          (element) => element.getAttribute('name') === 'search',
+        );
+        expect(namedInputs).toHaveLength(1);
+        expect(ssrDiv.querySelector('[data-testid="input"]')).toHaveAttribute('name', 'search');
+      } finally {
+        result.cleanup();
+      }
+    }, 30000);
 
-    it(
-      'server-renders only the outside-popup input name for native FormData',
-      async () => {
-        const result = await renderAndHydrate({
-          component: AutocompleteSsrHost,
-          props: { scenario: 'outside-input-group' },
-        });
-        try {
-          const ssrDiv = document.createElement('div');
-          ssrDiv.innerHTML = result.ssrHtml;
-          const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
-            (element) => element.getAttribute('name') === 'search',
-          );
-          expect(namedInputs).toHaveLength(1);
-          expect(ssrDiv.querySelector('[data-testid="input"]')).toHaveAttribute('name', 'search');
-        } finally {
-          result.cleanup();
-        }
-      },
-      30000,
-    );
+    it('server-renders only the outside-popup input name for native FormData', async () => {
+      const result = await renderAndHydrate({
+        component: AutocompleteSsrHost,
+        props: { scenario: 'outside-input-group' },
+      });
+      try {
+        const ssrDiv = document.createElement('div');
+        ssrDiv.innerHTML = result.ssrHtml;
+        const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
+          (element) => element.getAttribute('name') === 'search',
+        );
+        expect(namedInputs).toHaveLength(1);
+        expect(ssrDiv.querySelector('[data-testid="input"]')).toHaveAttribute('name', 'search');
+      } finally {
+        result.cleanup();
+      }
+    }, 30000);
 
     it('submits a default popup input value through native FormData before the popup opens', async () => {
       const user = userEvent.setup();
@@ -1652,28 +1641,24 @@ describe('<Autocomplete.Root />', () => {
       expect(handleSubmit.mock.results.at(-1)?.value).toBe('alpha');
     });
 
-    it(
-      'server-renders the default popup input value without a form name before hydration',
-      async () => {
-        const result = await renderAndHydrate({
-          component: AutocompleteSsrHost,
-          props: { scenario: 'popup-input', defaultValue: 'alpha' },
-          allowPostHydrationIdChange: true,
-        });
-        try {
-          const ssrDiv = document.createElement('div');
-          ssrDiv.innerHTML = result.ssrHtml;
-          const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
-            (element) => element.getAttribute('name') === 'search',
-          );
-          expect(namedInputs).toHaveLength(0);
-          expect(ssrDiv.querySelector('[data-testid="input"]')).toBe(null);
-        } finally {
-          result.cleanup();
-        }
-      },
-      30000,
-    );
+    it('server-renders the default popup input value without a form name before hydration', async () => {
+      const result = await renderAndHydrate({
+        component: AutocompleteSsrHost,
+        props: { scenario: 'popup-input', defaultValue: 'alpha' },
+        allowPostHydrationIdChange: true,
+      });
+      try {
+        const ssrDiv = document.createElement('div');
+        ssrDiv.innerHTML = result.ssrHtml;
+        const namedInputs = Array.from(ssrDiv.querySelectorAll('input')).filter(
+          (element) => element.getAttribute('name') === 'search',
+        );
+        expect(namedInputs).toHaveLength(0);
+        expect(ssrDiv.querySelector('[data-testid="input"]')).toBe(null);
+      } finally {
+        result.cleanup();
+      }
+    }, 30000);
 
     it('triggers native validation when required and empty', async () => {
       const user = userEvent.setup();

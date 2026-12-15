@@ -58,14 +58,8 @@ export function createDelayGroup(
 ): CreateDelayGroupReturn {
   const getStore = typeof storeInput === 'function' ? storeInput : () => storeInput;
   const groupContext = getDelayGroupContext();
-  const {
-    currentIdRef,
-    delayRef,
-    initialDelayRef,
-    currentContextRef,
-    hasProvider,
-    timeout,
-  } = groupContext;
+  const { currentIdRef, delayRef, initialDelayRef, currentContextRef, hasProvider, timeout } =
+    groupContext;
 
   const fallbackId = Symbol('delay-group-item');
   let isInstantPhase = $state(false);
@@ -97,10 +91,7 @@ export function createDelayGroup(
       if (timeoutMs) {
         const closingId = floatingId;
         timeout.start(timeoutMs, () => {
-          if (
-            getStore().open ||
-            (currentIdRef.current && currentIdRef.current !== closingId)
-          ) {
+          if (getStore().open || (currentIdRef.current && currentIdRef.current !== closingId)) {
             return;
           }
           unset();

@@ -15,8 +15,7 @@
     open?: boolean | undefined;
     defaultOpen?: boolean | undefined;
     onOpenChange?:
-      | ((open: boolean, details: AutocompleteRootChangeEventDetails) => void)
-      | undefined;
+      ((open: boolean, details: AutocompleteRootChangeEventDetails) => void) | undefined;
     onOpenChangeComplete?: ((open: boolean) => void) | undefined;
     deferredClose?: boolean | undefined;
     reopenOnFirstComplete?: boolean | undefined;

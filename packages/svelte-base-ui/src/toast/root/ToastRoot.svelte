@@ -48,10 +48,7 @@
   import { inertValue } from '../../utils/inertValue.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { activeElement, closest, contains, getTarget } from '../../floating/utils/element.js';
-  import {
-    setToastRootContext,
-    useToastProviderContext,
-  } from '../ToastContext.svelte.js';
+  import { setToastRootContext, useToastProviderContext } from '../ToastContext.svelte.js';
   import type { ToastRootProps } from '../types.js';
 
   const SWIPE_THRESHOLD = 40;
@@ -74,11 +71,7 @@
   const isAnchored = $derived(toast.positionerProps?.anchor !== undefined);
 
   const swipeDirections = $derived<Array<ToastSwipeDirection>>(
-    isAnchored
-      ? []
-      : Array.isArray(swipeDirectionProp)
-        ? swipeDirectionProp
-        : [swipeDirectionProp],
+    isAnchored ? [] : Array.isArray(swipeDirectionProp) ? swipeDirectionProp : [swipeDirectionProp],
   );
 
   const swipeEnabled = $derived(swipeDirections.length > 0);
@@ -208,10 +201,7 @@
     }
 
     function preventDefaultTouchMove(event: TouchEvent): void {
-      if (
-        activePointerId === null ||
-        !contains(element, getTarget(event) as HTMLElement | null)
-      ) {
+      if (activePointerId === null || !contains(element, getTarget(event) as HTMLElement | null)) {
         return;
       }
 

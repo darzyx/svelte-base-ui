@@ -53,14 +53,20 @@
     <Menu.Trigger data-testid="trigger" style="padding: 8px 16px;">Open Menu</Menu.Trigger>
     <Menu.Portal>
       <Menu.Positioner>
-        <Menu.Popup data-testid="popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+        <Menu.Popup
+          data-testid="popup"
+          style="background: #fff; border: 1px solid #ccc; padding: 4px;"
+        >
           <Menu.SubmenuRoot>
             <Menu.SubmenuTrigger data-testid="sub-trigger" delay={0} style="padding: 8px 16px;">
               More
             </Menu.SubmenuTrigger>
             <Menu.Portal>
               <Menu.Positioner>
-                <Menu.Popup data-testid="sub-popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+                <Menu.Popup
+                  data-testid="sub-popup"
+                  style="background: #fff; border: 1px solid #ccc; padding: 4px;"
+                >
                   <Menu.Item
                     data-testid="sub-item"
                     style="padding: 8px 16px;"
@@ -86,14 +92,20 @@
     </ContextMenu.Trigger>
     <ContextMenu.Portal>
       <ContextMenu.Positioner>
-        <ContextMenu.Popup data-testid="ctx-popup" style="background: #fff; border: 1px solid #ccc; padding: 4px;">
+        <ContextMenu.Popup
+          data-testid="ctx-popup"
+          style="background: #fff; border: 1px solid #ccc; padding: 4px;"
+        >
           <Menu.SubmenuRoot defaultOpen>
             <Menu.SubmenuTrigger data-testid="ctx-sub-trigger" style="padding: 8px 16px;">
               More
             </Menu.SubmenuTrigger>
             <Menu.Portal>
               <Menu.Positioner>
-                <Menu.Popup data-testid="ctx-sub-popup" style="background: #fff; border: 1px solid #ccc; padding: 12px;">
+                <Menu.Popup
+                  data-testid="ctx-sub-popup"
+                  style="background: #fff; border: 1px solid #ccc; padding: 12px;"
+                >
                   <div data-testid="ctx-sub-empty" style="padding: 12px;">Empty space</div>
                 </Menu.Popup>
               </Menu.Positioner>
@@ -175,7 +187,9 @@
             Add 400px
           </button>
           {#if showDynamicBlock}
-            <div data-testid="nav-dynamic-wide" style="width: 400px; height: 40px;">Dynamic 400px</div>
+            <div data-testid="nav-dynamic-wide" style="width: 400px; height: 40px;">
+              Dynamic 400px
+            </div>
           {/if}
         </NavigationMenu.Content>
       </NavigationMenu.Item>
@@ -223,14 +237,21 @@
       </Select.Trigger>
       <Select.Portal>
         <Select.Positioner alignItemWithTrigger={true} data-testid="select-positioner">
-          <Select.Popup data-testid="select-popup" style="background: #fff; border: 1px solid #ccc;">
+          <Select.Popup
+            data-testid="select-popup"
+            style="background: #fff; border: 1px solid #ccc;"
+          >
             <Select.Item value="cat" data-testid="opt-cat" style="height: 36px; line-height: 36px;">
               <Select.ItemText>Cat</Select.ItemText>
             </Select.Item>
             <Select.Item value="dog" data-testid="opt-dog" style="height: 36px; line-height: 36px;">
               <Select.ItemText data-testid="opt-dog-text">Dog</Select.ItemText>
             </Select.Item>
-            <Select.Item value="bird" data-testid="opt-bird" style="height: 36px; line-height: 36px;">
+            <Select.Item
+              value="bird"
+              data-testid="opt-bird"
+              style="height: 36px; line-height: 36px;"
+            >
               <Select.ItemText>Bird</Select.ItemText>
             </Select.Item>
           </Select.Popup>

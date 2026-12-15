@@ -1,10 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import type { FieldsetRootProps, FieldsetRootState } from '../types.js';
-  import {
-    setFieldsetRootContext,
-    useFieldsetRootContext,
-  } from './FieldsetRootContext.svelte.js';
+  import { setFieldsetRootContext, useFieldsetRootContext } from './FieldsetRootContext.svelte.js';
 
   let {
     disabled: disabledProp = false,

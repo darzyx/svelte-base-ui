@@ -1,10 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
-  import {
-    useComboboxChipContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { useComboboxChipContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxChipRemoveProps } from '../types.js';
 
   let {

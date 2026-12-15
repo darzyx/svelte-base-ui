@@ -5,10 +5,7 @@ import { createControllableState } from '../../internals/createControllableState
 import { getFilter } from '../../internals/filter.js';
 import { REASONS } from '../../internals/reasons.js';
 import type { MenuStore } from '../store/MenuStore.svelte.js';
-import type {
-  MenuFilterProviderChangeEventDetails,
-  MenuFilterProviderOptions,
-} from '../types.js';
+import type { MenuFilterProviderChangeEventDetails, MenuFilterProviderOptions } from '../types.js';
 
 const MENU_FILTER_PROVIDER_KEY = Symbol('BaseUIMenuFilterProviderContext');
 const MENU_FILTER_RUNTIME_KEY = Symbol('BaseUIMenuFilterRuntimeContext');
@@ -24,14 +21,14 @@ export interface MenuFilterProviderContextValue {
   writeValue(next: string): void;
 }
 
-export function setMenuFilterProviderContext(
-  value: MenuFilterProviderContextValue | null,
-): void {
+export function setMenuFilterProviderContext(value: MenuFilterProviderContextValue | null): void {
   setContext(MENU_FILTER_PROVIDER_KEY, value);
 }
 
 export function useMenuFilterProviderContext(): MenuFilterProviderContextValue | null {
-  return getContext<MenuFilterProviderContextValue | null | undefined>(MENU_FILTER_PROVIDER_KEY) ?? null;
+  return (
+    getContext<MenuFilterProviderContextValue | null | undefined>(MENU_FILTER_PROVIDER_KEY) ?? null
+  );
 }
 
 export interface FilterItemRegistration {
@@ -145,8 +142,7 @@ export class MenuFilterRuntime {
       }
 
       untrack(() => {
-        const queryChanged =
-          this.lastFilterQuery !== null && this.lastFilterQuery !== filterQuery;
+        const queryChanged = this.lastFilterQuery !== null && this.lastFilterQuery !== filterQuery;
         this.lastFilterQuery = filterQuery;
 
         if (matchItem === null) {
@@ -256,9 +252,7 @@ export class MenuFilterRuntime {
   }
 
   get displayedValue(): string {
-    return !this.store.open && this.closeQuery !== null
-      ? this.closeQuery
-      : this.valueState.current;
+    return !this.store.open && this.closeQuery !== null ? this.closeQuery : this.valueState.current;
   }
 
   get filterQuery(): string {
@@ -425,7 +419,9 @@ export function useMenuFilterRuntime(optional = false): MenuFilterRuntime | null
 /**
  * Walks up the nested MenuFilterRuntime chain to find the runtime owned by `targetStore`.
  */
-export function useFilterRuntimeForStore(targetStore: MenuStore<any> | null): MenuFilterRuntime | null {
+export function useFilterRuntimeForStore(
+  targetStore: MenuStore<any> | null,
+): MenuFilterRuntime | null {
   if (!targetStore) {
     return null;
   }
@@ -440,7 +436,10 @@ export function useFilterRuntimeForStore(targetStore: MenuStore<any> | null): Me
  * Throws the exact upstream error when a filter-only part (`Input`, `Clear`, `Empty`) is rendered
  * outside a menu wrapped in `<Menu.FilterProvider>`.
  */
-export function assertMenuFilterPart(part: string, store: MenuStore<any> | null): MenuFilterRuntime {
+export function assertMenuFilterPart(
+  part: string,
+  store: MenuStore<any> | null,
+): MenuFilterRuntime {
   const runtime = useMenuFilterRuntime(true);
   if (!runtime || !store || !store.virtualFocus || runtime.store !== store) {
     throw new Error(

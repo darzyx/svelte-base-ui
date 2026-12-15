@@ -36,9 +36,7 @@ describe('<Drawer.Popup /> (browser)', () => {
 
       const parentPopup = document.querySelector<HTMLElement>('[data-testid="parent-popup"]')!;
 
-      await expect
-        .poll(() => parentPopup.style.getPropertyValue('--nested-drawers'))
-        .toBe('1');
+      await expect.poll(() => parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
       expect(parentPopup.getAttribute('data-nested-drawer-open')).toBe('');
 
       const closeBtn = Array.from(document.querySelectorAll('button')).find(
@@ -56,9 +54,7 @@ describe('<Drawer.Popup /> (browser)', () => {
       expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
       expect(parentPopup.hasAttribute('data-nested-drawer-open')).toBe(false);
 
-      await expect
-        .poll(() => document.querySelector('[data-testid="child-popup"]'))
-        .toBeNull();
+      await expect.poll(() => document.querySelector('[data-testid="child-popup"]')).toBeNull();
     } finally {
       (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = prev;
     }
@@ -109,12 +105,8 @@ describe('<Drawer.Popup /> (browser)', () => {
       )!;
       openBtn.click();
 
-      await expect
-        .poll(() => parentPopup.getAttribute('data-nested-drawer-open'))
-        .toBe('');
-      await expect
-        .poll(() => parentPopup.style.getPropertyValue('--drawer-height'))
-        .not.toBe('');
+      await expect.poll(() => parentPopup.getAttribute('data-nested-drawer-open')).toBe('');
+      await expect.poll(() => parentPopup.style.getPropertyValue('--drawer-height')).not.toBe('');
 
       const mutations: Array<{ hasNested: boolean; drawerHeight: string }> = [];
       const observer = new MutationObserver(() => {
@@ -141,21 +133,17 @@ describe('<Drawer.Popup /> (browser)', () => {
             ?.hasAttribute('data-ending-style'),
         )
         .toBe(true);
+      await expect.poll(() => parentPopup.hasAttribute('data-nested-drawer-open')).toBe(false);
+      await expect.poll(() => parentPopup.style.getPropertyValue('--drawer-height')).not.toBe('');
       await expect
-        .poll(() => parentPopup.hasAttribute('data-nested-drawer-open'))
-        .toBe(false);
-      await expect
-        .poll(() => parentPopup.style.getPropertyValue('--drawer-height'))
-        .not.toBe('');
-      await expect
-        .poll(() => mutations.some((mutation) => !mutation.hasNested && mutation.drawerHeight !== ''))
+        .poll(() =>
+          mutations.some((mutation) => !mutation.hasNested && mutation.drawerHeight !== ''),
+        )
         .toBe(true);
 
       observer.disconnect();
 
-      await expect
-        .poll(() => document.querySelector('[data-testid="child-popup"]'))
-        .toBeNull();
+      await expect.poll(() => document.querySelector('[data-testid="child-popup"]')).toBeNull();
     } finally {
       (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = prev;
     }
@@ -198,18 +186,12 @@ describe('<Drawer.Popup /> (browser)', () => {
 
       findButton('Open nested drawer').click();
 
-      await expect
-        .poll(() => parentPopup.getAttribute('data-nested-drawer-open'))
-        .toBe('');
+      await expect.poll(() => parentPopup.getAttribute('data-nested-drawer-open')).toBe('');
 
       findButton('Close nested drawer').click();
 
-      await expect
-        .poll(() => parentPopup.hasAttribute('data-nested-drawer-open'))
-        .toBe(false);
-      await expect
-        .poll(() => document.querySelector('[data-testid="child-popup"]'))
-        .toBeNull();
+      await expect.poll(() => parentPopup.hasAttribute('data-nested-drawer-open')).toBe(false);
+      await expect.poll(() => document.querySelector('[data-testid="child-popup"]')).toBeNull();
 
       const mutations: Array<{ hasNested: boolean; drawerHeight: string }> = [];
       const observer = new MutationObserver(() => {
@@ -226,9 +208,7 @@ describe('<Drawer.Popup /> (browser)', () => {
 
       findButton('Open nested drawer').click();
 
-      await expect
-        .poll(() => parentPopup.getAttribute('data-nested-drawer-open'))
-        .toBe('');
+      await expect.poll(() => parentPopup.getAttribute('data-nested-drawer-open')).toBe('');
       await expect
         .poll(() => mutations.find((mutation) => mutation.hasNested)?.drawerHeight ?? '')
         .not.toBe('');

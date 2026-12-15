@@ -29,9 +29,7 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
       await expect.element(trigger).toHaveAttribute('data-popup-open');
       expect(handle.isOpen).toBe(true);
       expect(
-        document
-          .querySelector('[data-testid="default-open-content"]')
-          ?.hasAttribute('data-open'),
+        document.querySelector('[data-testid="default-open-content"]')?.hasAttribute('data-open'),
       ).toBe(true);
       expect(onOpenChange).not.toHaveBeenCalled();
     });
@@ -51,9 +49,9 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
 
       trigger2.focus();
       await expect.element(screen.getByTestId('content')).toHaveTextContent('2');
-      await expect.element(screen.getByRole('button', { name: 'Trigger 2' })).toHaveAttribute(
-        'data-popup-open',
-      );
+      await expect
+        .element(screen.getByRole('button', { name: 'Trigger 2' }))
+        .toHaveAttribute('data-popup-open');
     });
 
     it('should close when the active trigger unmounts', async () => {
@@ -70,7 +68,9 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
       });
 
       await expect.poll(() => document.querySelector('[data-testid="content"]')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open')).toBe(false);
+      expect(
+        screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open'),
+      ).toBe(false);
     });
 
     it('should remain open when the active trigger unmount close is canceled', async () => {
@@ -94,14 +94,11 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
         onOpenChange,
       });
 
-      await expect
-        .poll(() => onOpenChange.mock.calls.length)
-        .toBeGreaterThan(0);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: 'none' }),
-      );
-      expect(screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open')).toBe(false);
+      await expect.poll(() => onOpenChange.mock.calls.length).toBeGreaterThan(0);
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }));
+      expect(
+        screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open'),
+      ).toBe(false);
       await expect.element(screen.getByTestId('content')).toHaveTextContent('1');
     });
   });
@@ -137,7 +134,9 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
       });
 
       await expect.poll(() => document.querySelector('[data-testid="content"]')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open')).toBe(false);
+      expect(
+        screen.getByRole('button', { name: 'Trigger 2' }).element().hasAttribute('data-popup-open'),
+      ).toBe(false);
     });
 
     it('should close when hovering a disabled trigger while another trigger is open', async () => {
@@ -152,7 +151,9 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
       trigger1.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await expect.element(screen.getByTestId('content')).toHaveTextContent('1');
 
-      trigger1.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false, relatedTarget: trigger2 }));
+      trigger1.dispatchEvent(
+        new MouseEvent('mouseleave', { bubbles: false, relatedTarget: trigger2 }),
+      );
       trigger2.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       trigger2.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await expect.poll(() => document.querySelector('[data-testid="content"]')).toBeNull();
@@ -171,13 +172,15 @@ describe('<Tooltip.Root /> detached triggers (browser)', () => {
       trigger1.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await expect.element(screen.getByTestId('content')).toHaveTextContent('1');
 
-      trigger1.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false, relatedTarget: trigger2 }));
+      trigger1.dispatchEvent(
+        new MouseEvent('mouseleave', { bubbles: false, relatedTarget: trigger2 }),
+      );
       trigger2.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       trigger2.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await expect.element(screen.getByTestId('content')).toHaveTextContent('2');
-      await expect.element(screen.getByRole('button', { name: 'Trigger 2' })).toHaveAttribute(
-        'data-popup-open',
-      );
+      await expect
+        .element(screen.getByRole('button', { name: 'Trigger 2' }))
+        .toHaveAttribute('data-popup-open');
     });
   });
 });

@@ -1005,7 +1005,10 @@ export class ComboboxStore {
         break;
       }
       const overflowY = ancestor.ownerDocument.defaultView?.getComputedStyle(ancestor).overflowY;
-      if ((overflowY === 'auto' || overflowY === 'scroll') && ancestor.scrollHeight > ancestor.clientHeight) {
+      if (
+        (overflowY === 'auto' || overflowY === 'scroll') &&
+        ancestor.scrollHeight > ancestor.clientHeight
+      ) {
         ancestor.scrollTop = 0;
         break;
       }
@@ -1115,16 +1118,16 @@ export class ComboboxStore {
       }
       return;
     }
-    const targetText = this.multiple
-      ? ''
-      : this.value != null
-        ? this.getItemLabel(this.value)
-        : '';
+    const targetText = this.multiple ? '' : this.value != null ? this.getItemLabel(this.value) : '';
     untrack(() => {
       this.#hasEditedInput = false;
     });
     if (this.inputValue !== targetText) {
-      this.setInputValue(targetText, targetText === '' && !this.multiple ? REASONS.inputClear : reason, event);
+      this.setInputValue(
+        targetText,
+        targetText === '' && !this.multiple ? REASONS.inputClear : reason,
+        event,
+      );
     }
   }
 
@@ -1421,7 +1424,7 @@ export class ComboboxStore {
         this.#mountedItemCount = this.#items.length;
         if (this.#highlight.current === entry.element) {
           this.#highlight.set(null);
-    this.#lastEmittedIndex = -1;
+          this.#lastEmittedIndex = -1;
           this.#highlightedId = undefined;
           this.#activeIndex = null;
         }
@@ -1527,11 +1530,7 @@ export class ComboboxStore {
     );
   }
 
-  moveGridHighlight(
-    dir: 'up' | 'down' | 'left' | 'right',
-    isRtl: boolean,
-    event?: Event,
-  ): boolean {
+  moveGridHighlight(dir: 'up' | 'down' | 'left' | 'right', isRtl: boolean, event?: Event): boolean {
     const items = this.getConnectedItems();
     if (items.length === 0) return false;
 
@@ -1584,7 +1583,11 @@ export class ComboboxStore {
       } else if (this.loopFocus) {
         const nextRowIdx = (rIdx + (step > 0 ? 1 : -1) + rows.length) % rows.length;
         const nextRow = rows[nextRowIdx]!;
-        this.setHighlightedEntry(step > 0 ? nextRow[0]! : nextRow[nextRow.length - 1]!, 'keyboard', event);
+        this.setHighlightedEntry(
+          step > 0 ? nextRow[0]! : nextRow[nextRow.length - 1]!,
+          'keyboard',
+          event,
+        );
       }
       return true;
     }

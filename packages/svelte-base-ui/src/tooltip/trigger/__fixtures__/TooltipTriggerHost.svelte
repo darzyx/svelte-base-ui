@@ -28,12 +28,7 @@
       open = nextOpen;
     }}
   >
-    <Tooltip.Trigger
-      data-testid="trigger"
-      delay={0}
-      closeDelay={0}
-      style="pointer-events: none;"
-    >
+    <Tooltip.Trigger data-testid="trigger" delay={0} closeDelay={0} style="pointer-events: none;">
       Trigger
     </Tooltip.Trigger>
     <Tooltip.Portal>

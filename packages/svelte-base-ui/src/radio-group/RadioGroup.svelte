@@ -14,11 +14,7 @@
   import { useLabelableContext } from '../internals/labelable-provider/index.js';
   import { contains } from '../utils/shadowDom.js';
   import { setRadioGroupContext } from './RadioGroupContext.svelte.js';
-  import type {
-    RadioGroupChangeEventDetails,
-    RadioGroupProps,
-    RadioGroupState,
-  } from './types.js';
+  import type { RadioGroupChangeEventDetails, RadioGroupProps, RadioGroupState } from './types.js';
 
   const MODIFIER_KEYS = [SHIFT] as const;
 
@@ -210,12 +206,7 @@
   }
 
   function handleKeyDownCapture(event: KeyboardEvent): void {
-    if (
-      event.key.startsWith('Arrow') &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey
-    ) {
+    if (event.key.startsWith('Arrow') && !event.metaKey && !event.ctrlKey && !event.altKey) {
       touched = true;
     }
   }

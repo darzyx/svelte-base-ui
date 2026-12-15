@@ -260,11 +260,7 @@
     </Slider.Control>
   </Slider.Root>
 {:else if scenario === 'collision'}
-  <Slider.Root
-    defaultValue={[20, 40]}
-    {thumbCollisionBehavior}
-    style={{ width: '1000px' }}
-  >
+  <Slider.Root defaultValue={[20, 40]} {thumbCollisionBehavior} style={{ width: '1000px' }}>
     <Slider.Control data-testid="control">
       <Slider.Track>
         <Slider.Indicator />

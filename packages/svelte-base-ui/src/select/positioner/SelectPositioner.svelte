@@ -4,14 +4,14 @@
   import { Render } from '../../use-render/index.js';
   import { InternalBackdrop, useFloatingParentNodeId } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
-  import { createAnchorPositioning, type Side } from '../../internals/createAnchorPositioning.svelte.js';
+  import {
+    createAnchorPositioning,
+    type Side,
+  } from '../../internals/createAnchorPositioning.svelte.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
-  import {
-    setSelectPositionerContext,
-    useSelectRootContext,
-  } from '../SelectContext.svelte.js';
+  import { setSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
   import type { SelectPositionerProps, SelectPositionerState } from '../types.js';
 
   let {

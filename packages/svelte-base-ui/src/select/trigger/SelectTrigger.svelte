@@ -12,7 +12,10 @@
     useFieldRootContext,
   } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
-  import { createLabelableId, useLabelableContext } from '../../internals/labelable-provider/index.js';
+  import {
+    createLabelableId,
+    useLabelableContext,
+  } from '../../internals/labelable-provider/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
@@ -115,7 +118,11 @@
         store.setOpenHighlightFallback(event.key === 'ArrowUp' ? 'last' : 'first');
         store.setOpen(
           true,
-          createChangeEventDetails(REASONS.listNavigation, event, event.currentTarget as HTMLElement),
+          createChangeEventDetails(
+            REASONS.listNavigation,
+            event,
+            event.currentTarget as HTMLElement,
+          ),
         );
       }
     }
@@ -137,10 +144,7 @@
 
   function onblur(event: FocusEvent): void {
     const next = event.relatedTarget as Element | null;
-    if (
-      contains(store.popupElement, next) ||
-      contains(store.positionerElement, next)
-    ) {
+    if (contains(store.popupElement, next) || contains(store.positionerElement, next)) {
       return;
     }
     fieldCtx.setTouched(true);

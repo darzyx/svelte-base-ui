@@ -14,5 +14,6 @@ Groups related form controls with a shared legend and cascading `disabled` state
 ```
 
 ## Parts
+
 - `Fieldset.Root` (`<fieldset>`): `disabled`
 - `Fieldset.Legend` (`<div>`): auto-links `aria-labelledby` on `Fieldset.Root`

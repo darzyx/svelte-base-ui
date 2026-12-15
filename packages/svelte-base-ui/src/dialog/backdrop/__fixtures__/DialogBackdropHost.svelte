@@ -3,11 +3,7 @@
 
   interface Props {
     scenario:
-      | 'role'
-      | 'nested-default'
-      | 'non-nested'
-      | 'multi-level-default'
-      | 'multi-level-force';
+      'role' | 'nested-default' | 'non-nested' | 'multi-level-default' | 'multi-level-force';
   }
 
   let { scenario }: Props = $props();

@@ -24,9 +24,7 @@ describe('<Combobox.Item /> (browser)', () => {
         button: 0,
       }),
     );
-    two.dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
-    );
+    two.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
     two.dispatchEvent(
       new PointerEvent('pointerup', {
         bubbles: true,

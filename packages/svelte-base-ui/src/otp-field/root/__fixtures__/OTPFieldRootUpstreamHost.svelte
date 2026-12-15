@@ -217,11 +217,7 @@
     <OTPField.Input type="tel" />
   </OTPField.Root>
 {:else if scenario === 'stale-controlled-focus'}
-  <OTPField.Root
-    length={6}
-    bind:value={() => staleFocusVal, () => {}}
-    onValueChange={() => {}}
-  >
+  <OTPField.Root length={6} bind:value={() => staleFocusVal, () => {}} onValueChange={() => {}}>
     {@render slots(6)}
   </OTPField.Root>
   <button type="button" onclick={() => (staleFocusVal = '9')}>Apply value</button>

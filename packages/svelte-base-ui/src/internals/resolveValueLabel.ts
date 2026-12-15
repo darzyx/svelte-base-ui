@@ -1,7 +1,8 @@
 import { serializeValue, stringifyAsLabel, stringifyAsValue } from './serializeValue.js';
 
 export type ItemRecord = Record<string, unknown>;
-export type ItemsInput = ItemRecord | ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>> | undefined;
+export type ItemsInput =
+  ItemRecord | ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>> | undefined;
 
 export interface LabeledItem {
   value: any;

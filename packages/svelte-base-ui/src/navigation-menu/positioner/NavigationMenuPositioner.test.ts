@@ -48,9 +48,9 @@ describe('<NavigationMenu.Positioner />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(NavMenuPartsHost, { scenario: 'positioner-missing-portal' }),
-      ).toThrow('Base UI: <NavigationMenu.Portal> is missing.');
+      expect(() => render(NavMenuPartsHost, { scenario: 'positioner-missing-portal' })).toThrow(
+        'Base UI: <NavigationMenu.Portal> is missing.',
+      );
     } finally {
       errorSpy.mockRestore();
     }

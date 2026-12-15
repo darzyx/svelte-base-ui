@@ -111,10 +111,7 @@
     </style>
 
     <Menu.Root
-      bind:open={
-        () => controlledOpen,
-        () => {}
-      }
+      bind:open={() => controlledOpen, () => {}}
       triggerId={activeTrigger}
       onOpenChange={(nextOpen, details) => {
         if (nextOpen) {

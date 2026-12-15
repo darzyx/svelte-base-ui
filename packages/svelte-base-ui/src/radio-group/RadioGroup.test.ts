@@ -561,28 +561,25 @@ describe('<RadioGroup />', () => {
   });
 
   describe('item removal', () => {
-    it(
-      'moves the tab stop to the checked radio when the highlighted radio is removed',
-      async () => {
-        const user = userEvent.setup();
-        const { rerender } = render(RadioGroupUpstreamHost, {
-          scenario: 'item-removal-tabstop',
-          showLast: true,
-        });
+    it('moves the tab stop to the checked radio when the highlighted radio is removed', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(RadioGroupUpstreamHost, {
+        scenario: 'item-removal-tabstop',
+        showLast: true,
+      });
 
-        screen.getByTestId('b').focus();
-        flushSync();
+      screen.getByTestId('b').focus();
+      flushSync();
 
-        await user.keyboard('{ArrowDown}');
-        expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
 
-        await rerender({ scenario: 'item-removal-tabstop', showLast: false });
-        await tick();
+      await rerender({ scenario: 'item-removal-tabstop', showLast: false });
+      await tick();
 
-        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-        expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
-      },
-    );
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
   });
 
   describe('style hooks', () => {

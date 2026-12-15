@@ -157,7 +157,9 @@ describe('<Switch.Root />', () => {
 
     it('should report keyboard modifier event properties when calling onCheckedChange', async () => {
       const user = userEvent.setup();
-      const handleChange = vi.fn((_checked: boolean, eventDetails: { event: Event }) => eventDetails);
+      const handleChange = vi.fn(
+        (_checked: boolean, eventDetails: { event: Event }) => eventDetails,
+      );
       render(Switch.Root, { onCheckedChange: handleChange });
       const switchElement = screen.getByRole('switch');
 

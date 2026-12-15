@@ -690,18 +690,15 @@ describe('<Popover.Root />', () => {
         shadowRoot.appendChild(container);
 
         try {
-          render(
-            PopoverRootScenarios,
-            {
-              props: {
-                scenario: 'outside-press-shadow-inside',
-                mode,
-                onOpenChange: handleOpenChange,
-                portalContainer: shadowRoot,
-              },
-              target: container,
+          render(PopoverRootScenarios, {
+            props: {
+              scenario: 'outside-press-shadow-inside',
+              mode,
+              onOpenChange: handleOpenChange,
+              portalContainer: shadowRoot,
             },
-          );
+            target: container,
+          });
 
           const outsideButton = shadowRoot.querySelector('[data-testid="outside"]') as HTMLElement;
 
@@ -728,18 +725,15 @@ describe('<Popover.Root />', () => {
         shadowRoot.appendChild(container);
 
         try {
-          render(
-            PopoverRootScenarios,
-            {
-              props: {
-                scenario: 'outside-press-shadow-outside',
-                mode,
-                onOpenChange: handleOpenChange,
-                portalContainer: shadowRoot,
-              },
-              target: container,
+          render(PopoverRootScenarios, {
+            props: {
+              scenario: 'outside-press-shadow-outside',
+              mode,
+              onOpenChange: handleOpenChange,
+              portalContainer: shadowRoot,
             },
-          );
+            target: container,
+          });
 
           fireEvent.click(document.body);
 

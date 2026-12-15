@@ -13,8 +13,4 @@ export {
   createAriaLabelledBy,
   type CreateAriaLabelledByParameters,
 } from './createAriaLabelledBy.svelte.js';
-export {
-  createLabel,
-  getControlById,
-  type CreateLabelParameters,
-} from './createLabel.svelte.js';
+export { createLabel, getControlById, type CreateLabelParameters } from './createLabel.svelte.js';

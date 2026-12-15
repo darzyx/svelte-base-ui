@@ -38,9 +38,7 @@ describe('<Dialog.Popup /> (browser)', () => {
       });
 
       const tabForward = () =>
-        platform.engine.webkit
-          ? userEvent.keyboard('{Alt>}{Tab}{/Alt}')
-          : userEvent.tab();
+        platform.engine.webkit ? userEvent.keyboard('{Alt>}{Tab}{/Alt}') : userEvent.tab();
       const tabBackward = () =>
         platform.engine.webkit
           ? userEvent.keyboard('{Alt>}{Shift>}{Tab}{/Shift}{/Alt}')

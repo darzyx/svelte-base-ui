@@ -1,10 +1,6 @@
 <script lang="ts">
   import { DirectionProvider } from '../../direction-provider/index.js';
-  import type {
-    CompositeGridNavigator,
-    DisabledIndices,
-    ModifierKey,
-  } from '../composite/index.js';
+  import type { CompositeGridNavigator, DisabledIndices, ModifierKey } from '../composite/index.js';
   import CompositeRootInner from './CompositeRootInnerFixture.svelte';
 
   export interface ItemSpec {

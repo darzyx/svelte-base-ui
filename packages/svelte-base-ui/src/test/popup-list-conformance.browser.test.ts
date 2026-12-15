@@ -154,9 +154,7 @@ function describePopupListBrowser(config: BrowserListConfig) {
       await userEvent.keyboard('{ArrowUp}');
       await waitForOpen();
 
-      await expect
-        .poll(() => isFullyVisible(getItem(ITEMS.length - 1), getScroller()))
-        .toBe(true);
+      await expect.poll(() => isFullyVisible(getItem(ITEMS.length - 1), getScroller())).toBe(true);
     });
 
     if (selectable) {

@@ -11,7 +11,10 @@
     useFieldRootContext,
   } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
-  import { createLabelableId, useLabelableContext } from '../../internals/labelable-provider/index.js';
+  import {
+    createLabelableId,
+    useLabelableContext,
+  } from '../../internals/labelable-provider/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
@@ -179,9 +182,7 @@
     lastPointerType = '';
     const nextOpen = !store.open;
     if (nextOpen) {
-      store.setOpenMethod(
-        event.detail === 0 ? 'keyboard' : isTouch ? 'touch' : 'mouse',
-      );
+      store.setOpenMethod(event.detail === 0 ? 'keyboard' : isTouch ? 'touch' : 'mouse');
     }
     store.setOpen(
       nextOpen,
@@ -295,7 +296,7 @@
   const ariaControls = $derived(
     store.mounted
       ? inputInsidePopup
-        ? (store.popupElement?.id || store.popupId)
+        ? store.popupElement?.id || store.popupId
         : store.floatingId
       : undefined,
   );

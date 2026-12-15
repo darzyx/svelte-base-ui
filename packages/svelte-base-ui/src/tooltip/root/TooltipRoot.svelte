@@ -143,10 +143,7 @@
     const ts = unmountLifecycle.transitionStatus;
     const reason = store.lastOpenChangeReason;
     const isInstantPhase = store.isInstantPhase;
-    if (
-      (ts === 'ending' && reason === REASONS.none) ||
-      (ts !== 'ending' && isInstantPhase)
-    ) {
+    if ((ts === 'ending' && reason === REASONS.none) || (ts !== 'ending' && isInstantPhase)) {
       if (store.instantType !== 'delay') {
         previousInstantType = store.instantType;
       }
@@ -168,9 +165,7 @@
   });
 
   $effect.pre(() => {
-    store.setTriggerInteractionProps(
-      mergePropsN([clientPoint().reference, dismiss().reference]),
-    );
+    store.setTriggerInteractionProps(mergePropsN([clientPoint().reference, dismiss().reference]));
     store.setFloatingInteractionProps(dismiss().floating ?? {});
   });
 

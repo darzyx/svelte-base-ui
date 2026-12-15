@@ -12,10 +12,12 @@ An accessible button component supporting `focusableWhenDisabled` and `nativeBut
 ```
 
 ## Props
+
 - `disabled`: `boolean` (default `false`)
 - `focusableWhenDisabled`: `boolean` (default `false`) — keeps button tabbable with `aria-disabled="true"` while blocking clicks/Enter/Space.
 - `nativeButton`: `boolean` (default `true`) — set `false` when rendering a non-`<button>` via `render`.
 - `render`, `class`, `style`, `ref` (`bind:ref`), standard `<button>` attributes.
 
 ## Data Attributes
+
 - `data-disabled`

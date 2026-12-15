@@ -48,7 +48,9 @@ export interface CreateAriaLabelledByParameters {
   baseId: string;
 }
 
-export function createAriaLabelledBy(parameters: CreateAriaLabelledByParameters): () => string | undefined {
+export function createAriaLabelledBy(
+  parameters: CreateAriaLabelledByParameters,
+): () => string | undefined {
   let fallbackAriaLabelledBy = $state<string | undefined>(undefined);
 
   $effect(() => {
@@ -60,7 +62,9 @@ export function createAriaLabelledBy(parameters: CreateAriaLabelledByParameters)
     const labelSourceId = parameters.labelSourceId();
 
     const hasAriaLabel = Boolean(ariaLabel?.trim());
-    const generatedLabelId = labelSourceId ? `${labelSourceId}-label` : `${parameters.baseId}-label`;
+    const generatedLabelId = labelSourceId
+      ? `${labelSourceId}-label`
+      : `${parameters.baseId}-label`;
 
     const next =
       explicit || labelId || hasAriaLabel || !enableFallback

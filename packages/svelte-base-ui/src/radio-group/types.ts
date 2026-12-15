@@ -10,8 +10,10 @@ export interface RadioGroupState extends FieldRootState {
   required: boolean;
 }
 
-export interface RadioGroupProps<Value = any>
-  extends Omit<BaseUIComponentProps<'div', RadioGroupState, HTMLDivElement>, 'value'> {
+export interface RadioGroupProps<Value = any> extends Omit<
+  BaseUIComponentProps<'div', RadioGroupState, HTMLDivElement>,
+  'value'
+> {
   disabled?: boolean | undefined;
   readOnly?: boolean | undefined;
   required?: boolean | undefined;

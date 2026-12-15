@@ -121,7 +121,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
     await expect.element(positioner).toBeVisible();
 
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
   });
 
@@ -183,7 +185,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
 
     const positioner = screen.getByTestId('positioner');
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
     const positionUpdateCountBeforeReentry = positionUpdateCount;
 
@@ -197,7 +201,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
     window.dispatchEvent(new Event('resize'));
     await expect.poll(() => positionUpdateCount).toBeGreaterThan(positionUpdateCountBeforeReentry);
 
-    expect(Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5))).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5)),
+    ).toBeLessThanOrEqual(2);
   });
 
   it('re-anchors to a newly entered line while reopening during close transition', async () => {
@@ -220,7 +226,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
 
     const positioner = screen.getByTestId('positioner');
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (firstLineRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
 
     trigger.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
@@ -242,7 +250,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
     );
 
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
   });
 
@@ -283,7 +293,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
 
     const positioner = screen.getByTestId('positioner');
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (secondLineRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
 
     await screen.getByRole('button', { name: 'Close' }).click();
@@ -294,7 +306,9 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
     const targetRect = triggerRects[triggerRects.length - 1]!;
     await expect.element(positioner).toBeVisible();
     await expect
-      .poll(() => Math.abs(positioner.element().getBoundingClientRect().y - (targetRect.bottom + 5)))
+      .poll(() =>
+        Math.abs(positioner.element().getBoundingClientRect().y - (targetRect.bottom + 5)),
+      )
       .toBeLessThanOrEqual(2);
   });
 
@@ -406,7 +420,11 @@ describe('<PreviewCard.Positioner /> multiline inline trigger (browser)', () => 
         const diff = Math.abs(posY - expectedY);
         return diff <= 2
           ? 'ok'
-          : `diff=${diff} posY=${posY} expectedY=${expectedY} scrollY=${window.scrollY} side=${positioner.element().getAttribute('data-side')} rects=${Array.from(trigger.getClientRects()).map((r) => r.top).join(',')}`;
+          : `diff=${diff} posY=${posY} expectedY=${expectedY} scrollY=${window.scrollY} side=${positioner.element().getAttribute('data-side')} rects=${Array.from(
+              trigger.getClientRects(),
+            )
+              .map((r) => r.top)
+              .join(',')}`;
       })
       .toBe('ok');
   });

@@ -29,9 +29,11 @@ describe('<Slider />', () => {
     ).toEqual({ value: [35, 40], thumbIndex: 0, didSwap: false });
 
     // Single-element array stays an array when isArrayValue is true (#20)
-    expect(
-      resolveThumbCollision('push', [50], [50], [50], 0, 30, 0, 100, 1, 0, true),
-    ).toEqual({ value: [30], thumbIndex: 0, didSwap: false });
+    expect(resolveThumbCollision('push', [50], [50], [50], 0, 30, 0, 100, 1, 0, true)).toEqual({
+      value: [30],
+      thumbIndex: 0,
+      didSwap: false,
+    });
   });
 
   it('keeps single-element array value as an array on pointerdown track press', async () => {

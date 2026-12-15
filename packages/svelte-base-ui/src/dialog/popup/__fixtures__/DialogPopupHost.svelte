@@ -79,10 +79,7 @@
       <Dialog.Backdrop />
       <Dialog.Trigger>Open</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Popup
-          initialFocus={() => initialOutsideEl}
-          finalFocus={() => finalOutsideEl}
-        >
+        <Dialog.Popup initialFocus={() => initialOutsideEl} finalFocus={() => finalOutsideEl}>
           <Dialog.Close>Close</Dialog.Close>
         </Dialog.Popup>
       </Dialog.Portal>

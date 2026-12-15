@@ -145,9 +145,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       const switchAnimations = positioner.getAnimations();
 
       await userEvent.hover(document.body, { force: true, position: { x: 1, y: 1 } });
-      await expect
-        .poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 })
-        .toBe(true);
+      await expect.poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 }).toBe(true);
 
       await Promise.all(switchAnimations.map((animation) => animation.finished));
 

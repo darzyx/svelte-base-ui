@@ -77,11 +77,7 @@
   {#if open}
     <div role="listbox" bind:this={floatingEl} {...floatingProps}>
       {#each list as value, i (value)}
-        <div
-          role="option"
-          tabindex={i === activeIndex ? 0 : -1}
-          aria-selected={i === activeIndex}
-        >
+        <div role="option" tabindex={i === activeIndex ? 0 : -1} aria-selected={i === activeIndex}>
           {value}
         </div>
       {/each}

@@ -12,10 +12,7 @@
     useFloatingTree,
   } from '../../floating/index.js';
   import { PopoverStore } from '../store/PopoverStore.svelte.js';
-  import {
-    setPopoverRootContext,
-    usePopoverRootContext,
-  } from './PopoverRootContext.svelte.js';
+  import { setPopoverRootContext, usePopoverRootContext } from './PopoverRootContext.svelte.js';
   import type { PopoverRootChangeEventDetails, PopoverRootProps } from '../types.js';
 
   let {

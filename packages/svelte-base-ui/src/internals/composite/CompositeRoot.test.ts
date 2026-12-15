@@ -273,9 +273,7 @@ describe('Composite', () => {
     });
 
     it('does not loop or call onLoop when loopFocus is disabled', async () => {
-      const onLoop = vi.fn(
-        (_e: KeyboardEvent, _prev: number, next: number) => next,
-      );
+      const onLoop = vi.fn((_e: KeyboardEvent, _prev: number, next: number) => next);
 
       render(CompositeRootFixture, {
         props: { loopFocus: false, onLoop, items: gridItems },
@@ -725,7 +723,10 @@ describe('Composite', () => {
       expect(screen.getByTestId('3')).toHaveAttribute('tabindex', '0');
 
       await rerender({
-        items: [{ id: '1', ariaDisabled: true }, { id: '2', ariaDisabled: true }],
+        items: [
+          { id: '1', ariaDisabled: true },
+          { id: '2', ariaDisabled: true },
+        ],
       });
       await flushMicrotasks();
 

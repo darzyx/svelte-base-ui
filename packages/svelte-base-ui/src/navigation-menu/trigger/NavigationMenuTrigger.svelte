@@ -557,10 +557,7 @@
 
         if (root.orientation === 'horizontal' && nextTriggerRect.left !== prevTriggerRect.left) {
           root.setActivationDirection(isMovingRight ? 'right' : 'left');
-        } else if (
-          root.orientation === 'vertical' &&
-          nextTriggerRect.top !== prevTriggerRect.top
-        ) {
+        } else if (root.orientation === 'vertical' && nextTriggerRect.top !== prevTriggerRect.top) {
           root.setActivationDirection(isMovingDown ? 'down' : 'up');
         }
       }

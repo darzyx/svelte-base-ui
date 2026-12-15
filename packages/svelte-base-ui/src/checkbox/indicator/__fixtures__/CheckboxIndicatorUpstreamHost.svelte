@@ -28,9 +28,7 @@
     onIndicatorRef,
   }: CheckboxIndicatorUpstreamHostProps = $props();
 
-  let checked = $state(
-    untrack(() => (scenario === 'enter-starting-style' ? false : true)),
-  );
+  let checked = $state(untrack(() => (scenario === 'enter-starting-style' ? false : true)));
   let indicatorRef = $state<HTMLSpanElement | null | undefined>(null);
 
   $effect(() => {

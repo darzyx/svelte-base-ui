@@ -122,7 +122,9 @@
       <div data-testid="scroller" style="display: flex; width: 200px; overflow-x: auto;">
         <Tabs.Tab value={1} style={{ width: '80px', height: '32px', flexShrink: 0 }}>One</Tabs.Tab>
         <Tabs.Tab value={2} style={{ width: '80px', height: '32px', flexShrink: 0 }}>Two</Tabs.Tab>
-        <Tabs.Tab value={3} style={{ width: '80px', height: '32px', flexShrink: 0 }}>Three</Tabs.Tab>
+        <Tabs.Tab value={3} style={{ width: '80px', height: '32px', flexShrink: 0 }}>
+          Three
+        </Tabs.Tab>
       </div>
       <Tabs.Indicator data-testid="bubble" />
     </Tabs.List>

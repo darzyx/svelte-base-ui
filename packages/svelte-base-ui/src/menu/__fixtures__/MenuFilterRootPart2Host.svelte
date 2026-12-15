@@ -899,9 +899,7 @@
               <Menu.Item>Rename</Menu.Item>
               <Menu.FilterProvider>
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger delay={0} closeDelay={0}>
-                    Move to folder
-                  </Menu.SubmenuTrigger>
+                  <Menu.SubmenuTrigger delay={0} closeDelay={0}>Move to folder</Menu.SubmenuTrigger>
                   <Menu.Portal>
                     <Menu.Positioner>
                       <Menu.Popup>
@@ -961,7 +959,9 @@
             <Menu.List>
               <Menu.FilterProvider>
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger delay={0} closeDelay={10}>Move to folder</Menu.SubmenuTrigger>
+                  <Menu.SubmenuTrigger delay={0} closeDelay={10}>
+                    Move to folder
+                  </Menu.SubmenuTrigger>
                   <Menu.Portal>
                     <Menu.Positioner>
                       <Menu.Popup>
@@ -1186,9 +1186,7 @@
             <Menu.List>
               {#each Array.from({ length: 20 }, (_, index) => index) as index (index)}
                 <Menu.Item>
-                  <MenuFilterLabelChip
-                    text={index < 2 ? `Match ${index}` : `Hidden ${index}`}
-                  />
+                  <MenuFilterLabelChip text={index < 2 ? `Match ${index}` : `Hidden ${index}`} />
                 </Menu.Item>
               {/each}
             </Menu.List>

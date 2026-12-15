@@ -70,12 +70,7 @@
     </Slider.Control>
   </Slider.Root>
 {:else if scenario === 'inset'}
-  <Slider.Root
-    defaultValue={50}
-    {orientation}
-    thumbAlignment="edge-client-only"
-    {onValueChange}
-  >
+  <Slider.Root defaultValue={50} {orientation} thumbAlignment="edge-client-only" {onValueChange}>
     <Slider.Control data-testid="control">
       <Slider.Thumb data-testid="thumb" />
     </Slider.Control>
@@ -124,13 +119,7 @@
   <div data-testid="elsewhere"></div>
 {:else if scenario === 'shrink-mid-drag'}
   <button type="button" onclick={() => (shrinkValue = [10, 20])}>shrink</button>
-  <Slider.Root
-    value={shrinkValue}
-    min={0}
-    max={100}
-    {onValueChange}
-    {onValueCommitted}
-  >
+  <Slider.Root value={shrinkValue} min={0} max={100} {onValueChange} {onValueCommitted}>
     <Slider.Control data-testid="control">
       {#each shrinkValue as _, index (index)}
         <Slider.Thumb {index} data-testid={`thumb-${index}`} />

@@ -78,7 +78,9 @@
         </PreviewCard.Trigger>
         <PreviewCard.Portal>
           <PreviewCard.Positioner data-testid="positioner" side="bottom" sideOffset={5}>
-            <PreviewCard.Popup style="width: 80px; height: 40px;">Preview Content</PreviewCard.Popup>
+            <PreviewCard.Popup style="width: 80px; height: 40px;">
+              Preview Content
+            </PreviewCard.Popup>
           </PreviewCard.Positioner>
         </PreviewCard.Portal>
       </PreviewCard.Root>

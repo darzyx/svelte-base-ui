@@ -7,12 +7,7 @@
   import { Tooltip } from '../../tooltip/index.js';
 
   export type DetachedTriggersKind =
-    | 'dialog'
-    | 'alert-dialog'
-    | 'popover'
-    | 'tooltip'
-    | 'preview-card'
-    | 'menu';
+    'dialog' | 'alert-dialog' | 'popover' | 'tooltip' | 'preview-card' | 'menu';
 
   let {
     kind,
@@ -152,9 +147,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <Dialog.Portal>
             <Dialog.Popup data-testid="popup">
               <span data-testid="content">{String(payload)}</span>
@@ -172,9 +167,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <AlertDialog.Portal>
             <AlertDialog.Popup data-testid="popup">
               <span data-testid="content">{String(payload)}</span>
@@ -192,9 +187,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <Popover.Portal>
             <Popover.Positioner data-testid="positioner" {...positionerProps}>
               <Popover.Popup data-testid="popup">
@@ -221,9 +216,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <Tooltip.Portal>
             <Tooltip.Positioner data-testid="positioner" {...positionerProps}>
               <Tooltip.Popup data-testid="popup">
@@ -248,9 +243,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <PreviewCard.Portal>
             <PreviewCard.Positioner data-testid="positioner" {...positionerProps}>
               <PreviewCard.Popup data-testid="popup">
@@ -275,9 +270,9 @@
       >
         {#snippet children({ payload })}
           {#if !detached}{@render renderTriggers()}{/if}
-          <span data-testid="root-payload"
-            >{payload === undefined ? 'No payload' : String(payload)}</span
-          >
+          <span data-testid="root-payload">
+            {payload === undefined ? 'No payload' : String(payload)}
+          </span>
           <Menu.Portal>
             <Menu.Positioner data-testid="positioner" {...positionerProps}>
               <Menu.Popup data-testid="popup">

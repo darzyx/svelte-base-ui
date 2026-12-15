@@ -9,8 +9,10 @@ export interface RadioRootState extends FieldRootState {
   required: boolean;
 }
 
-export interface RadioRootProps<Value = any>
-  extends Omit<BaseUIComponentProps<'span', RadioRootState, HTMLElement>, 'value'> {
+export interface RadioRootProps<Value = any> extends Omit<
+  BaseUIComponentProps<'span', RadioRootState, HTMLElement>,
+  'value'
+> {
   value: Value;
   disabled?: boolean | undefined;
   required?: boolean | undefined;
@@ -23,7 +25,10 @@ export interface RadioIndicatorState extends RadioRootState {
   transitionStatus: TransitionStatus;
 }
 
-export interface RadioIndicatorProps
-  extends BaseUIComponentProps<'span', RadioIndicatorState, HTMLSpanElement> {
+export interface RadioIndicatorProps extends BaseUIComponentProps<
+  'span',
+  RadioIndicatorState,
+  HTMLSpanElement
+> {
   keepMounted?: boolean | undefined;
 }

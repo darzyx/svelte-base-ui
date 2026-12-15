@@ -242,7 +242,9 @@ describe('<Dialog.Root /> detached triggers (browser)', () => {
         expect(document.querySelector('[role="dialog"]')).not.toBe(null);
       });
 
-      const inactiveTrigger = screen.getByRole('button', { name: 'Trigger 2' }).element() as HTMLElement;
+      const inactiveTrigger = screen
+        .getByRole('button', { name: 'Trigger 2' })
+        .element() as HTMLElement;
       inactiveTrigger.focus();
       await userEvent.keyboard('{Escape}');
 

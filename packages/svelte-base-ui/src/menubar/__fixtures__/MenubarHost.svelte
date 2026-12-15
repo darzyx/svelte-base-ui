@@ -89,9 +89,7 @@
               <Menu.RadioItem value="single" data-testid="layout-item-1">
                 Single column
               </Menu.RadioItem>
-              <Menu.RadioItem value="two" data-testid="layout-item-2">
-                Two columns
-              </Menu.RadioItem>
+              <Menu.RadioItem value="two" data-testid="layout-item-2">Two columns</Menu.RadioItem>
             </Menu.RadioGroup>
           </Menu.Popup>
         </Menu.Positioner>

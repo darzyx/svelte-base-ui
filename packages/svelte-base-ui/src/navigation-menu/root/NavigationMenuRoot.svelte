@@ -27,7 +27,11 @@
     useNavigationMenuRootContext,
     type NavigationMenuPopupAutoSizeResetState,
   } from '../NavigationMenuContext.svelte.js';
-  import { POSITIONER_HEIGHT, POSITIONER_WIDTH, setSharedFixedSize } from '../utils/setSharedFixedSize.js';
+  import {
+    POSITIONER_HEIGHT,
+    POSITIONER_WIDTH,
+    setSharedFixedSize,
+  } from '../utils/setSharedFixedSize.js';
   import type {
     NavigationMenuActivationDirection,
     NavigationMenuRootChangeEventDetails,
@@ -42,7 +46,9 @@
     REASONS.focusOut,
   ]);
 
-  function getPositionerFixedSize(positionerElement: HTMLElement): { width: number; height: number } | null {
+  function getPositionerFixedSize(
+    positionerElement: HTMLElement,
+  ): { width: number; height: number } | null {
     const width = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_WIDTH)) || 0;
     const height = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_HEIGHT)) || 0;
     if (width <= 0 || height <= 0) {

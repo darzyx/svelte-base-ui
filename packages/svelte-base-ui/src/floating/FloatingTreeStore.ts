@@ -1,9 +1,9 @@
 import type { FloatingEvents, FloatingNodeType, FloatingTreeType, ReferenceType } from './types.js';
 import { createEventEmitter } from './utils/createEventEmitter.js';
 
-export class FloatingTreeStore<RT extends ReferenceType = ReferenceType>
-  implements FloatingTreeType<RT>
-{
+export class FloatingTreeStore<
+  RT extends ReferenceType = ReferenceType,
+> implements FloatingTreeType<RT> {
   readonly nodes: Array<FloatingNodeType<RT>> = [];
   readonly events: FloatingEvents = createEventEmitter();
 

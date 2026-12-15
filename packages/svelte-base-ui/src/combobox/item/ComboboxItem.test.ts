@@ -29,7 +29,11 @@ describe('<Combobox.Item />', () => {
     it('calls onclick when clicked with a pointer', async () => {
       const user = userEvent.setup();
       const handleClick = vi.fn();
-      render(ItemHost, { mode: 'items-click', items: ['apple', 'banana'], onItemClick: handleClick });
+      render(ItemHost, {
+        mode: 'items-click',
+        items: ['apple', 'banana'],
+        onItemClick: handleClick,
+      });
 
       await user.click(screen.getByTestId('input'));
       await user.click(screen.getByRole('option', { name: 'banana' }));

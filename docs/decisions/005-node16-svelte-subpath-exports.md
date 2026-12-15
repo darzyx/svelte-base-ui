@@ -5,6 +5,7 @@
 `svelte-package` compiles `.ts` / `.svelte.ts` files to `.js` + `.d.ts` and emits `.svelte` component sources alongside `.svelte.d.ts` declaration files. Standard `svelte-package` packages export `.svelte` re-exports from their subpath entrypoints (`index.js` → `export { default as Root } from './root/SwitchRoot.svelte'`).
 
 When running `@arethetypeswrong/cli` (`attw --profile esm-only`):
+
 - Under the `bundler` resolution profile (used by Vite, SvelteKit, Astro, Rollup, esbuild), all entrypoints—including `.svelte` files—must resolve with **zero** problems.
 - Under the `node16-esm` resolution profile, TypeScript's `node16` resolver does not natively recognize `.svelte` file extensions on relative specifiers inside `.d.ts` files (even though `.svelte.d.ts` exists on disk), reporting `InternalResolutionError` for `.svelte` re-exports.
 

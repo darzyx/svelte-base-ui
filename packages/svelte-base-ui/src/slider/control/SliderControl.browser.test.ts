@@ -7,7 +7,6 @@ import {
 } from '../__fixtures__/test-utils.js';
 import SliderControlHost from './__fixtures__/SliderControlHost.svelte';
 
-
 afterEach(() => {
   cleanup();
 });
@@ -173,56 +172,49 @@ describe('<Slider.Control /> (browser)', () => {
       },
     );
 
-    it(
-      'keeps a touch drag going after pointercancel and commits and ends it on touchcancel',
-      async () => {
-        const { control, elsewhere, onValueChange, onValueCommitted } =
-          await renderCancelTestSlider();
-        const pointer = { pointerId: 1, pointerType: 'touch' };
+    it('keeps a touch drag going after pointercancel and commits and ends it on touchcancel', async () => {
+      const { control, elsewhere, onValueChange, onValueCommitted } =
+        await renderCancelTestSlider();
+      const pointer = { pointerId: 1, pointerType: 'touch' };
 
-        dispatchPointerEvent(control, 'pointerdown', {
-          ...pointer,
-          button: 0,
-          buttons: 1,
-          clientX: 40,
-        });
-        dispatchTouchEvent(control, 'touchstart', [{ identifier: 1, clientX: 40, clientY: 0 }]);
-        dispatchPointerEvent(document.body, 'pointercancel', pointer);
-        dispatchTouchEvent(document.body, 'touchmove', [
-          { identifier: 1, clientX: 70, clientY: 0 },
-        ]);
+      dispatchPointerEvent(control, 'pointerdown', {
+        ...pointer,
+        button: 0,
+        buttons: 1,
+        clientX: 40,
+      });
+      dispatchTouchEvent(control, 'touchstart', [{ identifier: 1, clientX: 40, clientY: 0 }]);
+      dispatchPointerEvent(document.body, 'pointercancel', pointer);
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 1, clientX: 70, clientY: 0 }]);
 
-        expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(70);
+      expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(70);
 
-        dispatchTouchEvent(document.body, 'touchcancel', [
-          { identifier: 1, clientX: 70, clientY: 0 },
-        ]);
+      dispatchTouchEvent(document.body, 'touchcancel', [
+        { identifier: 1, clientX: 70, clientY: 0 },
+      ]);
 
-        expect(onValueCommitted.mock.calls.length).toBe(1);
-        expect(onValueCommitted.mock.calls[0]?.[0]).toBe(70);
-        expect(control.hasAttribute('data-dragging')).toBe(false);
+      expect(onValueCommitted.mock.calls.length).toBe(1);
+      expect(onValueCommitted.mock.calls[0]?.[0]).toBe(70);
+      expect(control.hasAttribute('data-dragging')).toBe(false);
 
-        onValueChange.mockClear();
-        dispatchPointerEvent(elsewhere, 'pointerdown', {
-          pointerId: 2,
-          pointerType: 'touch',
-          buttons: 1,
-        });
-        dispatchTouchEvent(elsewhere, 'touchstart', [{ identifier: 2, clientX: 90, clientY: 0 }]);
-        dispatchTouchEvent(document.body, 'touchmove', [
-          { identifier: 2, clientX: 90, clientY: 0 },
-        ]);
-        dispatchPointerEvent(elsewhere, 'pointerup', {
-          pointerId: 2,
-          pointerType: 'touch',
-          buttons: 0,
-        });
-        dispatchTouchEvent(document.body, 'touchend', [{ identifier: 2, clientX: 90, clientY: 0 }]);
+      onValueChange.mockClear();
+      dispatchPointerEvent(elsewhere, 'pointerdown', {
+        pointerId: 2,
+        pointerType: 'touch',
+        buttons: 1,
+      });
+      dispatchTouchEvent(elsewhere, 'touchstart', [{ identifier: 2, clientX: 90, clientY: 0 }]);
+      dispatchTouchEvent(document.body, 'touchmove', [{ identifier: 2, clientX: 90, clientY: 0 }]);
+      dispatchPointerEvent(elsewhere, 'pointerup', {
+        pointerId: 2,
+        pointerType: 'touch',
+        buttons: 0,
+      });
+      dispatchTouchEvent(document.body, 'touchend', [{ identifier: 2, clientX: 90, clientY: 0 }]);
 
-        expect(onValueChange).not.toHaveBeenCalled();
-        expect(onValueCommitted.mock.calls.length).toBe(1);
-      },
-    );
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onValueCommitted.mock.calls.length).toBe(1);
+    });
   });
 
   it('does not resurrect a removed thumb value when the range shrinks mid-drag', async () => {
@@ -251,9 +243,7 @@ describe('<Slider.Control /> (browser)', () => {
 
     const shrinkBtn = screen.getByRole('button', { name: 'shrink' }).element() as HTMLButtonElement;
     shrinkBtn.click();
-    await expect
-      .poll(() => document.querySelectorAll('input[type="range"]').length)
-      .toBe(2);
+    await expect.poll(() => document.querySelectorAll('input[type="range"]').length).toBe(2);
 
     onValueChange.mockClear();
     onValueCommitted.mockClear();
@@ -289,9 +279,7 @@ describe('<Slider.Control /> (browser)', () => {
 
     const shrinkBtn = screen.getByRole('button', { name: 'shrink' }).element() as HTMLButtonElement;
     shrinkBtn.click();
-    await expect
-      .poll(() => document.querySelectorAll('input[type="range"]').length)
-      .toBe(2);
+    await expect.poll(() => document.querySelectorAll('input[type="range"]').length).toBe(2);
 
     onValueChange.mockClear();
     onValueCommitted.mockClear();
@@ -322,9 +310,7 @@ describe('<Slider.Control /> (browser)', () => {
 
     const growBtn = screen.getByRole('button', { name: 'grow' }).element() as HTMLButtonElement;
     growBtn.click();
-    await expect
-      .poll(() => document.querySelectorAll('input[type="range"]').length)
-      .toBe(3);
+    await expect.poll(() => document.querySelectorAll('input[type="range"]').length).toBe(3);
 
     onValueChange.mockClear();
     onValueCommitted.mockClear();

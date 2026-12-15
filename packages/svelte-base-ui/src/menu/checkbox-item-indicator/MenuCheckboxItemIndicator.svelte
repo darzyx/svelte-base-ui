@@ -6,10 +6,7 @@
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
   import { useMenuCheckboxItemContext } from '../MenuContext.svelte.js';
-  import type {
-    MenuCheckboxItemIndicatorProps,
-    MenuCheckboxItemIndicatorState,
-  } from '../types.js';
+  import type { MenuCheckboxItemIndicatorProps, MenuCheckboxItemIndicatorState } from '../types.js';
 
   const indicatorMapping: StateAttributesMapping<MenuCheckboxItemIndicatorState> = {
     ...popupTransitionStateMapping,

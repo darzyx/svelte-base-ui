@@ -362,8 +362,7 @@ export class ToastStore<Data extends object = any> {
   updateToast = <T extends object = Data>(
     id: string,
     updates:
-      | ToastManagerUpdateOptions<T>
-      | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
+      ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ): void => {
     const prevToast = this.#toastMetadata.get(id)?.value as StoredToast<T> | undefined;
     // Never run the updater for an update the store is going to ignore.
@@ -469,10 +468,7 @@ export class ToastStore<Data extends object = any> {
         : item,
     );
     const newToasts = applyLimited(endingToasts, limit);
-    this.#setToasts(
-      newToasts,
-      !newToasts.some((toast) => toast.transitionStatus !== 'ending'),
-    );
+    this.#setToasts(newToasts, !newToasts.some((toast) => toast.transitionStatus !== 'ending'));
 
     toastsToClose.forEach((toast) => {
       if (toast.transitionStatus !== 'ending') {

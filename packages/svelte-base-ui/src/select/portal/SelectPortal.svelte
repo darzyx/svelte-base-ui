@@ -27,14 +27,7 @@
 </script>
 
 {#if shouldRender}
-  <FloatingPortal
-    {container}
-    class={classProp}
-    style={styleProp}
-    {render}
-    bind:ref
-    {...restProps}
-  >
+  <FloatingPortal {container} class={classProp} style={styleProp} {render} bind:ref {...restProps}>
     {@render children?.()}
   </FloatingPortal>
 {/if}

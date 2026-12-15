@@ -200,11 +200,7 @@
   </Tooltip.Provider>
 {:else if scenario === 'provider-reopen-controlled'}
   <div>
-    <button
-      data-testid="open-outer"
-      onclick={() => (controlledOuterOpen = true)}
-      type="button"
-    >
+    <button data-testid="open-outer" onclick={() => (controlledOuterOpen = true)} type="button">
       Open outer
     </button>
     <Tooltip.Provider {delay}>
@@ -446,9 +442,7 @@
         <span {...props}>
           Outer
           <Tooltip.Root>
-            <Tooltip.Trigger data-testid="inner-trigger" disabled>
-              Inner (disabled)
-            </Tooltip.Trigger>
+            <Tooltip.Trigger data-testid="inner-trigger" disabled>Inner (disabled)</Tooltip.Trigger>
             <Tooltip.Portal>
               <Tooltip.Positioner>
                 <Tooltip.Popup data-testid="inner-popup">Inner tooltip</Tooltip.Popup>

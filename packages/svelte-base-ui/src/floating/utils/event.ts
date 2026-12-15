@@ -38,10 +38,7 @@ export function isVirtualPointerEvent(event: PointerEvent): boolean {
   );
 }
 
-export function isMouseLikePointerType(
-  pointerType: string | undefined,
-  strict?: boolean,
-): boolean {
+export function isMouseLikePointerType(pointerType: string | undefined, strict?: boolean): boolean {
   const values: Array<string | undefined> = ['mouse', 'pen'];
   if (!strict) {
     values.push('', undefined);

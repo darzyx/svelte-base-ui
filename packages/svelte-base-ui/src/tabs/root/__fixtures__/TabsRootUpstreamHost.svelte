@@ -129,22 +129,13 @@
 {:else if mode === 'empty'}
   <Tabs.Root bind:value={() => 1, () => {}} />
 {:else if mode === 'strict-panels'}
-  <button
-    type="button"
-    onclick={() => (panelState = { id: 'panel-b', mounted: true, value: 'b' })}
-  >
+  <button type="button" onclick={() => (panelState = { id: 'panel-b', mounted: true, value: 'b' })}>
     replace
   </button>
-  <button
-    type="button"
-    onclick={() => (panelState = { ...panelState, mounted: false })}
-  >
+  <button type="button" onclick={() => (panelState = { ...panelState, mounted: false })}>
     unmount
   </button>
-  <button
-    type="button"
-    onclick={() => (panelState = { id: 'panel-c', mounted: true, value: 'b' })}
-  >
+  <button type="button" onclick={() => (panelState = { id: 'panel-c', mounted: true, value: 'b' })}>
     remount
   </button>
   <Tabs.Root bind:value={() => 'a', () => {}}>

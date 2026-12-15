@@ -6,11 +6,7 @@
   import type { InitialFocusProp, ReturnFocusProp } from '../../floating/types.js';
 
   export type PopupFocusPropsKind =
-    | 'dialog-modal'
-    | 'dialog-non-modal'
-    | 'popover'
-    | 'menu'
-    | 'select';
+    'dialog-modal' | 'dialog-non-modal' | 'popover' | 'menu' | 'select';
 
   export interface FocusTargets {
     readonly outside: { readonly current: HTMLInputElement | null };

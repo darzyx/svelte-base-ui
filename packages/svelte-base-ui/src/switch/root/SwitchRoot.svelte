@@ -227,7 +227,8 @@
   const hiddenInputValidationProps = $derived(
     mergePropsN([
       (props: Record<PropertyKey, any>) => labelableContext.getDescriptionProps(props),
-      (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(disabled, props),
+      (props: Record<PropertyKey, any>) =>
+        fieldContext.validation.getValidationProps(disabled, props),
     ]),
   );
 
@@ -246,7 +247,8 @@
     restProps,
     getButtonProps,
     (props: Record<PropertyKey, any>) => labelableContext.getDescriptionProps(props),
-    (props: Record<PropertyKey, any>) => fieldContext.validation.getValidationProps(disabled, props),
+    (props: Record<PropertyKey, any>) =>
+      fieldContext.validation.getValidationProps(disabled, props),
   ]);
 </script>
 

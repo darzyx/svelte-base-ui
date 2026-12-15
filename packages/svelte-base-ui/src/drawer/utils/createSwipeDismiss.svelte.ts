@@ -1,7 +1,11 @@
 import { clamp } from '../../utils/clamp.js';
 import { ownerDocument } from '../../utils/owner.js';
 import { closest, contains, getTarget } from '../../floating/index.js';
-import { findScrollableAncestor, findScrollableTouchTarget, type ScrollAxis } from './scrollable.js';
+import {
+  findScrollableAncestor,
+  findScrollableTouchTarget,
+  type ScrollAxis,
+} from './scrollable.js';
 import { getElementAtPoint } from './getElementAtPoint.js';
 import { getElementTransform } from './getElementTransform.js';
 
@@ -24,9 +28,7 @@ export interface CreateSwipeDismissOptions {
   getElement: () => HTMLElement | null;
   movementCssVars: { x: string; y: string };
   swipeThreshold?:
-    | number
-    | ((details: { element: HTMLElement; direction: SwipeDirection }) => number)
-    | undefined;
+    number | ((details: { element: HTMLElement; direction: SwipeDirection }) => number) | undefined;
   canStart?:
     | ((position: { x: number; y: number }, details: CreateSwipeDismissDetails) => boolean)
     | undefined;
@@ -83,11 +85,7 @@ const MAX_RELEASE_VELOCITY_AGE_MS = 80;
 const MIN_VELOCITY_SAMPLE_DISTANCE = 1;
 const DEFAULT_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]';
 
-export function getDisplacement(
-  direction: SwipeDirection,
-  deltaX: number,
-  deltaY: number,
-): number {
+export function getDisplacement(direction: SwipeDirection, deltaX: number, deltaY: number): number {
   switch (direction) {
     case 'up':
       return -deltaY;
@@ -166,8 +164,7 @@ export function createSwipeDismiss(options: CreateSwipeDismissOptions): CreateSw
   let swipeProgress = 0;
   let swipeThreshold = getSwipeThresholdDefault();
   let swipeThresholdFunction:
-    | ((details: { element: HTMLElement; direction: SwipeDirection }) => number)
-    | null = null;
+    ((details: { element: HTMLElement; direction: SwipeDirection }) => number) | null = null;
   let swipeStartTime: number | null = null;
   let lastDragSample: { x: number; y: number; time: number } | null = null;
   let hasStationarySample = false;

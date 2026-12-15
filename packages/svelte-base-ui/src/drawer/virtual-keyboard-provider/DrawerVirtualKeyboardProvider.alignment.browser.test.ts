@@ -1209,7 +1209,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const visualViewport = mockVisualViewport(800);
       const smallViewport = mockSmallViewportHeight(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1235,7 +1235,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scroll.style.paddingBottom).toBe('20px');
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         smallViewport.restore();
         visualViewport.restore();
         innerHeight.restore();
@@ -1246,7 +1246,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const innerHeight = mockResizableInnerHeight(800);
       const visualViewport = mockVisualViewport(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1276,7 +1276,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scroll.style.paddingBottom).toBe('20px');
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         visualViewport.restore();
         innerHeight.restore();
       }
@@ -1287,7 +1287,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const visualViewport = mockVisualViewport(800);
       const smallViewport = mockSmallViewportHeight(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1318,7 +1318,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scrollToSpy).toHaveBeenCalledTimes(1);
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         smallViewport.restore();
         visualViewport.restore();
         innerHeight.restore();
@@ -1330,7 +1330,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const visualViewport = mockVisualViewport(800);
       const smallViewport = mockSmallViewportHeight(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1364,7 +1364,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scrollToSpy).toHaveBeenCalledTimes(1);
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         smallViewport.restore();
         visualViewport.restore();
         innerHeight.restore();
@@ -1375,7 +1375,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const innerHeight = mockResizableInnerHeight(800);
       const visualViewport = mockVisualViewport(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1399,7 +1399,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scroll.style.paddingBottom).toBe('20px');
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         visualViewport.restore();
         innerHeight.restore();
       }
@@ -1409,7 +1409,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const innerHeight = mockResizableInnerHeight(800);
       const visualViewport = mockVisualViewport(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1436,7 +1436,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         expect(scroll.style.paddingBottom).toBe('20px');
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         visualViewport.restore();
         innerHeight.restore();
       }
@@ -1446,7 +1446,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
       const innerHeight = mockResizableInnerHeight(800);
       const visualViewport = mockVisualViewport(800);
       vi.useFakeTimers();
-    resetAnimationFrameScheduler();
+      resetAnimationFrameScheduler();
 
       try {
         await renderKeyboardDrawer();
@@ -1487,7 +1487,7 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
         }
       } finally {
         vi.useRealTimers();
-      resetAnimationFrameScheduler();
+        resetAnimationFrameScheduler();
         visualViewport.restore();
         innerHeight.restore();
       }

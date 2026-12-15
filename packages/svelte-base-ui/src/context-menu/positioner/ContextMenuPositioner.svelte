@@ -23,7 +23,11 @@
 
   const isRootContextMenu = $derived(!store.nested && ctx !== null);
   const resolvedAnchor = $derived(
-    anchorProp !== undefined ? anchorProp : isRootContextMenu ? (ctx?.anchor ?? undefined) : undefined,
+    anchorProp !== undefined
+      ? anchorProp
+      : isRootContextMenu
+        ? (ctx?.anchor ?? undefined)
+        : undefined,
   );
   const resolvedPositionMethod = $derived(
     ctx !== null ? 'fixed' : (positionMethodProp ?? 'absolute'),

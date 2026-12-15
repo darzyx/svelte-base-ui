@@ -9,10 +9,7 @@
   } from '../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../internals/field-constants/index.js';
   import { useFormContext } from '../internals/form-context/index.js';
-  import {
-    createLabelableId,
-    useLabelableContext,
-  } from '../internals/labelable-provider/index.js';
+  import { createLabelableId, useLabelableContext } from '../internals/labelable-provider/index.js';
   import { areArraysEqual } from '../utils/areArraysEqual.js';
   import { EMPTY_ARRAY } from '../utils/empty.js';
   import { createCheckboxGroupParent } from './createCheckboxGroupParent.svelte.js';

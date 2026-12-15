@@ -97,7 +97,11 @@
   $effect.pre(() => {
     const el = triggerElement;
     if (!el) return undefined;
-    return store.registerTrigger(id, el, untrack(() => payload));
+    return store.registerTrigger(
+      id,
+      el,
+      untrack(() => payload),
+    );
   });
 
   $effect.pre(() => {
@@ -307,8 +311,7 @@
     delay: () => ({ close: closeDelay }),
     getTriggerElement: () => triggerElement,
     externalTree: floatingTree ?? undefined,
-    isActiveTrigger: () =>
-      isActiveTrigger || (!menubar && store.context.triggerElements.size <= 1),
+    isActiveTrigger: () => isActiveTrigger || (!menubar && store.context.triggerElements.size <= 1),
     isClosing: () => store.transitionStatus === 'ending',
   });
 
@@ -467,13 +470,7 @@
   });
 
   const menubarTabIndex = $derived(
-    menubar && !store.nested
-      ? disabled
-        ? -1
-        : menubar.isRovingActive(id)
-          ? 0
-          : -1
-      : undefined,
+    menubar && !store.nested ? (disabled ? -1 : menubar.isRovingActive(id) ? 0 : -1) : undefined,
   );
 
   const renderProps = $derived([

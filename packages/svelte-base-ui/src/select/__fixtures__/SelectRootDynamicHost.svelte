@@ -444,10 +444,16 @@
         </Select.Positioner>
       </Select.Portal>
     </Select.Root>
-    <button data-testid="remove-a" onclick={() => (multiItems = multiItems.filter((i) => i !== 'a'))}>
+    <button
+      data-testid="remove-a"
+      onclick={() => (multiItems = multiItems.filter((i) => i !== 'a'))}
+    >
       Remove A
     </button>
-    <button data-testid="remove-c" onclick={() => (multiItems = multiItems.filter((i) => i !== 'c'))}>
+    <button
+      data-testid="remove-c"
+      onclick={() => (multiItems = multiItems.filter((i) => i !== 'c'))}
+    >
       Remove C
     </button>
   </div>
@@ -495,12 +501,7 @@
   </Select.Root>
 {:else if mode === 'multi-keep-on-add'}
   <div>
-    <Select.Root
-      multiple
-      bind:open={() => true, () => {}}
-      defaultValue={['a']}
-      {onValueChange}
-    >
+    <Select.Root multiple bind:open={() => true, () => {}} defaultValue={['a']} {onValueChange}>
       <Select.Trigger data-testid="trigger">
         <Select.Value />
       </Select.Trigger>

@@ -754,7 +754,11 @@ describe('<Tooltip.Root />', () => {
       expect(screen.getByTestId('popup')).toBeVisible();
     });
 
-    await fireEvent.mouseLeave(trigger2!, { relatedTarget: document.body, clientX: 120, clientY: 0 });
+    await fireEvent.mouseLeave(trigger2!, {
+      relatedTarget: document.body,
+      clientX: 120,
+      clientY: 0,
+    });
     await user.hover(trigger3!);
 
     await waitFor(() => {

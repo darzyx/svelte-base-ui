@@ -14,6 +14,7 @@ A native `<form>` element with consolidated validation, external error integrati
 ```
 
 ## Props & Methods
+
 - `validationMode`: `'onSubmit' | 'onBlur' | 'onChange'` (default `'onSubmit'`)
 - `errors`: `Record<string, string | string[]>`
 - `onFormSubmit`: `(formValues, eventDetails) => void`

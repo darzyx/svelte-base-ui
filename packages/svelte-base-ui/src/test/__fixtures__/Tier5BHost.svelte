@@ -26,7 +26,11 @@
 </script>
 
 {#if mode === 'select-single'}
-  <Select.Root bind:value={selectVal} name="fruit" items={{ apple: 'Apple', banana: 'Banana', cherry: 'Cherry' }}>
+  <Select.Root
+    bind:value={selectVal}
+    name="fruit"
+    items={{ apple: 'Apple', banana: 'Banana', cherry: 'Cherry' }}
+  >
     <Select.Label data-testid="select-label">Fruit</Select.Label>
     <Select.Trigger data-testid="select-trigger">
       <Select.Value data-testid="select-value" placeholder="Pick one" />
@@ -141,7 +145,10 @@
           <Autocomplete.Empty data-testid="ac-empty">No suggestions</Autocomplete.Empty>
           <Autocomplete.List>
             {#snippet item(entry)}
-              <Autocomplete.Item data-testid={`ac-item-${entry.toLowerCase().replace(/\s+/g, '-')}`} value={entry}>
+              <Autocomplete.Item
+                data-testid={`ac-item-${entry.toLowerCase().replace(/\s+/g, '-')}`}
+                value={entry}
+              >
                 {entry}
               </Autocomplete.Item>
             {/snippet}

@@ -26,10 +26,7 @@ export function useFloatingTree(externalTree?: FloatingTreeStore): FloatingTreeT
  * Registers a node into the nearest `FloatingTree` and returns its stable id.
  * Must be called during component initialization where `$props.id()` is valid.
  */
-export function createFloatingNodeId(
-  id: string,
-  externalTree?: FloatingTreeStore,
-): string {
+export function createFloatingNodeId(id: string, externalTree?: FloatingTreeStore): string {
   const tree = useFloatingTree(externalTree);
   const parentId = useFloatingParentNodeId();
 

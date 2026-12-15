@@ -136,9 +136,7 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
       expect(currentContainer).not.toBeNull();
       expect(currentContainer!.textContent?.trim()).toBe('Content: 1');
 
-      await expect
-        .poll(() => viewport.element().querySelector('[data-previous]'))
-        .toBeNull();
+      await expect.poll(() => viewport.element().querySelector('[data-previous]')).toBeNull();
       expect(viewport.element()).not.toHaveAttribute('data-transitioning');
       await expect.element(screen.getByTestId('content')).toHaveTextContent('Content: 1');
     });
@@ -190,12 +188,8 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
 
       await activate(screen.getByTestId('trigger2'));
       const viewport = screen.getByTestId('viewport');
-      await expect
-        .poll(() => viewport.element().querySelector('[data-previous]'))
-        .not.toBeNull();
-      await expect
-        .poll(() => viewport.element().querySelector('[data-previous]'))
-        .toBeNull();
+      await expect.poll(() => viewport.element().querySelector('[data-previous]')).not.toBeNull();
+      await expect.poll(() => viewport.element().querySelector('[data-previous]')).toBeNull();
 
       await userEvent.keyboard('{Escape}');
       await expect
@@ -235,9 +229,7 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
       await expect
         .poll(() => viewport.element().querySelector('[data-current]')?.textContent?.trim())
         .toBe('Content: 1');
-      await expect
-        .poll(() => viewport.element().hasAttribute('data-transitioning'))
-        .toBe(false);
+      await expect.poll(() => viewport.element().hasAttribute('data-transitioning')).toBe(false);
       expect(viewport.element().querySelector('[data-previous]')).toBe(null);
     });
 
@@ -311,15 +303,11 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
 
       await activate(screen.getByTestId('trigger1'));
       const viewport = screen.getByTestId('viewport');
-      await expect
-        .poll(() => viewport.element().querySelector('[data-current]'))
-        .not.toBeNull();
+      await expect.poll(() => viewport.element().querySelector('[data-current]')).not.toBeNull();
 
       await activate(screen.getByTestId('trigger2'));
 
-      await expect
-        .poll(() => viewport.element().querySelector('[data-previous]'))
-        .not.toBeNull();
+      await expect.poll(() => viewport.element().querySelector('[data-previous]')).not.toBeNull();
       await expect
         .poll(
           () => viewport.element().querySelector('[data-previous]')?.getAnimations().length ?? 0,
@@ -376,9 +364,7 @@ function describeViewportBrowser(kind: ViewportConformanceKind, openOn: 'click' 
         })
         .toBeNull();
 
-      await expect
-        .poll(() => viewport.element().hasAttribute('data-transitioning'))
-        .toBe(false);
+      await expect.poll(() => viewport.element().hasAttribute('data-transitioning')).toBe(false);
     });
   });
 }

@@ -89,9 +89,7 @@ describe('<Menu.GroupLabel />', () => {
     it('throws when rendered outside Menu.Group or Menu.RadioGroup', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
-        expect(() =>
-          render(MenuPartsHost, { props: { scenario: 'group-label-outside' } }),
-        ).toThrow(
+        expect(() => render(MenuPartsHost, { props: { scenario: 'group-label-outside' } })).toThrow(
           'Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.',
         );
         expect(() =>

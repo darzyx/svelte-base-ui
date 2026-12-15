@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import ScrollAreaScrollbarHost from './__fixtures__/ScrollAreaScrollbarHost.svelte';
 
-function dispatchPointer(
-  target: Element,
-  type: string,
-  init: PointerEventInit = {},
-): PointerEvent {
+function dispatchPointer(target: Element, type: string, init: PointerEventInit = {}): PointerEvent {
   const event = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
@@ -19,7 +15,10 @@ function dispatchPointer(
 
 describe('<ScrollArea.Scrollbar /> (browser)', () => {
   describe('track click by axis', () => {
-    async function renderAxisTrack(orientation: 'horizontal' | 'vertical', direction: 'ltr' | 'rtl') {
+    async function renderAxisTrack(
+      orientation: 'horizontal' | 'vertical',
+      direction: 'ltr' | 'rtl',
+    ) {
       const { getByTestId } = await render(ScrollAreaScrollbarHost, {
         mode: 'track-axis',
         orientation,

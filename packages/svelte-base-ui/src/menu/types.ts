@@ -38,9 +38,7 @@ export type MenuRootChangeEventDetails = BaseUIChangeEventDetails<MenuRootChange
 };
 
 export type MenuRootHighlightEventReason =
-  | typeof REASONS.keyboard
-  | typeof REASONS.pointer
-  | typeof REASONS.none;
+  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
 
 export type MenuRootHighlightEventDetails = BaseUIHighlightEventDetails<
   MenuRootHighlightEventReason,
@@ -237,8 +235,7 @@ export interface MenuCheckboxItemProps extends BaseUIComponentProps<'div', MenuC
   checked?: boolean | undefined;
   defaultChecked?: boolean | undefined;
   onCheckedChange?:
-    | ((checked: boolean, eventDetails: MenuCheckboxItemChangeEventDetails) => void)
-    | undefined;
+    ((checked: boolean, eventDetails: MenuCheckboxItemChangeEventDetails) => void) | undefined;
   disabled?: boolean | undefined;
   closeOnClick?: boolean | undefined;
   nativeButton?: boolean | undefined;
@@ -266,8 +263,7 @@ export interface MenuRadioGroupProps extends BaseUIComponentProps<'div', Record<
   value?: any;
   defaultValue?: any;
   onValueChange?:
-    | ((value: any, eventDetails: MenuRadioGroupChangeEventDetails) => void)
-    | undefined;
+    ((value: any, eventDetails: MenuRadioGroupChangeEventDetails) => void) | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;
 }
@@ -344,8 +340,7 @@ export interface MenuFilterProviderOptions {
    * Event handler called when the filter query changes.
    */
   onValueChange?:
-    | ((value: string, eventDetails: MenuFilterProviderChangeEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: MenuFilterProviderChangeEventDetails) => void) | undefined;
 }
 
 export interface MenuFilterProviderProps extends MenuFilterProviderOptions {

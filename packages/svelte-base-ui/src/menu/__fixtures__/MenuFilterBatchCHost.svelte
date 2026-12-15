@@ -130,10 +130,7 @@
   </Menu.FilterProvider>
 {:else if scenario === 'scoping-basic'}
   <Menu.FilterProvider
-    bind:value={
-      () => filterValue,
-      () => {}
-    }
+    bind:value={() => filterValue, () => {}}
     {defaultValue}
     {onValueChange}
     {autoHighlight}
@@ -718,7 +715,9 @@
           <Menu.Item>Rename</Menu.Item>
           <Menu.FilterProvider {autoHighlight}>
             <Menu.SubmenuRoot>
-              <Menu.SubmenuTrigger delay={0} data-testid="submenu-trigger">Move to</Menu.SubmenuTrigger>
+              <Menu.SubmenuTrigger delay={0} data-testid="submenu-trigger">
+                Move to
+              </Menu.SubmenuTrigger>
               <Menu.Portal>
                 <Menu.Positioner>
                   <Menu.Popup>

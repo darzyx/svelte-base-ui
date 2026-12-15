@@ -507,7 +507,11 @@ describe('<Combobox.Root /> (Form, Field, isItemEqualToValue, hover, loopFocus, 
     describe('[data-focused] without a blur event', () => {
       it('is removed when the focused input becomes disabled', async () => {
         const { rerender } = render(RootFormFieldHost, {
-          props: { scenario: 'field-focused-input-toggle', firstMounted: true, firstDisabled: false },
+          props: {
+            scenario: 'field-focused-input-toggle',
+            firstMounted: true,
+            firstDisabled: false,
+          },
         });
 
         const input = screen.getByTestId('first');
@@ -529,7 +533,11 @@ describe('<Combobox.Root /> (Form, Field, isItemEqualToValue, hover, loopFocus, 
 
       it('is removed when the focused input unmounts', async () => {
         const { rerender } = render(RootFormFieldHost, {
-          props: { scenario: 'field-focused-input-toggle', firstMounted: true, firstDisabled: false },
+          props: {
+            scenario: 'field-focused-input-toggle',
+            firstMounted: true,
+            firstDisabled: false,
+          },
         });
 
         flushSync(() => {
@@ -1068,7 +1076,9 @@ describe('<Combobox.Root /> (Form, Field, isItemEqualToValue, hover, loopFocus, 
   describe('prop: highlightItemOnHover', () => {
     it('highlights an item on mouse move by default', async () => {
       const user = userEvent.setup();
-      render(RootFormFieldHost, { props: { scenario: 'hover-highlight', highlightItemOnHover: true } });
+      render(RootFormFieldHost, {
+        props: { scenario: 'hover-highlight', highlightItemOnHover: true },
+      });
 
       const input = screen.getByRole<HTMLInputElement>('combobox');
       await user.click(input);

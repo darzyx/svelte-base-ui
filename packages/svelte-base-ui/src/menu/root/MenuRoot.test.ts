@@ -496,7 +496,9 @@ describe('<Menu.Root />', () => {
         await waitFor(() => expect(screen.getByTestId('submenu-trigger')).toHaveFocus());
 
         await user.keyboard('{ArrowRight}');
-        await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Item 4.1' })).toHaveFocus());
+        await waitFor(() =>
+          expect(screen.getByRole('menuitem', { name: 'Item 4.1' })).toHaveFocus(),
+        );
 
         await user.keyboard('{Escape}');
         await waitFor(() => expect(screen.queryByRole('menu', { hidden: false })).toBeNull());

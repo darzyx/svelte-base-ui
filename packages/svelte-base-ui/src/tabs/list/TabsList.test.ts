@@ -138,27 +138,24 @@ describe('<Tabs.List />', () => {
   });
 
   describe('roving focus after tab removal', () => {
-    it(
-      'moves the tab stop off a hidden successor when the highlighted tab is removed',
-      async () => {
-        const { rerender } = render(TabsListUpstreamHost, {
-          mode: 'remove-middle',
-          showMiddleTab: true,
-        });
-        await flushMicrotasks();
+    it('moves the tab stop off a hidden successor when the highlighted tab is removed', async () => {
+      const { rerender } = render(TabsListUpstreamHost, {
+        mode: 'remove-middle',
+        showMiddleTab: true,
+      });
+      await flushMicrotasks();
 
-        const selectedTab = screen.getByText('Tab 0');
-        selectedTab.focus();
-        await fireEvent.keyDown(selectedTab, { key: 'ArrowRight' });
-        await flushMicrotasks();
+      const selectedTab = screen.getByText('Tab 0');
+      selectedTab.focus();
+      await fireEvent.keyDown(selectedTab, { key: 'ArrowRight' });
+      await flushMicrotasks();
 
-        await rerender({ mode: 'remove-middle', showMiddleTab: false });
-        await flushMicrotasks();
+      await rerender({ mode: 'remove-middle', showMiddleTab: false });
+      await flushMicrotasks();
 
-        const tabs = screen.getAllByRole('tab', { hidden: true });
-        expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
-      },
-    );
+      const tabs = screen.getAllByRole('tab', { hidden: true });
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    });
 
     it('can fall back to a tab that is focusable when disabled', async () => {
       const { rerender } = render(TabsListUpstreamHost, {

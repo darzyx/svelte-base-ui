@@ -8,13 +8,10 @@
 
   let { store, outsidePress }: Props = $props();
 
-  const dismiss = createDismiss(
-    () => store,
-    {
-      outsidePress: () => outsidePress,
-      outsidePressEvent: () => 'sloppy',
-    },
-  );
+  const dismiss = createDismiss(() => store, {
+    outsidePress: () => outsidePress,
+    outsidePressEvent: () => 'sloppy',
+  });
 
   const floatingProps = $derived(dismiss().floating ?? {});
 </script>

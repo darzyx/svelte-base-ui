@@ -2,11 +2,7 @@ import type { Snippet } from 'svelte';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { REASONS } from '../internals/reasons.js';
-import type {
-  InitialFocusProp,
-  PortalContainer,
-  ReturnFocusProp,
-} from '../floating/types.js';
+import type { InitialFocusProp, PortalContainer, ReturnFocusProp } from '../floating/types.js';
 import type { BaseUIComponentProps } from '../types/index.js';
 import type { DialogHandle } from './store/DialogHandle.js';
 

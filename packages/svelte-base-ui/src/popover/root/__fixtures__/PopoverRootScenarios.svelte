@@ -2,10 +2,7 @@
   import { Popover } from '../../index.js';
   import { Menu } from '../../../menu/index.js';
   import { Combobox } from '../../../combobox/index.js';
-  import type {
-    PopoverRootActions,
-    PopoverRootChangeEventDetails,
-  } from '../../types.js';
+  import type { PopoverRootActions, PopoverRootChangeEventDetails } from '../../types.js';
   import PopoverVariant, { type PopoverVariantMode } from './PopoverVariant.svelte';
 
   let {
@@ -230,11 +227,7 @@
     popupProps={{ class: 'animation-test-indicator' }}
   />
 {:else if scenario === 'cancel-close-press'}
-  <PopoverVariant
-    {mode}
-    triggerProps={{ id: 'trigger-1' }}
-    rootProps={{ onOpenChange }}
-  >
+  <PopoverVariant {mode} triggerProps={{ id: 'trigger-1' }} rootProps={{ onOpenChange }}>
     {#snippet popupChildren()}
       <Popover.Close data-testid="close" id="close-button">Close</Popover.Close>
     {/snippet}
@@ -536,11 +529,7 @@
     }}
   />
 {:else if scenario === 'actions-ignore-while-open'}
-  <PopoverVariant
-    {mode}
-    {onActions}
-    rootProps={{ defaultOpen: true, onOpenChangeComplete }}
-  />
+  <PopoverVariant {mode} {onActions} rootProps={{ defaultOpen: true, onOpenChangeComplete }} />
 {:else if scenario === 'actions-close-and-unmount-batch'}
   <PopoverVariant
     {mode}
@@ -556,11 +545,7 @@
     }}
   />
 {:else if scenario === 'actions-unmount-while-open-then-close'}
-  <PopoverVariant
-    {mode}
-    {onActions}
-    rootProps={{ defaultOpen: true, onOpenChangeComplete }}
-  />
+  <PopoverVariant {mode} {onActions} rootProps={{ defaultOpen: true, onOpenChangeComplete }} />
 {:else if scenario === 'actions-unmount-and-reopen-batch'}
   <PopoverVariant
     {mode}

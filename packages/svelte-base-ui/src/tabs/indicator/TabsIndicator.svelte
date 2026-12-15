@@ -38,7 +38,10 @@
     return { left, top };
   }
 
-  function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement): { left: number; top: number } {
+  function getLayoutOffset(
+    element: HTMLElement,
+    ancestor: HTMLElement,
+  ): { left: number; top: number } {
     const elementOffset = getCumulativeOffset(element);
     const ancestorOffset = getCumulativeOffset(ancestor);
     let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
@@ -126,9 +129,7 @@
           tabsListEl.scrollLeft -
           tabsListEl.clientLeft;
         const rectTop =
-          (tabRect.top - tabsListRect.top) / scaleY +
-          tabsListEl.scrollTop -
-          tabsListEl.clientTop;
+          (tabRect.top - tabsListRect.top) / scaleY + tabsListEl.scrollTop - tabsListEl.clientTop;
 
         const tabTranslation = getActiveTabTranslation(activeTab);
         if (

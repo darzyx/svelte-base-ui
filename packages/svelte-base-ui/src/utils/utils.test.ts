@@ -4,12 +4,7 @@ import { valueToPercent } from './valueToPercent.js';
 import { areArraysEqual } from './areArraysEqual.js';
 import { formatNumber } from './formatNumber.js';
 import { parseNumber } from '../number-field/parse.js';
-import {
-  mergeStyles,
-  parseStyleToMap,
-  resolveClassValue,
-  serializeStyle,
-} from './style.js';
+import { mergeStyles, parseStyleToMap, resolveClassValue, serializeStyle } from './style.js';
 import { mergeCleanups } from './mergeCleanups.js';
 import { mergeObjects } from './mergeObjects.js';
 import { isElementDisabled } from './isElementDisabled.js';

@@ -27,7 +27,9 @@ describe('<Tabs.Tab /> (browser)', () => {
         .poll(() =>
           tabRenderMock.mock.calls.some(
             ([state]) =>
-              state.value === 1 && state.active === true && state.tabActivationDirection === 'right',
+              state.value === 1 &&
+              state.active === true &&
+              state.tabActivationDirection === 'right',
           ),
         )
         .toBe(true);

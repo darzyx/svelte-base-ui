@@ -15,8 +15,16 @@
   let el0 = $state.raw<HTMLDivElement | null>(null);
   let el1 = $state.raw<HTMLDivElement | null>(null);
 
-  const run0 = createAnimationsFinished(() => el0, () => false, true);
-  const run1 = createAnimationsFinished(() => el1, () => false, true);
+  const run0 = createAnimationsFinished(
+    () => el0,
+    () => false,
+    true,
+  );
+  const run1 = createAnimationsFinished(
+    () => el1,
+    () => false,
+    true,
+  );
 
   $effect(() => {
     void mounted0;

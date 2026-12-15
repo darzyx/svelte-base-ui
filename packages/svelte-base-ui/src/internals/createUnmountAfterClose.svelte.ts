@@ -1,8 +1,5 @@
 import { untrack } from 'svelte';
-import {
-  createTransitionStatus,
-  type TransitionStatus,
-} from './createTransitionStatus.svelte.js';
+import { createTransitionStatus, type TransitionStatus } from './createTransitionStatus.svelte.js';
 import { createOpenChangeComplete } from './createOpenChangeComplete.svelte.js';
 
 export interface CreateUnmountAfterCloseParameters {

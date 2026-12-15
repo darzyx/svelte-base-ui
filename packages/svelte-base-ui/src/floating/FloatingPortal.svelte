@@ -26,10 +26,7 @@
     type FocusManagerState,
   } from './FloatingPortalContext.svelte.js';
 
-  export interface FloatingPortalProps extends BaseUIComponentProps<
-    'div',
-    Record<string, never>
-  > {
+  export interface FloatingPortalProps extends BaseUIComponentProps<'div', Record<string, never>> {
     container?: PortalContainer | undefined;
     portalOwnerRole?: string | undefined;
     children?: Snippet | undefined;

@@ -3,10 +3,7 @@
   import { Render } from '../../use-render/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
-  import {
-    useMenuPositionerContext,
-    useMenuRootContext,
-  } from '../MenuContext.svelte.js';
+  import { useMenuPositionerContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import type { MenuArrowProps, MenuArrowState } from '../types.js';
 
   const arrowMapping: StateAttributesMapping<MenuArrowState> = {

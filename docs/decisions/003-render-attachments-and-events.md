@@ -2,7 +2,7 @@
 
 ## Context
 
-Svelte 5 `{@attach fn}` tears down and re-runs whenever `fn` changes reference identity or reads reactive state synchronously inside its body. Additionally, Svelte delegates standard DOM event props (`onclick`, `onkeydown`, `onpointerdown`) to the root while `element.addEventListener` inside an attachment fires directly on the target element *before* delegated handlers.
+Svelte 5 `{@attach fn}` tears down and re-runs whenever `fn` changes reference identity or reads reactive state synchronously inside its body. Additionally, Svelte delegates standard DOM event props (`onclick`, `onkeydown`, `onpointerdown`) to the root while `element.addEventListener` inside an attachment fires directly on the target element _before_ delegated handlers.
 
 ## Decision
 

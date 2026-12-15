@@ -143,9 +143,7 @@ describe('<Menu.FilterProvider><Menu.SubmenuRoot/></Menu.FilterProvider>', () =>
       },
     );
 
-    it(
-      'moves a filterable parent on when a submenu portaled into a shadow root closes',
-      async () => {
+    it('moves a filterable parent on when a submenu portaled into a shadow root closes', async () => {
       const user = userEvent.setup();
       const host = document.createElement('div');
       document.body.append(host);

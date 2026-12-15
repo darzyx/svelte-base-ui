@@ -5,7 +5,8 @@ import type { CheckboxGroupChangeEventDetails } from './types.js';
 export interface CreateCheckboxGroupParentParameters {
   getAllValues: () => string[] | undefined;
   getValue: () => string[];
-  onValueChange?: ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
+  onValueChange?:
+    ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
 }
 
 export interface CheckboxGroupParentController {

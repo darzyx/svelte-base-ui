@@ -231,9 +231,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       await waitFor(() => {
         expect(bananaItem).toHaveAttribute('data-highlighted');
       });
-      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute(
-        'data-highlighted',
-      );
+      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute('data-highlighted');
     });
 
     it('emits onItemHighlighted for the selected item when the query is cleared', async () => {
@@ -380,9 +378,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       expect(await screen.findByRole('listbox')).not.toBe(null);
 
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute(
-          'data-highlighted',
-        );
+        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute('data-highlighted');
       });
       expect(screen.getByRole('option', { name: 'banana' })).not.toHaveAttribute(
         'data-highlighted',
@@ -402,9 +398,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       await user.click(input);
       expect(await screen.findByRole('listbox')).not.toBe(null);
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
-          'data-highlighted',
-        );
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
       });
 
       await user.keyboard('{Escape}');
@@ -421,9 +415,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       await Promise.resolve();
 
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
-          'data-highlighted',
-        );
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
       });
       expect(
         onItemHighlighted.mock.calls.some(([v]) => v && v.id !== undefined && v.id !== 2),
@@ -541,9 +533,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       await waitFor(() => {
         expect(input).toHaveAttribute('aria-activedescendant', spinachItem.id);
       });
-      expect(screen.getByRole('option', { name: 'plum' })).not.toHaveAttribute(
-        'data-highlighted',
-      );
+      expect(screen.getByRole('option', { name: 'plum' })).not.toHaveAttribute('data-highlighted');
     });
 
     it('keeps the highlight on an item a controlled value refused to select', async () => {
@@ -568,9 +558,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
         expect(bananaItem).toHaveAttribute('data-highlighted');
       });
       expect(bananaItem).toHaveAttribute('aria-selected', 'false');
-      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute(
-        'data-highlighted',
-      );
+      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute('data-highlighted');
     });
 
     it('anchors to the first selected item when opened with the keyboard', async () => {
@@ -607,9 +595,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
 
       await user.keyboard('{ArrowDown}');
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute(
-          'data-highlighted',
-        );
+        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute('data-highlighted');
       });
 
       await user.keyboard('{ArrowUp}');
@@ -632,9 +618,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
 
       await user.keyboard('{ArrowDown}');
       await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute(
-          'data-highlighted',
-        );
+        expect(screen.getByRole('option', { name: 'cherry' })).toHaveAttribute('data-highlighted');
       });
 
       await user.keyboard('{Enter}');
@@ -646,9 +630,7 @@ describe('<Combobox.Root /> — selection behavior', () => {
       await waitFor(() => {
         expect(cherryItem).toHaveAttribute('data-highlighted');
       });
-      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute(
-        'data-highlighted',
-      );
+      expect(screen.getByRole('option', { name: 'apple' })).not.toHaveAttribute('data-highlighted');
     });
 
     it('moves the anchor when the anchor item value changes', async () => {

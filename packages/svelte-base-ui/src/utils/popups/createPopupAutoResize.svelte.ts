@@ -68,7 +68,10 @@ function setPopupCssSize(popupElement: HTMLElement, size: Dimensions | 'auto'): 
   popupElement.style.setProperty(CommonPopupCssVars.popupHeight, height);
 }
 
-function setPositionerCssSize(positionerElement: HTMLElement, size: Dimensions | 'max-content'): void {
+function setPositionerCssSize(
+  positionerElement: HTMLElement,
+  size: Dimensions | 'max-content',
+): void {
   const width = size === 'max-content' ? 'max-content' : `${size.width}px`;
   const height = size === 'max-content' ? 'max-content' : `${size.height}px`;
   positionerElement.style.setProperty(CommonPositionerCssVars.positionerWidth, width);

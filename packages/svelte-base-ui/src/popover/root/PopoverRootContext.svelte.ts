@@ -7,9 +7,7 @@ export function setPopoverRootContext<Payload = unknown>(store: PopoverStore<Pay
   setContext(POPOVER_ROOT_KEY, store);
 }
 
-export function usePopoverRootContext<Payload = unknown>(
-  optional?: false,
-): PopoverStore<Payload>;
+export function usePopoverRootContext<Payload = unknown>(optional?: false): PopoverStore<Payload>;
 export function usePopoverRootContext<Payload = unknown>(
   optional: true,
 ): PopoverStore<Payload> | null;

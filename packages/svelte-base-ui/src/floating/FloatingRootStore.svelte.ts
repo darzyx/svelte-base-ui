@@ -42,7 +42,8 @@ export class FloatingRootStore implements FloatingRootContext {
   #positionReference = $state.raw<ReferenceType | null>(null);
 
   readonly context: {
-    onOpenChange: ((open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void) | undefined;
+    onOpenChange:
+      ((open: boolean, eventDetails: BaseUIChangeEventDetails<any>) => void) | undefined;
     readonly dataRef: { current: ContextData };
     readonly events: FloatingEvents;
     nested: boolean;
@@ -146,19 +147,12 @@ export class FloatingRootStore implements FloatingRootContext {
   };
 
   syncOpenEvent = (newOpen: boolean, event: Event | undefined): void => {
-    if (
-      !newOpen ||
-      !this.open ||
-      (event != null && isClickLikeEvent(event))
-    ) {
+    if (!newOpen || !this.open || (event != null && isClickLikeEvent(event))) {
       this.context.dataRef.current.openEvent = newOpen ? event : undefined;
     }
   };
 
-  dispatchOpenChange = (
-    newOpen: boolean,
-    eventDetails: BaseUIChangeEventDetails<any>,
-  ): void => {
+  dispatchOpenChange = (newOpen: boolean, eventDetails: BaseUIChangeEventDetails<any>): void => {
     this.syncOpenEvent(newOpen, eventDetails.event);
 
     const details: FloatingUIOpenChangeDetails = {

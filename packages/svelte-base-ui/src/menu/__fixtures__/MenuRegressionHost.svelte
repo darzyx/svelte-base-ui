@@ -46,7 +46,9 @@
               <Menu.Portal>
                 <Menu.Positioner>
                   <Menu.Popup data-testid="sub-popup">
-                    <Menu.Item data-testid="sub-item" onclick={() => onSelect?.('sub')}>Sub</Menu.Item>
+                    <Menu.Item data-testid="sub-item" onclick={() => onSelect?.('sub')}>
+                      Sub
+                    </Menu.Item>
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
@@ -213,7 +215,9 @@
         <NavigationMenu.Item value="docs">
           <NavigationMenu.Trigger data-testid="nav-trigger-docs">Docs</NavigationMenu.Trigger>
           <NavigationMenu.Content data-testid="nav-content-docs">
-            <NavigationMenu.Link href="#intro" data-testid="nav-link-intro">Intro</NavigationMenu.Link>
+            <NavigationMenu.Link href="#intro" data-testid="nav-link-intro">
+              Intro
+            </NavigationMenu.Link>
           </NavigationMenu.Content>
         </NavigationMenu.Item>
         <NavigationMenu.Item value="blog">

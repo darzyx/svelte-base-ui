@@ -323,9 +323,7 @@ describe('<Tabs.Root />', () => {
       expect(tabs[2]).toHaveAttribute('aria-selected', 'false');
     });
 
-    it(
-      'continues honoring an initially disabled explicit defaultValue after defaultValue changes',
-      async () => {
+    it('continues honoring an initially disabled explicit defaultValue after defaultValue changes', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
@@ -1028,42 +1026,39 @@ describe('<Tabs.Root />', () => {
       expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
     });
 
-    it(
-      'keeps a roving focus entry point when a controlled selected tab is removed',
-      async () => {
-        const user = userEvent.setup();
-        const handleChange = vi.fn();
-        const { rerender } = render(TabsRootUpstreamHost, {
-          mode: 'controlled-remove-last',
-          onValueChange: handleChange,
-          showLastTab: true,
-        });
-        await flushMicrotasks();
+    it('keeps a roving focus entry point when a controlled selected tab is removed', async () => {
+      const user = userEvent.setup();
+      const handleChange = vi.fn();
+      const { rerender } = render(TabsRootUpstreamHost, {
+        mode: 'controlled-remove-last',
+        onValueChange: handleChange,
+        showLastTab: true,
+      });
+      await flushMicrotasks();
 
-        await rerender({
-          mode: 'controlled-remove-last',
-          onValueChange: handleChange,
-          showLastTab: false,
-        });
-        await flushMicrotasks();
+      await rerender({
+        mode: 'controlled-remove-last',
+        onValueChange: handleChange,
+        showLastTab: false,
+      });
+      await flushMicrotasks();
 
-        expect(handleChange).not.toHaveBeenCalled();
-        const [firstTab, secondTab] = screen.getAllByRole('tab');
-        expect(firstTab).toHaveAttribute('aria-selected', 'false');
-        expect(secondTab).toHaveAttribute('aria-selected', 'false');
-        expect([firstTab.tabIndex, secondTab.tabIndex]).toEqual([0, -1]);
+      expect(handleChange).not.toHaveBeenCalled();
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+      expect(firstTab).toHaveAttribute('aria-selected', 'false');
+      expect(secondTab).toHaveAttribute('aria-selected', 'false');
+      expect([firstTab.tabIndex, secondTab.tabIndex]).toEqual([0, -1]);
 
-        screen.getByRole('button', { name: 'Before' }).focus();
-        await user.tab();
+      screen.getByRole('button', { name: 'Before' }).focus();
+      await user.tab();
 
-        expect(firstTab).toHaveFocus();
+      expect(firstTab).toHaveFocus();
 
-        await user.keyboard('{ArrowRight}');
+      await user.keyboard('{ArrowRight}');
 
-        expect(secondTab).toHaveFocus();
-        expect(handleChange).not.toHaveBeenCalled();
-      },
-    );
+      expect(secondTab).toHaveFocus();
+      expect(handleChange).not.toHaveBeenCalled();
+    });
   });
 
   describe('prop: orientation', () => {

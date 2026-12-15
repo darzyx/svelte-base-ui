@@ -9,14 +9,18 @@
   const nullableValue: string | null = 'item-1';
 
   type NavigationMenuRootExports = { close(): void; unmount(): void };
-  const TypedRootAB: Component<NavigationMenuRootProps<'a' | 'b'>, NavigationMenuRootExports> =
-    NavigationMenu.Root;
+  const TypedRootAB: Component<
+    NavigationMenuRootProps<'a' | 'b'>,
+    NavigationMenuRootExports
+  > = NavigationMenu.Root;
   const TypedRootNullable: Component<
     NavigationMenuRootProps<string | null>,
     NavigationMenuRootExports
   > = NavigationMenu.Root;
-  const TypedRootA: Component<NavigationMenuRootProps<'a'>, NavigationMenuRootExports> =
-    NavigationMenu.Root;
+  const TypedRootA: Component<
+    NavigationMenuRootProps<'a'>,
+    NavigationMenuRootExports
+  > = NavigationMenu.Root;
 
   const invalidValueProps: NavigationMenuRootProps<'a' | 'b'> = {
     // @ts-expect-error value must match explicit generic type
@@ -25,9 +29,7 @@
   void invalidValueProps;
 
   type NavigationMenuChangeHandler = NonNullable<NavigationMenuRootProps<'a'>['onValueChange']>;
-  type NavigationMenuDefaultChangeHandler = NonNullable<
-    NavigationMenuRootProps['onValueChange']
-  >;
+  type NavigationMenuDefaultChangeHandler = NonNullable<NavigationMenuRootProps['onValueChange']>;
 
   const handleValueChange: NavigationMenuChangeHandler = (value) => {
     expectType<'a' | null, typeof value>(value);

@@ -189,14 +189,7 @@
     {/if}
   </div>
 {:else if scenario === 'with-top-level-link'}
-  <NavigationMenu.Root
-    {value}
-    {defaultValue}
-    {onValueChange}
-    {delay}
-    {closeDelay}
-    {orientation}
-  >
+  <NavigationMenu.Root {value} {defaultValue} {onValueChange} {delay} {closeDelay} {orientation}>
     <NavigationMenu.List>
       <NavigationMenu.Item value="item-1">
         <NavigationMenu.Trigger data-testid="trigger-1">Item 1</NavigationMenu.Trigger>

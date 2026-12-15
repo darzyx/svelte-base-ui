@@ -345,18 +345,15 @@ describe('<Dialog.Root />', () => {
         shadowRoot.appendChild(container);
 
         try {
-          render(
-            DialogRootUpstreamHost,
-            {
-              target: container,
-              props: {
-                scenario: 'shadow-same-root',
-                variant,
-                portalContainer: shadowRoot,
-                onOpenChange: handleOpenChange,
-              },
+          render(DialogRootUpstreamHost, {
+            target: container,
+            props: {
+              scenario: 'shadow-same-root',
+              variant,
+              portalContainer: shadowRoot,
+              onOpenChange: handleOpenChange,
             },
-          );
+          });
 
           const outsideButton = shadowRoot.querySelector('[data-testid="outside"]') as HTMLElement;
 
@@ -382,19 +379,16 @@ describe('<Dialog.Root />', () => {
         shadowRoot.appendChild(container);
 
         try {
-          render(
-            DialogRootUpstreamHost,
-            {
-              target: container,
-              props: {
-                scenario: 'shadow-outside',
-                variant,
-                modal: false,
-                portalContainer: shadowRoot,
-                onOpenChange: handleOpenChange,
-              },
+          render(DialogRootUpstreamHost, {
+            target: container,
+            props: {
+              scenario: 'shadow-outside',
+              variant,
+              modal: false,
+              portalContainer: shadowRoot,
+              onOpenChange: handleOpenChange,
             },
-          );
+          });
 
           fireEvent.click(document.body);
 
@@ -418,19 +412,16 @@ describe('<Dialog.Root />', () => {
         shadowRoot.appendChild(container);
 
         try {
-          render(
-            DialogRootUpstreamHost,
-            {
-              target: container,
-              props: {
-                scenario: 'shadow-outside',
-                variant,
-                modal: true,
-                portalContainer: shadowRoot,
-                onOpenChange: handleOpenChange,
-              },
+          render(DialogRootUpstreamHost, {
+            target: container,
+            props: {
+              scenario: 'shadow-outside',
+              variant,
+              modal: true,
+              portalContainer: shadowRoot,
+              onOpenChange: handleOpenChange,
             },
-          );
+          });
 
           fireEvent.click(document.body);
 

@@ -92,11 +92,7 @@
       }
     }
 
-    if (
-      itemElement &&
-      store.allowMouseUpTrigger &&
-      (!isContextMenu || event.button === 2)
-    ) {
+    if (itemElement && store.allowMouseUpTrigger && (!isContextMenu || event.button === 2)) {
       store.allowMouseUpTrigger = false;
       dispatchClickWithModifiers(itemElement, event, {
         detail: 1,

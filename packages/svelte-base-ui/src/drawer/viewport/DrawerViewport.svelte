@@ -74,7 +74,10 @@
     drawerAxisAttributed: boolean;
   }
 
-  function setBackdropSwipingAttribute(backdropElement: HTMLElement | null, swiping: boolean): void {
+  function setBackdropSwipingAttribute(
+    backdropElement: HTMLElement | null,
+    swiping: boolean,
+  ): void {
     backdropElement?.toggleAttribute('data-swiping', swiping);
   }
 
@@ -103,7 +106,9 @@
     return target instanceof win.HTMLInputElement && target.type === 'range';
   }
 
-  function isTextSelectionControl(target: Element): target is HTMLInputElement | HTMLTextAreaElement {
+  function isTextSelectionControl(
+    target: Element,
+  ): target is HTMLInputElement | HTMLTextAreaElement {
     return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
   }
 
@@ -985,7 +990,10 @@
       visualStateStore?.set({ swipeProgress: 0, frontmostHeight: 0 });
       setBackdropSwipingAttribute(swipingBackdropElement, false);
       setBackdropSwipingAttribute(lastBackdropElement, false);
-      setBackdropSwipingAttribute(untrack(() => store.backdropElement), false);
+      setBackdropSwipingAttribute(
+        untrack(() => store.backdropElement),
+        false,
+      );
       swipingBackdropElement = null;
       lastBackdropElement = null;
       finishNestedSwipe();
@@ -1066,8 +1074,7 @@
         }
       },
       ontouchstart(event: TouchEvent) {
-        const startedFromPenPointerDown =
-          lastPointerType === 'pen' && ignoreNextTouchStartFromPen;
+        const startedFromPenPointerDown = lastPointerType === 'pen' && ignoreNextTouchStartFromPen;
         if (startedFromPenPointerDown) {
           ignoreNextTouchStartFromPen = false;
           resetTouchSwipeState(false);
@@ -1160,12 +1167,6 @@
   );
 </script>
 
-<DialogViewport
-  bind:ref
-  class={classProp}
-  style={styleProp}
-  {render}
-  {...mergedViewportProps}
->
+<DialogViewport bind:ref class={classProp} style={styleProp} {render} {...mergedViewportProps}>
   {@render children?.()}
 </DialogViewport>

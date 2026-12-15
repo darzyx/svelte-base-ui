@@ -332,7 +332,13 @@ describe.skipIf(isWebKit)('<NumberField.ScrubArea /> (browser)', () => {
           scrubAreaProps: {
             'data-testid': 'scrub-area',
             teleportDistance: 100,
-            style: { position: 'fixed', left: '100px', top: '100px', width: '20px', height: '20px' },
+            style: {
+              position: 'fixed',
+              left: '100px',
+              top: '100px',
+              width: '20px',
+              height: '20px',
+            },
           },
           scrubAreaCursorProps: { 'data-testid': 'cursor' },
         });

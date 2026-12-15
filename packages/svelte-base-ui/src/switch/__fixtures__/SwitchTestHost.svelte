@@ -58,11 +58,7 @@
       {/if}
     </Switch.Root>
   {:else if useBind}
-    <Switch.Root
-      bind:checked={internalBound}
-      bind:inputRef={capturedInputRef}
-      {...switchProps}
-    >
+    <Switch.Root bind:checked={internalBound} bind:inputRef={capturedInputRef} {...switchProps}>
       {#if withThumb}
         <Switch.Thumb data-testid="thumb" />
       {/if}

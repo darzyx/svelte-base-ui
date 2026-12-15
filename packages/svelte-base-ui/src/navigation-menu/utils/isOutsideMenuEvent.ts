@@ -13,7 +13,10 @@ interface Params {
   nodeId: string | undefined;
 }
 
-export function isOutsideMenuEvent({ currentTarget, relatedTarget }: Targets, params: Params): boolean {
+export function isOutsideMenuEvent(
+  { currentTarget, relatedTarget }: Targets,
+  params: Params,
+): boolean {
   const { popupElement, rootRef, tree, nodeId } = params;
 
   const nodeChildrenContains = tree

@@ -10,13 +10,15 @@ export interface CheckboxGroupState extends FieldRootState {
   disabled: boolean;
 }
 
-export interface CheckboxGroupProps
-  extends BaseUIComponentProps<'div', CheckboxGroupState, HTMLDivElement> {
+export interface CheckboxGroupProps extends BaseUIComponentProps<
+  'div',
+  CheckboxGroupState,
+  HTMLDivElement
+> {
   value?: string[] | undefined;
   defaultValue?: string[] | undefined;
   onValueChange?:
-    | ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void)
-    | undefined;
+    ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
   allValues?: string[] | undefined;
   disabled?: boolean | undefined;
 }

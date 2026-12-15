@@ -33,8 +33,7 @@ export interface PreviewCardRootProps<Payload = unknown> {
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?:
-    | ((open: boolean, eventDetails: PreviewCardRootChangeEventDetails) => void)
-    | undefined;
+    ((open: boolean, eventDetails: PreviewCardRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   handle?: PreviewCardHandle<Payload> | undefined;
   triggerId?: string | null | undefined;

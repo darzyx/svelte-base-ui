@@ -44,7 +44,10 @@ describe('<NumberField />', () => {
 
   describe('prop: value', () => {
     it('should accept a number value that can change over time', async () => {
-      const { rerender } = renderFullNumberField({}, { valueMode: 'controlled-prop', controlledValue: 1 });
+      const { rerender } = renderFullNumberField(
+        {},
+        { valueMode: 'controlled-prop', controlledValue: 1 },
+      );
       const input = screen.getByRole('textbox');
       expect(input).toHaveValue('1');
       await rerender({

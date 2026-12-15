@@ -560,7 +560,12 @@ describe('<Combobox.Trigger />', () => {
     });
 
     it('has data-placeholder when multiple mode has empty array', () => {
-      render(TriggerHost, { multiple: true, defaultValue: [], withValue: true, placeholder: 'Select' });
+      render(TriggerHost, {
+        multiple: true,
+        defaultValue: [],
+        withValue: true,
+        placeholder: 'Select',
+      });
       expect(screen.getByTestId('trigger')).toHaveAttribute('data-placeholder');
     });
 

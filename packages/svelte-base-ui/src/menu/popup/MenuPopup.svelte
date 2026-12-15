@@ -226,11 +226,7 @@
     const nextItemKey = isVertical ? 'ArrowDown' : isRtl ? 'ArrowLeft' : 'ArrowRight';
     const prevItemKey = isVertical ? 'ArrowUp' : isRtl ? 'ArrowRight' : 'ArrowLeft';
     const closeSubmenuKey =
-      store.orientation === 'horizontal'
-        ? 'ArrowUp'
-        : isRtl
-          ? 'ArrowRight'
-          : 'ArrowLeft';
+      store.orientation === 'horizontal' ? 'ArrowUp' : isRtl ? 'ArrowRight' : 'ArrowLeft';
 
     const target = event.target as Node | null;
     const isTargetCustomContent =
@@ -244,13 +240,25 @@
     if (event.key === nextItemKey) {
       event.preventDefault();
       event.stopPropagation();
-      store.moveHighlight(isTargetCustomContent ? 'first' : 1, true, false, REASONS.keyboard, event);
+      store.moveHighlight(
+        isTargetCustomContent ? 'first' : 1,
+        true,
+        false,
+        REASONS.keyboard,
+        event,
+      );
       return;
     }
     if (event.key === prevItemKey) {
       event.preventDefault();
       event.stopPropagation();
-      store.moveHighlight(isTargetCustomContent ? 'last' : -1, true, false, REASONS.keyboard, event);
+      store.moveHighlight(
+        isTargetCustomContent ? 'last' : -1,
+        true,
+        false,
+        REASONS.keyboard,
+        event,
+      );
       return;
     }
     if (event.key === 'Home') {
@@ -347,7 +355,12 @@
   function onfocusin(event: FocusEvent): void {
     const target = getTarget(event);
     // Notify filterable ancestor that a nested submenu popup took real focus
-    if (store.nested && store.parentMenu?.virtualFocus && isHTMLElement(target) && !isRefocusingOwner()) {
+    if (
+      store.nested &&
+      store.parentMenu?.virtualFocus &&
+      isHTMLElement(target) &&
+      !isRefocusingOwner()
+    ) {
       store.parentMenu.nestedFocusElement = target;
       if (!store.virtualFocus && store.parentMenu.highlightedElement != null) {
         store.parentMenu.setHighlightedElement(null, false, false, REASONS.none);
@@ -538,10 +551,7 @@
     if (store.nested && !store.virtualFocus && store.parentMenu?.virtualFocus) {
       return () => store.parentMenu?.virtualFocusElement ?? null;
     }
-    if (
-      store.openChangeReason === REASONS.focusOut &&
-      isHTMLElement(store.activeTriggerElement)
-    ) {
+    if (store.openChangeReason === REASONS.focusOut && isHTMLElement(store.activeTriggerElement)) {
       return () => (isHTMLElement(store.activeTriggerElement) ? store.activeTriggerElement : null);
     }
     return (

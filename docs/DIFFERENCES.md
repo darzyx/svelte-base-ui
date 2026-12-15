@@ -9,23 +9,27 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
 ## Intentional Svelte 5 API Adaptations
 
 ### 1. Native HTML Attributes & Event Names
+
 - Standard HTML attributes use Svelte's native names: `class` (not `className`), `for` (not `htmlFor`), and lowercase DOM event handlers (`onclick`, `onkeydown`, `onpointerdown`) typed with `BaseUIEvent<E>`.
 - `class` supports Svelte 5's `ClassValue` (strings, arrays, objects) as well as Base UI's `(state) => ClassValue` callback.
 - Base UI custom callbacks keep camelCase names (`onOpenChange`, `onValueChange`, `onCheckedChange`, `onOpenChangeComplete`, etc.).
 
 ### 2. Polymorphic Rendering via `render` Snippets
+
 - Instead of React element cloning (`render={<a />}`), every DOM-rendering part accepts a Svelte 5 `render` snippet: `render?: Snippet<[props: Record<string, any>, state: State]>`.
 - Internal refs, Floating UI wiring, and observers are attached via `createAttachmentKey()` inside `props`, so spreading `{...props}` in your snippet wires everything automatically.
 - `class` in `props` is always resolved to a `string` so custom child components receive a standard class string.
 - `Slider.Thumb` mounts its hidden range `<input>` alongside a custom `render` snippet and moves it into the rendered thumb element post-hydration (removing it cleanly if `render` toggles at runtime).
 
 ### 3. Two-Way Binding (`$bindable`) & Locking State
+
 - Stateful props support uncontrolled (`default*`), controlled (`value` + `on*Change`), and Svelte two-way binding (`bind:open`, `bind:value`, `bind:checked`, `bind:ref`).
-- Because Svelte 5 does not distinguish a one-way prop (`open={x}`) from a two-way bound prop (`bind:open={x}`) inside a child component, non-canceled changes update the prop locally so `bind:*` works natively. Note that if you pass a one-way prop `open={x}` without `bind:` and let the child mutate it locally, later assigning `x` to the *same* value it already had in the parent won't re-trigger Svelte's prop update. Prefer `bind:open={x}` for two-way sync, or `onOpenChange` + `eventDetails.cancel()` / function bindings (`bind:open={() => value, next => { ... }}`) for strictly controlled or locked state.
+- Because Svelte 5 does not distinguish a one-way prop (`open={x}`) from a two-way bound prop (`bind:open={x}`) inside a child component, non-canceled changes update the prop locally so `bind:*` works natively. Note that if you pass a one-way prop `open={x}` without `bind:` and let the child mutate it locally, later assigning `x` to the _same_ value it already had in the parent won't re-trigger Svelte's prop update. Prefer `bind:open={x}` for two-way sync, or `onOpenChange` + `eventDetails.cancel()` / function bindings (`bind:open={() => value, next => { ... }}`) for strictly controlled or locked state.
 - When a controlled/locked binding rejects a write, form-control hidden inputs (`Switch`, `Checkbox`, `Radio`, etc.) are immediately synced back to the accepted state so native form submission never diverges from the UI.
 - Never mutate bound array values in place; `svelte-base-ui` always emits new array references, and default item equality (`isItemEqualToValue`) is `$state`-proxy-safe.
 
 ### 4. Imperative Actions via `bind:this`
+
 - Upstream's `actionsRef` (`actionsRef.current?.close()`, `unmount()`, `validate()`) is replaced by native Svelte exported component methods accessed with `bind:this`:
   ```svelte
   <Dialog.Root bind:this={dialog}>...</Dialog.Root>
@@ -33,28 +37,34 @@ Where Svelte 5 idioms provide a cleaner developer experience—or where an upstr
   ```
 
 ### 5. Dynamic List Item Snippet (`Combobox.List`, `Autocomplete.List`)
+
 - In Svelte 5, every `children` snippet is compiled as a function, so `typeof children === 'function'` cannot distinguish static children from an item-rendering callback.
 - `Combobox.List` and `Autocomplete.List` provide a dedicated `{#snippet item(value, index)}` prop for data-driven rendering, while `children` renders static/manual items.
 - Value and payload parts (`Dialog.Root`, `Popover.Root`, `Select.Value`, `Combobox.Value`, `Autocomplete.Value`, `Meter.Value`, `Progress.Value`) use `children: Snippet<[...]>` directly.
 
 ### 6. Reactive `use*` Helpers
+
 - Public reactive helpers preserve Base UI's `use*` names (`useDirection`, `useToastManager`, `Combobox.useFilter`, `Combobox.useFilteredItems`, `useMediaQuery`) and return reactive Svelte 5 getter objects/classes. Do not destructure their return values if you want reactivity to stay live.
 - `useMediaQuery` accepts either a static `string` or a reactive getter `() => string`, honors `noSsr` (defaulting to the SSR snapshot on initial mount and syncing to live `matchMedia` in `$effect` when `noSsr` is `false`—note that client-mounted components after hydration also start from the SSR snapshot for one effect tick unless `noSsr: true` is passed), and uses Svelte 5's `MediaQuery` from `svelte/reactivity` for static client-only queries.
 
 ### 7. Type Exports
+
 - TypeScript does not merge namespace declarations with `.svelte` component default exports. Component types are exported as flat names (`DialogRootProps`, `DialogRootState`, `DialogRootChangeEventDetails`, etc.) alongside namespace re-exports from each entrypoint.
 
 ### 8. Transitions & Svelte `transition:` Interop
+
 - CSS transitions and animations (`data-starting-style`, `data-ending-style`, `getAnimations()`) are the primary supported animation mechanism, matching Base UI.
 - Because Svelte 5's `transition:` directives use the Web Animations API, `getAnimations()` can await compatible transitions, though complex custom JS `tick`-based Svelte transitions are not guaranteed to coordinate with `data-ending-style` unmount timing.
 
 ### 9. Architecture & Omitted React-Only Internals
+
 - React-only shims (`useSyncExternalStore`, `fastHooks`, `safeReact`, `reactVersion`, `getReactElementRef`, `useRenderElement` React hook, `resolveValueLabel` React JSX rendering helper) are omitted. Non-JSX value serialization for `{ value, label }` objects is implemented directly in `internals/serializeValue.ts`.
 - Unexported `v1.9.0` temporal date-adapter internals (`./internals/temporal*`) are omitted because no public `v1.9.0` component uses them.
 - **List navigation & composite architecture:** `CompositeList` is ported and exported from `./internals/composite` (matching upstream's export surface), and `createListNavigation` + `gridNavigation` are ported as internal floating primitives (`src/floating/interactions`) with full upstream behavioral test suites. Shipped components (`Tabs`, `Accordion`, `Slider`, `OTPField`, `Menubar`, `Select`, `Menu`, `Combobox`) maintain their own Svelte 5 O(1) reactive item registries and list-navigation handlers rather than routing through `CompositeList` or `createListNavigation` directly; `Select`, `Menu`, and `Combobox` share `isStationaryWebKitPointer` (issue #4002) and pointer-modality tracking so keyboard navigation and WebKit stationary-pointer handling match upstream behavior (verified directly on all three components in `popupListWebkitPointer.test.ts`).
 - **Runtime dependencies:** `@floating-ui/dom`, `@floating-ui/utils`, and `esm-env` (already a direct dependency of `svelte`, enabling warning-free `svelte-package` builds and bundler dead-code stripping of dev-only warnings).
 
 ### 10. Portal Tree Dismissal, ScrollArea Style Injection & Test Suite Parity
+
 - **Nested portal dismissal:** Upstream relies on React's synthetic event bubbling across React portals (`insideReactTree`) to distinguish presses inside nested popups from outside presses. `svelte-base-ui` combines unified `FloatingTree` / `FloatingNode` membership with a lightweight `portalTree` origin registry so both FloatingTree-coordinated popups and arbitrary nested DOM portals preserve upstream dismissal semantics cleanly.
 - **ScrollArea WebKit scrollbar rule:** `ScrollArea.Viewport` emits its CSP-aware `::-webkit-scrollbar { display: none }` stylesheet via `<svelte:head>` for SSR zero-flash (honoring both `CSPProvider.nonce` and `CSPProvider.disableStyleElements`) and also injects into Shadow DOM roots when mounted inside a `ShadowRoot`.
 - **1:1 upstream test suite parity & logged omissions:** Every public component, all 7 upstream shared popup conformance harnesses (`describePopupConformance`, `describeDialogRootShared`, `describePopupFocusProps`, `describeDetachedTriggersConformance`, `describeViewportConformance`, `describePopupListConformance`, plus 3-engine Playwright browser `positioner`/`popup`/`viewport` conformance suites), `floating` (including `createListNavigation` & `gridNavigation`), `internals` (including `CompositeList`), `utils`, and all 41 applicable compile-time TypeScript `.spec.*` type-inference suites (checked by `pnpm check` via `svelte-check` + `tsc --noEmit`) port upstream `v1.9.0` unit, SSR/hydration, type-level, and 3-engine Playwright browser tests (Chromium, WebKit, Firefox) 1:1. Logged omissions are strictly limited to:

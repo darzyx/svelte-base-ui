@@ -125,11 +125,7 @@
   function onfocus(event: FocusEvent): void {
     if (!isFilterList || !store) return;
     const owner = store.virtualFocusElement;
-    if (
-      owner &&
-      event.relatedTarget === owner &&
-      getTarget(event) === event.currentTarget
-    ) {
+    if (owner && event.relatedTarget === owner && getTarget(event) === event.currentTarget) {
       refocusOwner(owner);
     }
   }
@@ -179,7 +175,9 @@
     }
     const activeTrigger = store.activeTriggerElement;
     if (activeTrigger) {
-      return isHTMLElement(activeTrigger) ? activeTrigger.id || undefined : activeTrigger.id || undefined;
+      return isHTMLElement(activeTrigger)
+        ? activeTrigger.id || undefined
+        : activeTrigger.id || undefined;
     }
     return store.activeTriggerId ?? undefined;
   });

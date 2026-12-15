@@ -9,7 +9,8 @@
     onPassiveEffect,
     onPassiveCleanup,
   }: {
-    mode: 'passive-update' | 'nested-progress-control' | 'provider-state-control' | 'teardown-boundary';
+    mode:
+      'passive-update' | 'nested-progress-control' | 'provider-state-control' | 'teardown-boundary';
     value?: unknown;
     onLayoutEffect?: () => void;
     onPassiveEffect?: (v: unknown) => void;

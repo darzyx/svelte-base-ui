@@ -695,9 +695,7 @@ describe('<Collapsible.Panel /> (browser)', () => {
       await expect.element(screen.getByTestId('panel')).toHaveAttribute('data-open');
 
       await userEvent.click(trigger);
-      await expect
-        .poll(() => panel.getAttribute('hidden'), { timeout: 3000 })
-        .toBe('until-found');
+      await expect.poll(() => panel.getAttribute('hidden'), { timeout: 3000 }).toBe('until-found');
 
       await waitForAnimationFrame();
       await waitForAnimationFrame();

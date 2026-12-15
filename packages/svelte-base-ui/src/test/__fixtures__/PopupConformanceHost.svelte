@@ -200,7 +200,11 @@
   {/if}
 {:else if kind === 'combobox'}
   {#if isLockedControlled}
-    <Combobox.Root items={['Alpha', 'Beta']} bind:open={() => root.open, () => {}} {...rootWithoutOpen}>
+    <Combobox.Root
+      items={['Alpha', 'Beta']}
+      bind:open={() => root.open, () => {}}
+      {...rootWithoutOpen}
+    >
       <Combobox.Input {...trigger} />
       <Combobox.Portal {...portal}>
         <Combobox.Positioner {...positioner}>

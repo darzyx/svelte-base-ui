@@ -32,7 +32,9 @@
       style="position: relative; display: flex;"
     >
       <Tabs.Tab value="tab1" data-testid="tab-1" style="width: 80px; height: 32px;">Tab 1</Tabs.Tab>
-      <Tabs.Tab value="tab2" data-testid="tab-2" style="width: 100px; height: 32px;">Tab 2</Tabs.Tab>
+      <Tabs.Tab value="tab2" data-testid="tab-2" style="width: 100px; height: 32px;">
+        Tab 2
+      </Tabs.Tab>
       <Tabs.Tab value="tab3" disabled={true} data-testid="tab-3" style="width: 90px; height: 32px;">
         Tab 3
       </Tabs.Tab>

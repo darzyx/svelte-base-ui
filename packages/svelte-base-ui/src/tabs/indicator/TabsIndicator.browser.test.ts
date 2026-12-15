@@ -249,7 +249,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
     });
 
     it('overlays the active tab when an ancestor has a 3D rotation (#4837)', async () => {
-      const screen = await renderTransformedTabs({ transform: 'perspective(600px) rotateY(35deg)' });
+      const screen = await renderTransformedTabs({
+        transform: 'perspective(600px) rotateY(35deg)',
+      });
 
       const bubble = screen.getByTestId('bubble').element() as HTMLElement;
       const activeTab = document.querySelectorAll<HTMLElement>('[role="tab"]')[2];
@@ -400,7 +402,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
 
       await expect
         .poll(() => {
-          const selectedTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+          const selectedTab = document.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]',
+          )!;
           expectBubblePositionVariables(bubble, tabList, selectedTab);
           return true;
         })
@@ -412,7 +416,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
 
       await expect
         .poll(() => {
-          const selectedTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+          const selectedTab = document.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]',
+          )!;
           expectBubblePositionVariables(bubble, tabList, selectedTab);
           return true;
         })
@@ -422,7 +428,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
 
       await expect
         .poll(() => {
-          const selectedTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+          const selectedTab = document.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]',
+          )!;
           expectBubblePositionVariables(bubble, tabList, selectedTab);
           return true;
         })
@@ -470,7 +478,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
 
       await expect
         .poll(() => {
-          const selectedTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+          const selectedTab = document.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]',
+          )!;
           expectBubblePositionVariables(bubble, tabList, selectedTab);
           return true;
         })
@@ -482,7 +492,9 @@ describe('<Tabs.Indicator /> (browser)', () => {
 
       await expect
         .poll(() => {
-          const selectedTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+          const selectedTab = document.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]',
+          )!;
           expectBubblePositionVariables(bubble, tabList, selectedTab);
           return true;
         })

@@ -25,17 +25,13 @@ export type TooltipRootChangeEventReason =
   | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
-export type TooltipRootChangeEventDetails = BaseUIChangeEventDetails<TooltipRootChangeEventReason> & {
-  preventUnmountOnClose: () => void;
-};
+export type TooltipRootChangeEventDetails =
+  BaseUIChangeEventDetails<TooltipRootChangeEventReason> & {
+    preventUnmountOnClose: () => void;
+  };
 
 export type TooltipInstantType =
-  | 'delay'
-  | 'dismiss'
-  | 'focus'
-  | 'trigger-change'
-  | 'tracking-cursor'
-  | undefined;
+  'delay' | 'dismiss' | 'focus' | 'trigger-change' | 'tracking-cursor' | undefined;
 
 export interface TooltipProviderProps {
   delay?: number | undefined;

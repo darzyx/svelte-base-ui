@@ -83,7 +83,10 @@
     return tabbable(container)[0] || container;
   }
 
-  function getEventType(event: Event | undefined, lastInteractionType?: InteractionType): InteractionType {
+  function getEventType(
+    event: Event | undefined,
+    lastInteractionType?: InteractionType,
+  ): InteractionType {
     if (!event) {
       return lastInteractionType || '';
     }
@@ -247,7 +250,9 @@
     return dataRef.current.floatingContext?.nodeId;
   }
 
-  function getTabbableContent(container: Element | null = floatingFocusElement): FocusableElement[] {
+  function getTabbableContent(
+    container: Element | null = floatingFocusElement,
+  ): FocusableElement[] {
     return container ? tabbable(container) : [];
   }
 

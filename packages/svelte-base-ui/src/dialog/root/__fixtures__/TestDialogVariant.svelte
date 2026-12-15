@@ -58,9 +58,7 @@
     </Dialog.Trigger>
   {/if}
   {#if variant === 'multiple-detached'}
-    <Dialog.Trigger data-testid="trigger-2" handle={dialogHandle}>
-      Open another
-    </Dialog.Trigger>
+    <Dialog.Trigger data-testid="trigger-2" handle={dialogHandle}>Open another</Dialog.Trigger>
   {/if}
 {/if}
 
@@ -82,10 +80,7 @@
   {/if}
   <Dialog.Portal {...portalProps}>
     {#if includeBackdrop}
-      <Dialog.Backdrop
-        data-testid="backdrop"
-        style={{ position: 'fixed', zIndex: 10, inset: 0 }}
-      />
+      <Dialog.Backdrop data-testid="backdrop" style={{ position: 'fixed', zIndex: 10, inset: 0 }} />
     {/if}
     <Dialog.Popup
       data-testid="dialog-popup"

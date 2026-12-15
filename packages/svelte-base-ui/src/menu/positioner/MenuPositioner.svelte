@@ -5,10 +5,7 @@
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { createTriggerSwitchTransition } from '../../internals/createTriggerSwitchTransition.svelte.js';
   import { REASONS } from '../../internals/reasons.js';
-  import {
-    InternalBackdrop,
-    useFloatingParentNodeId,
-  } from '../../floating/index.js';
+  import { InternalBackdrop, useFloatingParentNodeId } from '../../floating/index.js';
   import { inertValue } from '../../utils/inertValue.js';
   import { createAnchoredPopupScrollLock } from '../../utils/popups/createAnchoredPopupScrollLock.svelte.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
@@ -17,10 +14,7 @@
   import { popupStateMapping } from '../../utils/popupStateMapping.js';
   import { useMenubarContext } from '../../menubar/MenubarContext.svelte.js';
   import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
-  import {
-    setMenuPositionerContext,
-    useMenuRootContext,
-  } from '../MenuContext.svelte.js';
+  import { setMenuPositionerContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import type { MenuPositionerProps, MenuPositionerState } from '../types.js';
 
   const DROPDOWN_COLLISION_AVOIDANCE = {
@@ -72,9 +66,7 @@
             : 'bottom'
           : 'bottom'),
   );
-  const align = $derived(
-    alignProp ?? (store.nested || menubar ? 'start' : 'center'),
-  );
+  const align = $derived(alignProp ?? (store.nested || menubar ? 'start' : 'center'));
   const collisionAvoidance = $derived(
     collisionAvoidanceProp ??
       (store.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
@@ -210,7 +202,11 @@
 </script>
 
 {#if showInternalBackdrop}
-  <InternalBackdrop bind:ref={internalBackdropEl} inert={inertValue(!store.open)} cutout={backdropCutout} />
+  <InternalBackdrop
+    bind:ref={internalBackdropEl}
+    inert={inertValue(!store.open)}
+    cutout={backdropCutout}
+  />
 {/if}
 <Render
   defaultTagName="div"

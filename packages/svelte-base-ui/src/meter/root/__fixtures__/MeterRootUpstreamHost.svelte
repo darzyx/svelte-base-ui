@@ -2,11 +2,7 @@
   import { Meter } from '../../index.js';
 
   interface Props {
-    scenario:
-      | 'aria-full'
-      | 'value-only'
-      | 'value-and-indicator'
-      | 'root-only';
+    scenario: 'aria-full' | 'value-only' | 'value-and-indicator' | 'root-only';
     value: number;
     min?: number;
     max?: number;

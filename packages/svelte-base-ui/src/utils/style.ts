@@ -5,7 +5,10 @@ import type { ClassValue } from 'svelte/elements';
  * and CSS custom properties (`--*`).
  */
 export type StyleProperties = Partial<
-  Record<Exclude<keyof CSSStyleDeclaration, 'length' | 'parentRule'>, string | number | null | undefined>
+  Record<
+    Exclude<keyof CSSStyleDeclaration, 'length' | 'parentRule'>,
+    string | number | null | undefined
+  >
 > & {
   [key: `--${string}`]: string | number | null | undefined;
   [key: string]: string | number | null | undefined;

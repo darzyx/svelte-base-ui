@@ -9,11 +9,21 @@ import TabsTestHost from '../tabs/__fixtures__/TabsTestHost.svelte';
 
 describe('Tier 1C & Tier 2 SSR rendering', () => {
   it('renders Checkbox, CheckboxGroup, Radio, RadioGroup, Toolbar, ToggleGroup, Toggle, Collapsible, Accordion, and Tabs on the server', () => {
-    expect(render(CheckboxTestHost, { props: { mode: 'parent' } }).body).toContain('role="checkbox"');
-    expect(render(RadioTestHost, { props: { defaultValue: 'apple' } }).body).toContain('role="radiogroup"');
-    expect(render(ToolbarTestHost, { props: { mode: 'toolbar' } }).body).toContain('role="toolbar"');
-    expect(render(CollapsibleTestHost, { props: { defaultOpen: true } }).body).toContain('Collapsible body');
-    expect(render(AccordionTestHost, { props: { defaultValue: ['one'] } }).body).toContain('Panel One');
+    expect(render(CheckboxTestHost, { props: { mode: 'parent' } }).body).toContain(
+      'role="checkbox"',
+    );
+    expect(render(RadioTestHost, { props: { defaultValue: 'apple' } }).body).toContain(
+      'role="radiogroup"',
+    );
+    expect(render(ToolbarTestHost, { props: { mode: 'toolbar' } }).body).toContain(
+      'role="toolbar"',
+    );
+    expect(render(CollapsibleTestHost, { props: { defaultOpen: true } }).body).toContain(
+      'Collapsible body',
+    );
+    expect(render(AccordionTestHost, { props: { defaultValue: ['one'] } }).body).toContain(
+      'Panel One',
+    );
     const tabsSsr = render(TabsTestHost, { props: { renderBeforeHydration: true } }).body;
     expect(tabsSsr).toContain('role="tablist"');
     expect(tabsSsr).toContain('<script>');

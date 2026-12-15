@@ -403,7 +403,10 @@ describe('<Select.Item />', () => {
 
     it('should not select a disabled item via drag-to-select', async () => {
       const handleValueChange = vi.fn();
-      render(SelectItemHost, { mode: 'quick-drag-disabled-value', onValueChange: handleValueChange });
+      render(SelectItemHost, {
+        mode: 'quick-drag-disabled-value',
+        onValueChange: handleValueChange,
+      });
 
       const trigger = screen.getByTestId('trigger');
       fireEvent.mouseDown(trigger);

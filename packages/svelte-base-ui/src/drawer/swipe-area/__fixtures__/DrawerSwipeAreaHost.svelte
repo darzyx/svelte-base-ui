@@ -187,7 +187,13 @@
         <Drawer.Viewport>
           <Drawer.Popup
             data-testid="popup"
-            style={{ position: 'fixed', bottom: '0px', left: '0px', width: '100%', height: '150px' }}
+            style={{
+              position: 'fixed',
+              bottom: '0px',
+              left: '0px',
+              width: '100%',
+              height: '150px',
+            }}
           >
             Drawer
           </Drawer.Popup>

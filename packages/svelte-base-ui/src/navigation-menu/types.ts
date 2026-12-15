@@ -44,8 +44,7 @@ export interface NavigationMenuRootProps<Value = any> extends Omit<
   value?: Value | null | undefined;
   defaultValue?: Value | null | undefined;
   onValueChange?:
-    | ((value: Value | null, eventDetails: NavigationMenuRootChangeEventDetails) => void)
-    | undefined;
+    ((value: Value | null, eventDetails: NavigationMenuRootChangeEventDetails) => void) | undefined;
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   delay?: number | undefined;
   closeDelay?: number | undefined;

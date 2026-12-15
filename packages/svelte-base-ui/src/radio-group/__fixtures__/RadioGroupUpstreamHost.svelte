@@ -469,7 +469,10 @@
   </Field.Root>
 {:else if scenario === 'field-root-revalidate-external'}
   <Field.Root validationMode="onChange" {validate} name="choices">
-    <RadioGroup value={externalVal} onValueChange={(nextValue) => (externalVal = nextValue as string)}>
+    <RadioGroup
+      value={externalVal}
+      onValueChange={(nextValue) => (externalVal = nextValue as string)}
+    >
       <Field.Item>
         <Radio.Root value="a" data-testid="radio" />
       </Field.Item>
@@ -581,7 +584,7 @@
           <Fieldset.Legend id={legendId}>Legend</Fieldset.Legend>
         {/key}
       {/if}
-      <RadioGroup {...(explicitLabel ? { 'aria-labelledby': 'explicit-label' } : {})}>
+      <RadioGroup {...explicitLabel ? { 'aria-labelledby': 'explicit-label' } : {}}>
         <Radio.Root value="a" />
       </RadioGroup>
     </Fieldset.Root>
@@ -681,7 +684,9 @@
         <Radio.Root value="b" data-testid="item-b" />
       </RadioGroup>
     </Field.Root>
-    <button type="button" onclick={() => (radioADisabled = !radioADisabled)}>Toggle disabled</button>
+    <button type="button" onclick={() => (radioADisabled = !radioADisabled)}>
+      Toggle disabled
+    </button>
     <button type="submit">Submit</button>
   </Form>
 {:else if scenario === 'form-exclude-initially-disabled'}

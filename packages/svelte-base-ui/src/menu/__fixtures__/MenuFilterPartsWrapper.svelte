@@ -8,14 +8,7 @@
     withInput = true,
     children,
   }: {
-    mode?:
-      | 'root'
-      | 'popup'
-      | 'list'
-      | 'positioner'
-      | 'portal'
-      | 'radio-group'
-      | 'submenu-root';
+    mode?: 'root' | 'popup' | 'list' | 'positioner' | 'portal' | 'radio-group' | 'submenu-root';
     defaultValue?: string;
     withInput?: boolean;
     children?: Snippet;

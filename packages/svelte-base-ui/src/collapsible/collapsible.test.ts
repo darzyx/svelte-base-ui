@@ -34,7 +34,10 @@ describe('<Collapsible />', () => {
     expect(queryByTestId('panel')).toBeNull();
 
     await fireEvent.click(trigger);
-    expect(onOpenChange).toHaveBeenCalledWith(true, expect.objectContaining({ reason: 'trigger-press' }));
+    expect(onOpenChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'trigger-press' }),
+    );
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('data-panel-open', '');
     const panel = getByTestId('panel');

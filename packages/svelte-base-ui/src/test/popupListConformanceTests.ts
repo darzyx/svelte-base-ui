@@ -679,9 +679,7 @@ export function describePopupListConformance(config: PopupListConformanceConfig)
 
         await waitForClosed();
         await waitFor(() => {
-          expect(
-            screen.getByTestId(focusModel === 'virtual' ? 'before' : 'trigger'),
-          ).toHaveFocus();
+          expect(screen.getByTestId(focusModel === 'virtual' ? 'before' : 'trigger')).toHaveFocus();
         });
         expect(onItemClick).not.toHaveBeenCalled();
         expect(onValueChange).not.toHaveBeenCalled();

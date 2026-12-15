@@ -260,36 +260,33 @@ describe('<ToggleGroup /> (browser)', () => {
   });
 
   describe('prop: onValueChange', () => {
-    it.each([{ key: 'Enter' }, { key: ' ' }])(
-      'fires when the $key is pressed',
-      async ({ key }) => {
-        const onValueChange = vi.fn();
+    it.each([{ key: 'Enter' }, { key: ' ' }])('fires when the $key is pressed', async ({ key }) => {
+      const onValueChange = vi.fn();
 
-        const screen = await render(ToggleGroupUpstreamHost, {
-          scenario: 'basic-two',
-          onValueChange,
-        });
+      const screen = await render(ToggleGroupUpstreamHost, {
+        scenario: 'basic-two',
+        onValueChange,
+      });
 
-        const [button1, button2] = screen.getByRole('button').all();
+      const [button1, button2] = screen.getByRole('button').all();
 
-        expect(onValueChange.mock.calls.length).toBe(0);
+      expect(onValueChange.mock.calls.length).toBe(0);
 
-        (button1.element() as HTMLElement).focus();
-        flushSync();
+      (button1.element() as HTMLElement).focus();
+      flushSync();
 
-        await userEvent.keyboard(key === ' ' ? ' ' : `{${key}}`);
+      await userEvent.keyboard(key === ' ' ? ' ' : `{${key}}`);
 
-        expect(onValueChange.mock.calls.length).toBe(1);
-        expect(onValueChange.mock.calls[0][0]).toEqual(['one']);
+      expect(onValueChange.mock.calls.length).toBe(1);
+      expect(onValueChange.mock.calls[0][0]).toEqual(['one']);
 
-        (button2.element() as HTMLElement).focus();
-        flushSync();
+      (button2.element() as HTMLElement).focus();
+      flushSync();
 
-        await userEvent.keyboard(key === ' ' ? ' ' : `{${key}}`);
+      await userEvent.keyboard(key === ' ' ? ' ' : `{${key}}`);
 
-        expect(onValueChange.mock.calls.length).toBe(2);
-        expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
-      },
-    );
+      expect(onValueChange.mock.calls.length).toBe(2);
+      expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
+    });
   });
 });

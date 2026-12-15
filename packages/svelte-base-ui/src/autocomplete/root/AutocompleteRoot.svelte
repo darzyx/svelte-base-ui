@@ -70,7 +70,11 @@
     eventDetails: BaseUIChangeEventDetails<AutocompleteRootChangeEventReason>,
   ): void {
     onValueChange?.(nextValue, eventDetails);
-    if (submitOnItemClick && eventDetails.reason === REASONS.itemPress && !eventDetails.isCanceled) {
+    if (
+      submitOnItemClick &&
+      eventDetails.reason === REASONS.itemPress &&
+      !eventDetails.isCanceled
+    ) {
       pendingItemPressSubmitValue = nextValue;
     }
   }

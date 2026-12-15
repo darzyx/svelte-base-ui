@@ -280,11 +280,7 @@
     </Drawer.Root>
   </div>
 {:else if mode === 'canceled-snap-change'}
-  <Drawer.Root
-    defaultSnapPoint="300px"
-    {onSnapPointChange}
-    snapPoints={['100px', '300px']}
-  >
+  <Drawer.Root defaultSnapPoint="300px" {onSnapPointChange} snapPoints={['100px', '300px']}>
     <DrawerRootProbes mode="context-controls" />
   </Drawer.Root>
 {:else if mode === 'nested-progress'}
@@ -334,11 +330,7 @@
     </Drawer.Portal>
   </Drawer.Root>
 {:else if mode === 'controlled-always-open'}
-  <Drawer.Root
-    bind:open={() => true, () => {}}
-    {onOpenChange}
-    swipeDirection="down"
-  >
+  <Drawer.Root bind:open={() => true, () => {}} {onOpenChange} swipeDirection="down">
     <Drawer.Portal>
       <Drawer.Backdrop data-testid="backdrop" />
       <Drawer.Viewport data-testid="viewport" style={{ height: '300px' }}>
@@ -413,13 +405,7 @@
 {:else if mode === 'snap-sequential-skip'}
   <div>
     <div data-testid="active-snap">{String(snapPoint)}</div>
-    <Drawer.Root
-      open
-      {snapPoints}
-      bind:snapPoint
-      swipeDirection="down"
-      snapToSequentialPoints
-    >
+    <Drawer.Root open {snapPoints} bind:snapPoint swipeDirection="down" snapToSequentialPoints>
       <Drawer.Portal>
         <Drawer.Viewport data-testid="viewport" style={{ height: '600px' }}>
           <Drawer.Popup data-testid="popup" style={{ height: '600px' }}>Drawer</Drawer.Popup>

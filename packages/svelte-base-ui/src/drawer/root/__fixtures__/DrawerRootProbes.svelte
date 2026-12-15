@@ -1,8 +1,11 @@
 <script lang="ts">
   import { useDrawerRootContext } from '../../DrawerContext.svelte.js';
 
-  let { mode }: { mode: 'active-snap' | 'context-controls' | 'progress-probe' | 'progress-controls' | 'missing' } =
-    $props();
+  let {
+    mode,
+  }: {
+    mode: 'active-snap' | 'context-controls' | 'progress-probe' | 'progress-controls' | 'missing';
+  } = $props();
 
   const ctx = useDrawerRootContext();
   let progress = $state(ctx.nestedSwipeProgressStore.getSnapshot());

@@ -174,10 +174,7 @@ describe('Combobox.createItems', () => {
 
       const makeItems = (searchResults: Employee[]) =>
         Combobox.createItems(
-          [
-            selectedEmployee,
-            ...searchResults.filter((e) => e.id !== selectedEmployee.id),
-          ],
+          [selectedEmployee, ...searchResults.filter((e) => e.id !== selectedEmployee.id)],
           { getValue: (e) => e.id, getLabel: (e) => e.name },
         );
 
@@ -540,8 +537,7 @@ describe('Combobox.createItems', () => {
         items,
         filteredItems: [users[0]!],
         defaultValue: 'BOB',
-        isItemEqualToValue: (item: string, val: string) =>
-          item.toLowerCase() === val.toLowerCase(),
+        isItemEqualToValue: (item: string, val: string) => item.toLowerCase() === val.toLowerCase(),
         defaultOpen: true,
       });
 
@@ -885,8 +881,7 @@ describe('Combobox.createItems', () => {
         items,
         filteredItems: [users[1]!],
         defaultValue: 'BOB',
-        isItemEqualToValue: (item: string, val: string) =>
-          item.toLowerCase() === val.toLowerCase(),
+        isItemEqualToValue: (item: string, val: string) => item.toLowerCase() === val.toLowerCase(),
         defaultOpen: true,
       });
 
@@ -1384,7 +1379,10 @@ describe('Combobox.createItems', () => {
       await user.click(screen.getByTestId('input'));
 
       expect(await screen.findAllByRole('option')).toHaveLength(3);
-      expect(screen.getByRole('option', { name: 'Carol' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('option', { name: 'Carol' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
 
     it('resets an initially empty external result when opening a grouped selection', async () => {
@@ -1396,7 +1394,10 @@ describe('Combobox.createItems', () => {
       await user.click(screen.getByTestId('input'));
 
       expect(await screen.findAllByRole('option')).toHaveLength(3);
-      expect(screen.getByRole('option', { name: 'Carol' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('option', { name: 'Carol' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
 
     it('only applies accessors to group items', async () => {

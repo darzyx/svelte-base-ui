@@ -16,6 +16,7 @@ Coordinates labeling, descriptions, validation state, and error messages for for
 ```
 
 ## Parts
+
 - `Field.Root` (`<div>`): `name`, `disabled`, `validate`, `validationMode`, `validationDebounceTime`, `invalid`, `dirty`, `touched`, imperative `validate()` via `bind:this`
 - `Field.Label` (`<label>` or `<div>` with `nativeLabel={false}`)
 - `Field.Control` (`<input>`): `bind:value`, `defaultValue`, `onValueChange`
@@ -25,4 +26,5 @@ Coordinates labeling, descriptions, validation state, and error messages for for
 - `Field.Item`: nested `LabelableProvider` for grouped controls
 
 ## Data Attributes
+
 `data-valid`, `data-invalid`, `data-touched`, `data-dirty`, `data-filled`, `data-focused`, `data-disabled`

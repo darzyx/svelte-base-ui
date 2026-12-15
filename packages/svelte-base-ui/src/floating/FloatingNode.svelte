@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import {
-    setFloatingNodeContext,
-    useFloatingParentNodeId,
-  } from './FloatingTreeContext.svelte.js';
+  import { setFloatingNodeContext, useFloatingParentNodeId } from './FloatingTreeContext.svelte.js';
 
   interface Props {
     id: string | undefined;

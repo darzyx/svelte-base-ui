@@ -50,12 +50,7 @@
         {/snippet}
       </Field.Label>
     {/if}
-    <Input
-      required
-      pattern={'.{4,}'}
-      aria-describedby={userDescribedBy}
-      data-testid="pw-input"
-    />
+    <Input required pattern={'.{4,}'} aria-describedby={userDescribedBy} data-testid="pw-input" />
     <Field.Description data-testid="pw-desc">At least 4 chars</Field.Description>
     <Field.Error match={forceError ? true : undefined} data-testid="pw-err" />
     <Field.Validity>
@@ -67,7 +62,12 @@
     </Field.Validity>
   </Field.Root>
 
-  <Field.Root name="confirm" validate={validateConfirm} {validationMode} data-testid="confirm-field">
+  <Field.Root
+    name="confirm"
+    validate={validateConfirm}
+    {validationMode}
+    data-testid="confirm-field"
+  >
     <Field.Label data-testid="confirm-label">Confirm</Field.Label>
     <Input required data-testid="confirm-input" />
     <Field.Error data-testid="confirm-err" />

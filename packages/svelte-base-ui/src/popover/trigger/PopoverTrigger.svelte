@@ -76,7 +76,12 @@
   const hasFocusGuards = $derived(isActiveTrigger && !store.focusManagerModal);
 
   // Register trigger element + payload with the active store (migrates automatically when handle attaches)
-  let registeredEntry: { store: PopoverStore<Payload>; id: string; el: HTMLElement; cleanup: () => void } | null = null;
+  let registeredEntry: {
+    store: PopoverStore<Payload>;
+    id: string;
+    el: HTMLElement;
+    cleanup: () => void;
+  } | null = null;
 
   function syncTriggerRegistration(
     nextStore: PopoverStore<Payload>,

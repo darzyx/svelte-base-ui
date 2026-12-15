@@ -2,10 +2,7 @@
   import { FloatingPortal } from '../../floating/index.js';
   import { Render } from '../../use-render/index.js';
   import { setPopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
-  import {
-    setComboboxPortalContext,
-    useComboboxRootContext,
-  } from '../ComboboxContext.svelte.js';
+  import { setComboboxPortalContext, useComboboxRootContext } from '../ComboboxContext.svelte.js';
   import type { ComboboxPortalProps } from '../types.js';
 
   let {

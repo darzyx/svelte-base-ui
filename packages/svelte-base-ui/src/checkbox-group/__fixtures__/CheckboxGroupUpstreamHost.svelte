@@ -748,7 +748,11 @@
   <Form {onFormSubmit}>
     <Field.Root name="group">
       <CheckboxGroup defaultValue={[]}>
-        <Checkbox.Root value="checkbox" form={externalOwner ? 'external-form' : undefined} required />
+        <Checkbox.Root
+          value="checkbox"
+          form={externalOwner ? 'external-form' : undefined}
+          required
+        />
       </CheckboxGroup>
     </Field.Root>
     <button type="button" onclick={() => (externalOwner = true)}>Move</button>

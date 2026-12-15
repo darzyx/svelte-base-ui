@@ -432,40 +432,47 @@ describe('<Tabs.Root /> (browser)', () => {
         { modifierKey: 'Control', prop: 'ctrlKey' },
         { modifierKey: 'Alt', prop: 'altKey' },
         { modifierKey: 'Meta', prop: 'metaKey' },
-      ])(
-        'does not move focus when modifier key: $modifierKey is pressed',
-        async ({ prop }) => {
-          const handleChange = vi.fn();
-          const handleKeyDown = vi.fn();
-          await render(TabsRootUpstreamHost, {
-            direction,
-            orientation,
-            hasControlledValue: true,
-            value: 0,
-            onValueChange: handleChange,
-            onKeyDown: handleKeyDown,
-            tabs: [{ value: 0 }, { value: 1 }, { value: 2 }],
-          });
-          await Promise.resolve();
+      ])('does not move focus when modifier key: $modifierKey is pressed', async ({ prop }) => {
+        const handleChange = vi.fn();
+        const handleKeyDown = vi.fn();
+        await render(TabsRootUpstreamHost, {
+          direction,
+          orientation,
+          hasControlledValue: true,
+          value: 0,
+          onValueChange: handleChange,
+          onKeyDown: handleKeyDown,
+          tabs: [{ value: 0 }, { value: 1 }, { value: 2 }],
+        });
+        await Promise.resolve();
 
-          const [firstTab] = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
-          firstTab.focus();
-          expect(document.activeElement).toBe(firstTab);
+        const [firstTab] = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+        firstTab.focus();
+        expect(document.activeElement).toBe(firstTab);
 
-          firstTab.dispatchEvent(
-            new KeyboardEvent('keydown', { key: nextItemKey, [prop]: true, bubbles: true, cancelable: true }),
-          );
-          expect(document.activeElement).toBe(firstTab);
-          expect(handleChange.mock.calls.length).toBe(0);
+        firstTab.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: nextItemKey,
+            [prop]: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        expect(document.activeElement).toBe(firstTab);
+        expect(handleChange.mock.calls.length).toBe(0);
 
-          firstTab.dispatchEvent(
-            new KeyboardEvent('keydown', { key: previousItemKey, [prop]: true, bubbles: true, cancelable: true }),
-          );
-          expect(document.activeElement).toBe(firstTab);
-          expect(handleChange.mock.calls.length).toBe(0);
-          expect(handleKeyDown.mock.calls.length).toBe(2);
-        },
-      );
+        firstTab.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: previousItemKey,
+            [prop]: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        expect(document.activeElement).toBe(firstTab);
+        expect(handleChange.mock.calls.length).toBe(0);
+        expect(handleKeyDown.mock.calls.length).toBe(2);
+      });
     });
   });
 
@@ -639,7 +646,9 @@ describe('<Tabs.Root /> (browser)', () => {
 
       const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
       await expect.poll(() => tabs[1].getAttribute('aria-selected')).toBe('true');
-      await expect.element(screen.getByTestId('root')).toHaveAttribute('data-activation-direction', 'none');
+      await expect
+        .element(screen.getByTestId('root'))
+        .toHaveAttribute('data-activation-direction', 'none');
     });
 
     it('resets `data-activation-direction` when the selection is cleared and restored', async () => {

@@ -31,7 +31,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           variant: 'content-bottom-input',
           open: true,
           modal: false,
-          scrollStyle: 'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
+          scrollStyle:
+            'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
         },
       });
       flushSync();
@@ -166,7 +167,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           variant: 'content-shadow-host',
           open: true,
           modal: false,
-          scrollStyle: 'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
+          scrollStyle:
+            'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
         },
       });
       flushSync();
@@ -517,7 +519,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           variant: 'content-bottom-input',
           open: true,
           modal: false,
-          scrollStyle: 'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
+          scrollStyle:
+            'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
         },
       });
       flushSync();
@@ -565,7 +568,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         variant: 'content-bottom-input',
         open: false,
         modal: false,
-        scrollStyle: 'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
+        scrollStyle:
+          'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
       });
       flushSync();
       await flushMicrotasks();
@@ -596,7 +600,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
         });
         flushSync();
         await flushMicrotasks();
-      await flushMicrotasks();
+        await flushMicrotasks();
 
         const viewport = getTestId('viewport');
         const scroll = getTestId('scroll');
@@ -1705,7 +1709,8 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
           variant: 'content-bottom-input',
           open: true,
           modal: false,
-          scrollStyle: 'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
+          scrollStyle:
+            'height: 420px; overflow-y: auto; overflow-anchor: auto; padding-bottom: 20px;',
         },
       });
       flushSync();

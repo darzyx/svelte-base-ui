@@ -42,7 +42,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
   it('handles focus and positioner height', async () => {
     const screen = await render(NavMenuTriggerHost, { scenario: 'focus-and-height' });
 
-    const overviewButton = screen.getByRole('button', { name: 'Overview' }).element() as HTMLElement;
+    const overviewButton = screen
+      .getByRole('button', { name: 'Overview' })
+      .element() as HTMLElement;
     overviewButton.focus();
 
     await browserUserEvent.keyboard('{ArrowDown}');
@@ -52,7 +54,10 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
     const positioner = document.querySelector('[data-testid="positioner"]') as HTMLElement;
     await expect
       .poll(() => {
-        const h = parseInt(getComputedStyle(positioner).getPropertyValue('--positioner-height'), 10);
+        const h = parseInt(
+          getComputedStyle(positioner).getPropertyValue('--positioner-height'),
+          10,
+        );
         return h > 0 && h < 30;
       })
       .toBe(true);
@@ -81,7 +86,10 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     await expect
       .poll(() => {
-        const h = parseInt(getComputedStyle(positioner).getPropertyValue('--positioner-height'), 10);
+        const h = parseInt(
+          getComputedStyle(positioner).getPropertyValue('--positioner-height'),
+          10,
+        );
         return Math.abs(h - singleRowHeight * 2) <= 2;
       })
       .toBe(true);
@@ -104,7 +112,10 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
     await tick();
     await expect
       .poll(() => {
-        const h = parseInt(getComputedStyle(positioner).getPropertyValue('--positioner-height'), 10);
+        const h = parseInt(
+          getComputedStyle(positioner).getPropertyValue('--positioner-height'),
+          10,
+        );
         return Math.abs(h - singleRowHeight) <= 2;
       })
       .toBe(true);
@@ -191,18 +202,14 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
         >,
       );
 
-    await expect
-      .poll(() => positioner.style.getPropertyValue('--positioner-width'))
-      .toBe('700px');
+    await expect.poll(() => positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
 
     const callsBeforeSolutionsHover = setPropertySpy.mock.calls.length;
 
     await user.hover(solutionsBtn);
     await expect.element(screen.getByText('Solutions panel')).toBeVisible();
 
-    await expect
-      .poll(() => getWidthCallsSince(callsBeforeSolutionsHover))
-      .toContain('500px');
+    await expect.poll(() => getWidthCallsSince(callsBeforeSolutionsHover)).toContain('500px');
 
     await expect
       .poll(() => popupRoot.style.getPropertyValue('--popup-width'), { timeout: 3000 })
@@ -235,9 +242,7 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
         >,
       );
 
-    await expect
-      .poll(() => positioner.style.getPropertyValue('--positioner-width'))
-      .toBe('700px');
+    await expect.poll(() => positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
 
     let popupWidth = 700;
     let popupHeight = 420;
@@ -256,7 +261,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     popupWidth = 760;
     popupHeight = 460;
-    await user.click(screen.getByRole('button', { name: 'Expand Product' }).element() as HTMLElement);
+    await user.click(
+      screen.getByRole('button', { name: 'Expand Product' }).element() as HTMLElement,
+    );
 
     await expect
       .poll(() =>
@@ -277,12 +284,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
       .poll(() => getPositionerWidthCallsSince(callsBeforeSolutionsHover))
       .toContain('500px');
 
-    await expect
-      .poll(() => positioner.style.getPropertyValue('--positioner-width'))
-      .toBe('500px');
+    await expect.poll(() => positioner.style.getPropertyValue('--positioner-width')).toBe('500px');
 
-    const positionerWidthCallsAfterSwitch =
-      getPositionerWidthCallsSince(callsBeforeSolutionsHover);
+    const positionerWidthCallsAfterSwitch = getPositionerWidthCallsSince(callsBeforeSolutionsHover);
     const solutionsWidthIndex = positionerWidthCallsAfterSwitch.indexOf('500px');
     expect(positionerWidthCallsAfterSwitch.slice(solutionsWidthIndex + 1)).not.toContain('760px');
 
@@ -347,7 +351,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     // Wait for Floating UI to finish positioning the popup to the right of the trigger
     await expect
-      .poll(() => positionerEl.getBoundingClientRect().left > triggerEl.getBoundingClientRect().right)
+      .poll(
+        () => positionerEl.getBoundingClientRect().left > triggerEl.getBoundingClientRect().right,
+      )
       .toBe(true);
 
     const triggerBox = triggerEl.getBoundingClientRect();

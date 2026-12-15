@@ -7,10 +7,7 @@
   import { Menu, createMenuHandle } from '../index.js';
   import MicrotaskItems from './MicrotaskItems.svelte';
   import type { Orientation } from '../../types/index.js';
-  import type {
-    MenuRootChangeEventDetails,
-    MenuRootHighlightEventDetails,
-  } from '../types.js';
+  import type { MenuRootChangeEventDetails, MenuRootHighlightEventDetails } from '../types.js';
 
   let {
     scenario = 'standard',
@@ -176,7 +173,7 @@
     <Menu.Portal>
       <Menu.Positioner>
         <Menu.Popup>
-          <Menu.SubmenuRoot defaultOpen {...({ modal: false } as any)}>
+          <Menu.SubmenuRoot defaultOpen {...{ modal: false } as any}>
             <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
             <Menu.Portal>
               <Menu.Positioner>
@@ -223,11 +220,7 @@
               <Menu.Item data-testid="item-1" onclick={onItemClick}>Item 1</Menu.Item>
               <Menu.Item data-testid="item-2">Item 2</Menu.Item>
               <Menu.Item data-testid="item-3" disabled>Item 3</Menu.Item>
-              <Menu.SubmenuRoot
-                {orientation}
-                {closeParentOnEsc}
-                onOpenChange={onSubmenuOpenChange}
-              >
+              <Menu.SubmenuRoot {orientation} {closeParentOnEsc} onOpenChange={onSubmenuOpenChange}>
                 <Menu.SubmenuTrigger
                   data-testid="submenu-trigger"
                   openOnHover={submenuOpenOnHover}
@@ -791,10 +784,14 @@
               {#snippet render(itemProps)}
                 <Dialog.Trigger nativeButton={false}>
                   {#snippet render(triggerProps)}
-                    <div {...triggerProps} {...itemProps} onclick={(e) => {
-                      (triggerProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
-                      (itemProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
-                    }}>
+                    <div
+                      {...triggerProps}
+                      {...itemProps}
+                      onclick={(e) => {
+                        (triggerProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
+                        (itemProps.onclick as ((ev: MouseEvent) => void) | undefined)?.(e);
+                      }}
+                    >
                       Open Dialog
                     </div>
                   {/snippet}

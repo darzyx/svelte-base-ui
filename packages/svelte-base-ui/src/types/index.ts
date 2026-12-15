@@ -1,9 +1,5 @@
 import type { Snippet } from 'svelte';
-import type {
-  ClassValue,
-  SvelteHTMLElements,
-  HTMLAttributes,
-} from 'svelte/elements';
+import type { ClassValue, SvelteHTMLElements, HTMLAttributes } from 'svelte/elements';
 import type {
   BaseUIChangeEventDetails,
   BaseUIGenericEventDetails,
@@ -61,7 +57,8 @@ type TagSpecificProps<Tag extends ElementTagName> = Pick<
   SvelteHTMLElements[Tag],
   Exclude<
     keyof SvelteHTMLElements[Tag],
-    keyof HTMLAttributes<any> | (Tag extends 'button' | 'fieldset' ? 'disabled' | 'value' | 'name' | 'form' : never)
+    | keyof HTMLAttributes<any>
+    | (Tag extends 'button' | 'fieldset' ? 'disabled' | 'value' | 'name' | 'form' : never)
   >
 >;
 

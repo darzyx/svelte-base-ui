@@ -28,9 +28,7 @@
     <NavigationMenu.Item value="guides">
       <NavigationMenu.Trigger data-testid="nm-t-guides">Guides</NavigationMenu.Trigger>
       <NavigationMenu.Content data-testid="nm-c-guides">
-        <NavigationMenu.Link href="#guide" data-testid="nm-link-guide">
-          Guide
-        </NavigationMenu.Link>
+        <NavigationMenu.Link href="#guide" data-testid="nm-link-guide">Guide</NavigationMenu.Link>
       </NavigationMenu.Content>
     </NavigationMenu.Item>
   </NavigationMenu.List>

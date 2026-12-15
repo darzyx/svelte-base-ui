@@ -19,7 +19,9 @@ export function isElementVisible(
   if (styles.visibility === 'hidden' || styles.visibility === 'collapse') {
     return false;
   }
-  if (typeof (element as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function') {
+  if (
+    typeof (element as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function'
+  ) {
     return (element as Element & { checkVisibility: () => boolean }).checkVisibility();
   }
   return styles.display !== 'none' && styles.display !== 'contents';

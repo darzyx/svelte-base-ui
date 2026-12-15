@@ -77,7 +77,9 @@
         <Combobox.Popup data-testid="popup">
           <Combobox.List>
             {#snippet item(val)}
-              <Combobox.Item value={val} data-testid={`opt-${val.value}`}>{val.label}</Combobox.Item>
+              <Combobox.Item value={val} data-testid={`opt-${val.value}`}>
+                {val.label}
+              </Combobox.Item>
             {/snippet}
           </Combobox.List>
         </Combobox.Popup>
@@ -85,10 +87,7 @@
     </Combobox.Portal>
   </Combobox.Root>
 {:else if mode === 'locked-value'}
-  <Combobox.Root
-    {items}
-    bind:value={() => lockedVal, () => {}}
-  >
+  <Combobox.Root {items} bind:value={() => lockedVal, () => {}}>
     <Combobox.Input data-testid="input" />
     <Combobox.Portal>
       <Combobox.Positioner>
@@ -145,7 +144,9 @@
           <Autocomplete.Popup data-testid="ac-popup">
             <Autocomplete.List>
               {#snippet item(val)}
-                <Autocomplete.Item value={val} data-testid={`ac-opt-${val}`}>{val}</Autocomplete.Item>
+                <Autocomplete.Item value={val} data-testid={`ac-opt-${val}`}>
+                  {val}
+                </Autocomplete.Item>
               {/snippet}
             </Autocomplete.List>
           </Autocomplete.Popup>

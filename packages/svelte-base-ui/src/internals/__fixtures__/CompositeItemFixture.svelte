@@ -27,7 +27,7 @@
     data-testid={testId}
     data-disabled=""
     aria-disabled="true"
-    {...(item.getProps() as Record<string, any>)}
+    {...item.getProps() as Record<string, any>}
     style={hidden ? 'display: none;' : undefined}
   >
     {text}
@@ -37,7 +37,7 @@
     data-testid={testId}
     data-composite-item-active={active ? '' : undefined}
     aria-disabled={ariaDisabled ? 'true' : undefined}
-    {...(item.getProps() as Record<string, any>)}
+    {...item.getProps() as Record<string, any>}
     style={hidden ? 'display: none;' : undefined}
   >
     {text}

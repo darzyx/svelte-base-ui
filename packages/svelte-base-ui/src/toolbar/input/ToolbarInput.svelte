@@ -4,11 +4,7 @@
   import { getFocusableWhenDisabledProps } from '../../internals/use-button/index.js';
   import { useToolbarRootContext } from '../root/ToolbarRootContext.svelte.js';
   import { useToolbarGroupContext } from '../group/ToolbarGroupContext.svelte.js';
-  import type {
-    ToolbarInputProps,
-    ToolbarInputState,
-    ToolbarRootItemMetadata,
-  } from '../types.js';
+  import type { ToolbarInputProps, ToolbarInputState, ToolbarRootItemMetadata } from '../types.js';
 
   let {
     disabled: disabledProp = false,

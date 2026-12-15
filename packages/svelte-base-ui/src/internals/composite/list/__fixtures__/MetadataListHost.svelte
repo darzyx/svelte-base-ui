@@ -1,9 +1,5 @@
 <script lang="ts">
-  import {
-    CompositeList,
-    type CompositeListRefObject,
-    type CompositeMetadata,
-  } from '../index.js';
+  import { CompositeList, type CompositeListRefObject, type CompositeMetadata } from '../index.js';
   import MetadataItem from './MetadataItem.svelte';
 
   interface Props {
