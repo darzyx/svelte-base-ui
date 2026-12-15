@@ -10,5 +10,6 @@ coverage/
 *.log
 .DS_Store
 packages/svelte-base-ui/docs/
+packages/svelte-base-ui/CHANGELOG.md
 packages/svelte-base-ui/LICENSE
 packages/svelte-base-ui/README.md

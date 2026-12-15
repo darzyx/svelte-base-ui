@@ -1,6 +1,6 @@
 {
   "name": "svelte-base-ui",
-  "version": "0.0.1",
+  "version": "1.0.0-rc.1",
   "description": "Unstyled, accessible Svelte 5 UI components — an idiomatic Svelte 5 port of MUI Base UI.",
   "license": "MIT",
   "type": "module",
@@ -27,6 +27,7 @@
   "files": [
     "dist",
     "docs",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md"
   ],

@@ -27,7 +27,7 @@ if (fs.existsSync(srcDocs)) {
   copyDir(srcDocs, destDocs);
 }
 
-// Copy LICENSE and README into package root for publishing
+// Copy LICENSE, README, and CHANGELOG into package root for publishing
 fs.copyFileSync(
   path.join(repoRoot, 'LICENSE'),
   path.join(repoRoot, 'packages', 'svelte-base-ui', 'LICENSE'),
@@ -35,6 +35,10 @@ fs.copyFileSync(
 fs.copyFileSync(
   path.join(repoRoot, 'README.md'),
   path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'),
+);
+fs.copyFileSync(
+  path.join(repoRoot, 'CHANGELOG.md'),
+  path.join(repoRoot, 'packages', 'svelte-base-ui', 'CHANGELOG.md'),
 );
 
 // Strip test harnesses, co-located test files, and __fixtures__ from dist/ before publishing

@@ -1,5 +1,8 @@
 # svelte-base-ui
 
+[![CI](https://github.com/darzyx/svelte-base-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/darzyx/svelte-base-ui/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
 An unstyled, accessible Svelte 5 component library—an independent, idiomatic Svelte 5 port of [MUI Base UI](https://github.com/mui/base-ui).
 
 > **Disclaimer & Attribution:** `svelte-base-ui` is an unofficial, community-maintained derivative work of [MUI Base UI](https://base-ui.com) (`mui/base-ui@v1.9.0`), licensed under the [MIT License](./LICENSE). It is not affiliated with or endorsed by MUI. Full credit goes to the MUI Base UI team and contributors for the original design, accessibility research, cross-browser workarounds, and test suite.
