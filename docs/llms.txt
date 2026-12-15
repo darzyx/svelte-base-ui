@@ -1,6 +1,6 @@
 # svelte-base-ui
 
-> Unstyled, accessible Svelte 5 UI component library — an idiomatic Svelte 5 port of MUI Base UI (v1.9.0).
+> Unstyled, accessible UI components for Svelte 5, ported from Base UI v1.9.0.
 
 ## Overview
 - [Quick Start](./overview/quick-start.md)
