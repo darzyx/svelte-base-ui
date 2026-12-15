@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.0-rc.1] - 2026-12-15
 
-Initial release candidate achieving full behavioral, accessibility, TypeScript, and test parity with [`mui/base-ui@v1.9.0`](https://github.com/mui/base-ui/releases/tag/v1.9.0) (`ad7ecda5296b0295b41a51ecb01fce6204acd099`), built natively for Svelte 5 (`>= 5.40.0`).
+Initial release candidate achieving full behavioral, accessibility, TypeScript, and test parity with [`mui/base-ui@v1.9.0`](https://github.com/mui/base-ui/releases/tag/v1.9.0) (`ad7ecda5296b0295b41a51ecb01fce6204acd099`), built natively for Svelte 5 (`>= 5.58.0`).
 
 ### Added
 

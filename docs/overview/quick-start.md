@@ -1,6 +1,6 @@
 # Quick Start
 
-Install `svelte-base-ui` in any Svelte 5 (`>= 5.40.0`) or SvelteKit project:
+Install `svelte-base-ui` in any Svelte 5 (`>= 5.58.0`) or SvelteKit project:
 
 ```bash
 pnpm add svelte-base-ui

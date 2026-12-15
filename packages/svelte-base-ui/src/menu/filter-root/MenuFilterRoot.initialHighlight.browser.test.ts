@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import MenuFilterBatchCHost from '../__fixtures__/MenuFilterBatchCHost.svelte';
 
 async function waitSingleFrame() {
@@ -19,8 +20,9 @@ function pressLikeIOSVoiceOver(element: HTMLElement) {
 }
 
 describe('filterable menu initial highlight (browser)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+    await userEvent.hover(document.body, { force: true, position: { x: 0, y: 0 } });
   });
 
   afterEach(() => {

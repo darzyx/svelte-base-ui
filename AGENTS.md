@@ -27,7 +27,7 @@ Build a production-ready Svelte 5 library that users can adopt immediately—mat
 
 ## Svelte 5 Engineering Standards
 
-- **Modern Svelte 5 only (`svelte >= 5.40.0`).** Use runes (`$state`, `$state.raw`, `$derived`, `$effect`, `$props`, `$bindable`), `$props.id()`, snippets (`Snippet`, `{@render}`), attachments (`{@attach}`, `createAttachmentKey()`), and typed `createContext`. Never use Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`, or `use:` actions where `{@attach}` applies).
+- **Modern Svelte 5 only (`svelte >= 5.58.0`).** Use runes (`$state`, `$state.raw`, `$derived`, `$effect`, `$props`, `$bindable`), `$props.id()`, snippets (`Snippet`, `{@render}`), attachments (`{@attach}`, `createAttachmentKey()`), and typed `createContext`. Never use Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`, or `use:` actions where `{@attach}` applies).
 - **IDs & SSR/Hydration.** Use `$props.id()` exclusively for generated IDs (never module-level counters). Never touch `window`, `document`, `Element`, or observers during module evaluation or SSR. Port `PrehydrationScript` cleanly for SSR flash prevention (`Tabs.Indicator`, `Slider.Thumb`) with `CSPProvider` nonce support and client stubbing.
 - **Polymorphic rendering & `nativeButton`.** Every DOM-rendering part supports:
   - `render?: Snippet<[props: Record<string, any>, state: State]>`

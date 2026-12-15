@@ -16,7 +16,7 @@ An unstyled, accessible Svelte 5 component library—an independent, idiomatic S
 
 ## Requirements
 
-- Svelte `>= 5.40.0`
+- Svelte `>= 5.58.0`
 
 ## Installation
 

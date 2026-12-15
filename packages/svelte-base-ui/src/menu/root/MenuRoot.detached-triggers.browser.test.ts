@@ -73,9 +73,9 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
     }
 
     it('does not apply the trigger-change instant to a hover close after switching triggers', async () => {
-      const { popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await userEvent.hover(document.body, { force: true, position: { x: 1, y: 1 } });
+      await userEvent.unhover(trigger2, { force: true });
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -121,7 +121,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       await waitMs(100);
 
       await userEvent.hover(trigger2, { force: true });
-      await userEvent.unhover(trigger2);
+      await userEvent.unhover(trigger2, { force: true });
 
       await waitFor(
         () => {
@@ -136,7 +136,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
     });
 
     it('does not restore the trigger-change instant after a hover close has started', async () => {
-      const { popup } = await renderHoverDetachedTriggers({
+      const { trigger2, popup } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
       });
 
@@ -146,7 +146,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
         .toBeGreaterThan(0);
       const switchAnimations = positioner.getAnimations();
 
-      await userEvent.hover(document.body, { force: true, position: { x: 1, y: 1 } });
+      await userEvent.unhover(trigger2, { force: true });
       await expect.poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 }).toBe(true);
 
       await Promise.all(switchAnimations.map((animation) => animation.finished));
