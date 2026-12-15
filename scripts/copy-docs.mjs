@@ -32,10 +32,14 @@ fs.copyFileSync(
   path.join(repoRoot, 'LICENSE'),
   path.join(repoRoot, 'packages', 'svelte-base-ui', 'LICENSE'),
 );
-fs.copyFileSync(
-  path.join(repoRoot, 'README.md'),
-  path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'),
-);
+const repoBlobBase = 'https://github.com/darzyx/svelte-base-ui/blob/main/';
+const repoTreeBase = 'https://github.com/darzyx/svelte-base-ui/tree/main/';
+const rootReadme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+const npmReadme = rootReadme.replace(/\]\(\.\/([^)]+)\)/g, (_match, relPath) => {
+  const base = relPath.endsWith('/') ? repoTreeBase : repoBlobBase;
+  return `](${base}${relPath})`;
+});
+fs.writeFileSync(path.join(repoRoot, 'packages', 'svelte-base-ui', 'README.md'), npmReadme);
 fs.copyFileSync(
   path.join(repoRoot, 'CHANGELOG.md'),
   path.join(repoRoot, 'packages', 'svelte-base-ui', 'CHANGELOG.md'),

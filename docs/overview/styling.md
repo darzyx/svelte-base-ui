@@ -4,20 +4,20 @@
 
 ## State Attributes (`data-*`)
 
-Every DOM-rendering part exposes semantic state attributes matching MUI Base UI:
+Every DOM-rendering part exposes semantic state attributes matching MUI Base UI. Because component elements are rendered inside the library, Svelte's component-scoped `<style>` blocks will not match them unless wrapped in `:global(...)` (or styled via a global stylesheet or utility classes like Tailwind):
 
 ```css
-.switch[data-checked] {
+:global(.switch[data-checked]) {
   background: #0f172a;
 }
 
-.popup[data-open] {
+:global(.popup[data-open]) {
   opacity: 1;
   transform: scale(1);
 }
 
-.popup[data-starting-style],
-.popup[data-ending-style] {
+:global(.popup[data-starting-style]),
+:global(.popup[data-ending-style]) {
   opacity: 0;
   transform: scale(0.95);
 }
@@ -31,14 +31,14 @@ Every DOM-rendering part exposes semantic state attributes matching MUI Base UI:
 
 ## Polymorphic Rendering (`render` Snippet)
 
-Replace the default DOM element of any part using a Svelte 5 `render` snippet:
+Replace the default DOM element of any part using a Svelte 5 `render` snippet (for links inside a menu, prefer `<Menu.LinkItem>`):
 
 ```svelte
-<Menu.Item>
+<Popover.Trigger>
   {#snippet render(props, state)}
-    <a {...props} href="/settings" class:active={state.highlighted}> Settings </a>
+    <button {...props} type="button" class:open={state.open}> Notifications </button>
   {/snippet}
-</Menu.Item>
+</Popover.Trigger>
 ```
 
 Always spread `{...props}` onto the rendered element so internal refs, Floating UI wiring, and event handlers attach automatically.

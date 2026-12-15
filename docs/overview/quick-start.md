@@ -3,7 +3,7 @@
 Install `svelte-base-ui` in any Svelte 5 (`>= 5.58.0`) or SvelteKit project:
 
 ```bash
-pnpm add svelte-base-ui
+pnpm add svelte-base-ui@next
 ```
 
 ## Tree-Shakable Subpath Imports

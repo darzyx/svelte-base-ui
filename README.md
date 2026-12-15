@@ -15,7 +15,7 @@ pnpm add svelte-base-ui@next
 # or: npm install svelte-base-ui@next
 ```
 
-Requires Svelte 5.58 or later. Ships no CSS and works with SvelteKit SSR. `1.0.0-rc.1` is a release candidate pending manual verification on real iOS hardware and with VoiceOver and NVDA.
+Requires Svelte 5.58 or later. Ships no CSS and works with SvelteKit SSR. `1.0.0-rc.2` is a release candidate pending manual verification on real iOS hardware and with VoiceOver and NVDA.
 
 ## Example
 
