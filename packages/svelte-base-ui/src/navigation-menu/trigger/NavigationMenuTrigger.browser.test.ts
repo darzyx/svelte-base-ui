@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 import rtlUserEvent from '@testing-library/user-event';
@@ -15,6 +15,11 @@ function getPositionerWidthCalls(
 ) {
   return calls.filter((call) => call[0] === '--positioner-width').map((call) => call[1]);
 }
+
+beforeEach(async () => {
+  globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+  await browserUserEvent.hover(document.body, { force: true, position: { x: 0, y: 0 } });
+});
 
 afterEach(() => {
   cleanup();
@@ -193,7 +198,6 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     await expect.poll(() => document.querySelector('[data-testid="popup-root"]')).not.toBeNull();
     const popupRoot = document.querySelector('[data-testid="popup-root"]') as HTMLElement;
-    const positioner = popupRoot.parentElement as HTMLElement;
     const setPropertySpy = vi.spyOn(popupRoot.style, 'setProperty');
     const getWidthCallsSince = (startIndex = 0) =>
       getPopupWidthCalls(
@@ -202,7 +206,7 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
         >,
       );
 
-    await expect.poll(() => positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
+    await expect.poll(() => popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
 
     const callsBeforeSolutionsHover = setPropertySpy.mock.calls.length;
 

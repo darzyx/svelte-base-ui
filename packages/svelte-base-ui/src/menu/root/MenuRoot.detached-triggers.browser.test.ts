@@ -94,6 +94,8 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       render(MenuDetachedTriggersHost, {
         props: {
           scenario: 'late-controlled-close',
+          switchDuration: 300,
+          commitDelay: 600,
           onOpenedTriggerId: (id: string | undefined) => openedTriggerIds.push(id),
           onCloseRequested: () => {
             closeRequested = true;
@@ -119,7 +121,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       await waitMs(100);
 
       await userEvent.hover(trigger2, { force: true });
-      await userEvent.hover(document.body, { force: true, position: { x: 1, y: 1 } });
+      await userEvent.unhover(trigger2);
 
       await waitFor(
         () => {

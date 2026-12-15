@@ -47,6 +47,14 @@ export default tseslint.config(
     },
   },
   {
+    files: ['**/__fixtures__/**/*.svelte'],
+    rules: {
+      // Newer Svelte 5 releases warn `a11y_no_static_element_interactions` on pointer/touch handlers
+      // that Svelte 5.40.0 does not warn on; keep the ignores valid across the full Svelte 5 matrix.
+      'svelte/no-unused-svelte-ignore': 'off',
+    },
+  },
+  {
     files: ['**/*.spec.ts', '**/*.spec.svelte'],
     rules: {
       '@typescript-eslint/ban-ts-comment': 'off',

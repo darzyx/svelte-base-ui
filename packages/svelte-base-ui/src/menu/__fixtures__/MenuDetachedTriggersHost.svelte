@@ -10,7 +10,7 @@
     onSubmenuItemClick,
     onOpenedTriggerId,
     onCloseRequested,
-    switchDuration: _switchDuration = 200,
+    switchDuration = 200,
     commitDelay = 400,
   }: {
     scenario: string;
@@ -90,12 +90,12 @@
   </div>
 {:else if scenario === 'late-controlled-close'}
   <div style="position: relative; width: 400px; height: 200px">
-    <style>
+    {@html `<style>
       .positioner-late {
         transition:
-          top 200ms linear,
-          left 200ms linear,
-          transform 200ms linear;
+          top ${switchDuration}ms linear,
+          left ${switchDuration}ms linear,
+          transform ${switchDuration}ms linear;
       }
       .popup-late {
         opacity: 1;
@@ -108,7 +108,7 @@
       .popup-late[data-instant] {
         transition: none;
       }
-    </style>
+    </style>`}
 
     <Menu.Root
       bind:open={() => controlledOpen, () => {}}

@@ -71,9 +71,11 @@
     collisionAvoidanceProp ??
       (store.nested ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE),
   );
-  const trueModalNonHover = $derived(
-    store.modal && !store.nested && store.openChangeReason !== REASONS.triggerHover,
+  const menubarModal = $derived(Boolean(menubar) && !store.nested && Boolean(menubar?.modal));
+  const popupModal = $derived(
+    !menubar && !store.nested && store.modal && store.openChangeReason !== REASONS.triggerHover,
   );
+  const shouldLockOrRenderBackdrop = $derived(menubarModal || popupModal);
 
   let internalBackdropEl = $state.raw<HTMLDivElement | null | undefined>(null);
   $effect.pre(() => {
@@ -89,7 +91,7 @@
   });
 
   createAnchoredPopupScrollLock({
-    enabled: () => store.open && trueModalNonHover,
+    enabled: () => store.open && shouldLockOrRenderBackdrop,
     touchOpen: () => store.openMethod === 'touch',
     positionerElement: () => store.positionerElement,
     referenceElement: () => store.activeTriggerElement,
@@ -173,7 +175,7 @@
     instant: store.instantType,
   });
 
-  const showInternalBackdrop = $derived(store.mounted && trueModalNonHover);
+  const showInternalBackdrop = $derived(store.mounted && shouldLockOrRenderBackdrop);
   const backdropCutout = $derived(
     store.isContextMenu
       ? null
