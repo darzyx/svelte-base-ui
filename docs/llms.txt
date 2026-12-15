@@ -1,6 +1,6 @@
 # svelte-base-ui
 
-> Unstyled, accessible UI components for Svelte 5, ported from Base UI v1.9.0.
+> Complete Svelte 5 port of Base UI v1.9.0. All 38 components and 6 utilities, unstyled and accessible.
 
 ## Overview
 - [Quick Start](./overview/quick-start.md)

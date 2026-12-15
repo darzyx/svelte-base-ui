@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/svelte-base-ui/next)](https://www.npmjs.com/package/svelte-base-ui)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Unstyled, accessible UI components for Svelte 5. Complete port of [Base UI](https://base-ui.com) v1.9.0 (all 38 components and 6 utilities), adapted to Svelte 5's component model.
+A complete Svelte 5 port of [Base UI](https://base-ui.com) v1.9.0. All 38 components and 6 utilities are ported along with the upstream test suite: 9,500+ tests across 563 files covering unit tests, SSR hydration, TypeScript type specs, and real browsers (Chromium, WebKit, and Firefox). Like Base UI, the components are unstyled and accessible, adapted to Svelte 5's component model.
 
 This is an unofficial port and is not affiliated with or endorsed by MUI.
 

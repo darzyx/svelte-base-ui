@@ -1,7 +1,7 @@
 {
   "name": "svelte-base-ui",
   "version": "1.0.0-rc.1",
-  "description": "Unstyled, accessible UI components for Svelte 5, ported from Base UI.",
+  "description": "Complete Svelte 5 port of Base UI v1.9.0. All 38 components and 6 utilities, unstyled and accessible.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
