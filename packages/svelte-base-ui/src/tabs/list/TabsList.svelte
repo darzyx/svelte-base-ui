@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
+  import { useDirection } from '../../direction-provider/index.js';
   import { createCompositeRoot } from '../../internals/composite/index.js';
   import { EMPTY_ARRAY } from '../../utils/empty.js';
   import { tabsStateAttributesMapping } from '../root/stateAttributesMapping.js';
   import { useTabsRootContext } from '../root/TabsRootContext.svelte.js';
+  import { scrollTabIntoViewIfNeeded } from '../utils/getLayoutOffset.js';
   import { setTabsListContext } from './TabsListContext.svelte.js';
   import type { TabsListProps, TabsListState, TabsTabMetadata } from '../types.js';
 
@@ -19,9 +22,11 @@
   }: TabsListProps = $props();
 
   const root = useTabsRootContext();
+  const direction = useDirection();
 
   let highlightedTabIndex = $state(0);
   let tabsListElement = $state.raw<HTMLElement | null>(null);
+  let hasScrolledInitialActiveTab = false;
 
   const indicatorUpdateListeners = new Set<() => void>();
   const tabResizeElements = new Set<HTMLElement>();
@@ -73,6 +78,16 @@
     },
     onMapChange: (map) => {
       root.setTabMap(map);
+      if (!hasScrolledInitialActiveTab && map.size > 0 && tabsListElement != null) {
+        hasScrolledInitialActiveTab = true;
+        const activeTab = untrack(() => root.getTabElementBySelectedValue(root.value));
+        scrollTabIntoViewIfNeeded(
+          tabsListElement,
+          activeTab,
+          untrack(() => direction.current),
+          untrack(() => root.orientation),
+        );
+      }
     },
     disabledIndices: () => EMPTY_ARRAY,
     getRootElement: () => tabsListElement,

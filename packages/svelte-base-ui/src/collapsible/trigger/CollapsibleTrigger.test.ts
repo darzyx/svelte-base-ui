@@ -33,6 +33,27 @@ describe('<Collapsible.Trigger />', () => {
     expect(trigger).not.toHaveAttribute('aria-disabled');
   });
 
+  it('stays disabled when the root is disabled and `disabled={false}` is passed', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(CollapsibleTriggerUpstreamHost, {
+      scenario: 'root-disabled-trigger-false',
+      onOpenChange,
+    });
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    expect(trigger).toBeDisabled();
+
+    await user.click(trigger);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('adds data-disabled when only the trigger is disabled', () => {
+    render(CollapsibleTriggerUpstreamHost, { scenario: 'trigger-disabled-only' });
+
+    expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('data-disabled');
+  });
+
   it('removes a disabled non-native trigger from the tab order', async () => {
     const user = userEvent.setup();
     render(CollapsibleTriggerUpstreamHost, { scenario: 'disabled-non-native' });

@@ -5,18 +5,21 @@
     scenario,
     first = true,
     second = true,
+    labelId,
   }: {
     scenario:
       | 'auto-for'
       | 'non-native-focus'
       | 'control-selection'
       | 'item-disabled'
+      | 'custom-id'
       | 'warn-default'
       | 'warn-empty-render'
       | 'warn-native-div'
       | 'warn-non-native-label';
     first?: boolean;
     second?: boolean;
+    labelId?: string | undefined;
   } = $props();
 </script>
 
@@ -49,6 +52,11 @@
     <Field.Item disabled>
       <Field.Label data-testid="label">Label</Field.Label>
     </Field.Item>
+  </Field.Root>
+{:else if scenario === 'custom-id'}
+  <Field.Root>
+    <Field.Control />
+    <Field.Label id={labelId}>Label</Field.Label>
   </Field.Root>
 {:else if scenario === 'warn-default'}
   <Field.Root>

@@ -39,4 +39,29 @@ describe('<Field.Description />', () => {
 
     expect(screen.getByTestId('description')).toHaveAttribute('data-disabled');
   });
+
+  describe('prop: id', () => {
+    it('describes the control with a custom id', () => {
+      render(FieldDescriptionHost, { scenario: 'custom-id', descriptionId: 'custom' });
+
+      expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
+    });
+
+    it('does not reference a missing id when given an empty id', async () => {
+      const { rerender } = render(FieldDescriptionHost, {
+        scenario: 'custom-id',
+        descriptionId: '',
+      });
+
+      expect(screen.getByText('Message')).not.toHaveAttribute('id');
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+
+      await rerender({ scenario: 'custom-id', descriptionId: undefined });
+
+      const generatedId = screen.getByText('Message').getAttribute('id');
+      expect(generatedId).toBeTruthy();
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', generatedId!);
+    });
+  });
 });

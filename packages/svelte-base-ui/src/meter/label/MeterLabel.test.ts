@@ -35,4 +35,20 @@ describe('<Meter.Label />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describe('prop: render', () => {
+    it('labels the meter with the id of the render element', () => {
+      render(MeterLabelUpstreamHost, { scenario: 'render-custom-id' });
+
+      expect(screen.getByText('Battery')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('meter')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', () => {
+      render(MeterLabelUpstreamHost, { scenario: 'render-remove-id' });
+
+      expect(screen.getByText('Battery')).not.toHaveAttribute('id');
+      expect(screen.getByRole('meter')).not.toHaveAttribute('aria-labelledby');
+    });
+  });
 });

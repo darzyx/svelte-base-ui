@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 
 export interface ResolveRenderedIdProps {
-  id?: string | undefined;
+  id?: string | null | undefined;
   render?: unknown;
 }
 

@@ -15,11 +15,14 @@
     | 'arrow-no-parent-click'
     | 'disabled-aria'
     | 'disabled-field-focus'
+    | 'disabled-checked-native-button'
+    | 'dynamic-disabled-tab-stop'
     | 'readonly-field-focus';
 
   export interface RadioRootUpstreamHostProps {
     scenario: RadioRootScenario;
     nativeButton?: boolean;
+    enabled?: string[];
     onclick?: RadioRootProps['onclick'];
     onParentClick?: () => void;
   }
@@ -27,6 +30,7 @@
   let {
     scenario,
     nativeButton = false,
+    enabled = [],
     onclick,
     onParentClick,
   }: RadioRootUpstreamHostProps = $props();
@@ -112,6 +116,29 @@
   <Field.Root data-testid="field">
     <Radio.Root value="a" disabled data-testid="radio" />
   </Field.Root>
+{:else if scenario === 'disabled-checked-native-button'}
+  <RadioGroup defaultValue="b">
+    <Radio.Root value="a" disabled nativeButton>
+      {#snippet render(props)}
+        <button {...props}>A</button>
+      {/snippet}
+    </Radio.Root>
+    <Radio.Root value="b" disabled nativeButton>
+      {#snippet render(props)}
+        <button {...props}>B</button>
+      {/snippet}
+    </Radio.Root>
+    <Radio.Root value="c" nativeButton>
+      {#snippet render(props)}
+        <button {...props}>C</button>
+      {/snippet}
+    </Radio.Root>
+  </RadioGroup>
+{:else if scenario === 'dynamic-disabled-tab-stop'}
+  <RadioGroup defaultValue="b">
+    <Radio.Root value="a" disabled={!enabled.includes('a')} />
+    <Radio.Root value="b" disabled={!enabled.includes('b')} />
+  </RadioGroup>
 {:else if scenario === 'readonly-field-focus'}
   <Field.Root data-testid="field">
     <Radio.Root value="a" readOnly data-testid="radio" />

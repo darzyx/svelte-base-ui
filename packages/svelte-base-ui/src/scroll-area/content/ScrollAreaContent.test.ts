@@ -32,4 +32,19 @@ describe('<ScrollArea.Content />', () => {
 
     expect(screen.getByTestId('content')).toBeInTheDocument();
   });
+
+  it('renders the overflow CSS variable reset that WebKit applies to the content', () => {
+    render(ScrollAreaContentHost, { mode: 'webkit-reset' });
+
+    expect(screen.getByTestId('content')).toHaveClass('base-ui-scroll-area-content');
+    const styles = Array.from(
+      document.querySelectorAll('style'),
+      (element) => element.textContent,
+    ).join('');
+    expect(styles).toContain(
+      '@supports (-webkit-backdrop-filter:none){@layer{.base-ui-scroll-area-content{' +
+        '--scroll-area-overflow-x-start:initial;--scroll-area-overflow-x-end:initial;' +
+        '--scroll-area-overflow-y-start:initial;--scroll-area-overflow-y-end:initial}}}',
+    );
+  });
 });

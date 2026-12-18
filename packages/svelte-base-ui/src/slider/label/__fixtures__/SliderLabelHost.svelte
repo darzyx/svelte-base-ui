@@ -8,7 +8,9 @@
     | 'shadow-portal-field'
     | 'shadow-label-light-thumb'
     | 'detached-field'
-    | 'no-thumb';
+    | 'no-thumb'
+    | 'render-custom-id'
+    | 'render-remove-id';
 
   export interface SliderLabelHostProps {
     scenario: SliderLabelScenario;
@@ -78,4 +80,26 @@
       <Slider.Control />
     </Slider.Root>
   </Field.Root>
+{:else if scenario === 'render-custom-id'}
+  <Slider.Root defaultValue={50}>
+    <Slider.Label>
+      {#snippet render(props)}
+        <div {...props} id="custom">Volume</div>
+      {/snippet}
+    </Slider.Label>
+    <Slider.Control>
+      <Slider.Thumb />
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'render-remove-id'}
+  <Slider.Root defaultValue={50}>
+    <Slider.Label>
+      {#snippet render(props)}
+        <div {...props} id={undefined}>Volume</div>
+      {/snippet}
+    </Slider.Label>
+    <Slider.Control>
+      <Slider.Thumb />
+    </Slider.Control>
+  </Slider.Root>
 {/if}

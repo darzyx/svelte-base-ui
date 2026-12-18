@@ -19,6 +19,7 @@
     | 'disabled-false'
     | 'disabled-precedence'
     | 'field-dirty'
+    | 'field-dirty-parent-return'
     | 'field-filled-unrendered'
     | 'field-multiple-required'
     | 'field-disabled-required'
@@ -235,6 +236,21 @@
       </Field.Item>
       <Field.Item>
         <Checkbox.Root value="banana" data-testid="banana" />
+      </Field.Item>
+    </CheckboxGroup>
+  </Field.Root>
+{:else if scenario === 'field-dirty-parent-return'}
+  <Field.Root name="fruits">
+    <CheckboxGroup defaultValue={['banana', 'apple']} allValues={['apple', 'banana', 'cherry']}>
+      <Checkbox.Root parent data-testid="parent" />
+      <Field.Item>
+        <Checkbox.Root value="apple" />
+      </Field.Item>
+      <Field.Item>
+        <Checkbox.Root value="banana" />
+      </Field.Item>
+      <Field.Item>
+        <Checkbox.Root value="cherry" />
       </Field.Item>
     </CheckboxGroup>
   </Field.Root>

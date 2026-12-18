@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { clamp } from '../../utils/clamp.js';
-  import { formatNumber } from '../../utils/formatNumber.js';
+  import { createFormatLocale } from '../../utils/createFormatLocale.svelte.js';
+  import { formatRangeValue } from '../../utils/formatRangeValue.js';
   import { serializeStyle } from '../../utils/style.js';
   import { valueToPercent } from '../../utils/valueToPercent.js';
   import { visuallyHidden } from '../../utils/visuallyHidden.js';
@@ -24,14 +25,13 @@
   }: MeterRootProps = $props();
 
   let labelId = $state<string | undefined>(undefined);
+  const formatLocale = createFormatLocale(() => locale);
 
   const computed = $derived.by(() => {
     const rawPercentage = valueToPercent(value, min, max);
     const percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
     const clampedValue = clamp(Number.isNaN(value) ? min : value, min, max);
-    const formattedValue = format
-      ? formatNumber(clampedValue, locale, format)
-      : formatNumber(percentageValue / 100, locale, { style: 'percent' });
+    const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale.current, format);
     const ariaValueText = getAriaValueText
       ? getAriaValueText(formattedValue, value)
       : formattedValue;
@@ -39,8 +39,14 @@
   });
 
   setMeterRootContext({
-    get formattedValue() {
-      return computed.formattedValue;
+    get clampedValue() {
+      return computed.clampedValue;
+    },
+    get format() {
+      return format;
+    },
+    get locale() {
+      return locale;
     },
     get percentageValue() {
       return computed.percentageValue;

@@ -2,7 +2,14 @@
   import { untrack } from 'svelte';
   import { Render } from '../use-render/index.js';
   import { createControllableState } from '../internals/createControllableState.svelte.js';
-  import { createCompositeRoot, SHIFT } from '../internals/composite/index.js';
+  import {
+    ACTIVE_COMPOSITE_ITEM,
+    createCompositeRoot,
+    isElementVisible,
+    SHIFT,
+  } from '../internals/composite/index.js';
+  import { isElementDisabled } from '../utils/isElementDisabled.js';
+  import { ownerDocument } from '../utils/owner.js';
   import {
     createRegisterFieldControl,
     isEligibleInput,
@@ -12,7 +19,7 @@
   import { useFieldsetRootContext } from '../fieldset/root/FieldsetRootContext.svelte.js';
   import { useFormContext } from '../internals/form-context/index.js';
   import { useLabelableContext } from '../internals/labelable-provider/index.js';
-  import { contains } from '../utils/shadowDom.js';
+  import { activeElement, contains } from '../utils/shadowDom.js';
   import { setRadioGroupContext } from './RadioGroupContext.svelte.js';
   import type { RadioGroupChangeEventDetails, RadioGroupProps, RadioGroupState } from './types.js';
 
@@ -153,6 +160,92 @@
     getRootElement: () => rootEl,
   });
 
+  function isRadioElementDisabled(
+    element: HTMLElement | null,
+    ignoreAncestorVisibility = false,
+  ): boolean {
+    if (!element) {
+      return false;
+    }
+    if (
+      (typeof element.matches === 'function' && element.matches(':disabled')) ||
+      isElementDisabled(element)
+    ) {
+      return true;
+    }
+    return ignoreAncestorVisibility ? Boolean(element.hidden) : !isElementVisible(element);
+  }
+
+  function getFallbackIndex(
+    elements: ReadonlyArray<HTMLElement>,
+    defaultIndex: number,
+    ignoreAncestorVisibility = false,
+  ): number {
+    let fallbackIndex = -1;
+    for (let index = 0; index < elements.length; index += 1) {
+      const element = elements[index];
+      if (!element || isRadioElementDisabled(element, ignoreAncestorVisibility)) {
+        continue;
+      }
+      if (element.hasAttribute(ACTIVE_COMPOSITE_ITEM)) {
+        return index;
+      }
+      if (fallbackIndex === -1) {
+        fallbackIndex = index;
+      }
+    }
+    return fallbackIndex === -1 ? defaultIndex : fallbackIndex;
+  }
+
+  function syncTabStop(triggerEl?: HTMLElement | null): void {
+    untrack(() => {
+      if (triggerEl) {
+        composite.context.getIndex(triggerEl);
+      } else if (rootEl) {
+        composite.context.getIndex(rootEl);
+      }
+
+      const elements = composite.context.elements;
+      if (elements.length === 0) {
+        return;
+      }
+
+      const focusedElement = activeElement(ownerDocument(rootEl ?? elements[0] ?? null));
+      const activeItem =
+        elements.find((el) => el === focusedElement) ??
+        elements.find((el) => el.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
+        null;
+      const activeIndex = activeItem ? elements.indexOf(activeItem) : -1;
+
+      let nextIndex = activeIndex;
+      const currentHighlighted = composite.context.highlightedIndex;
+      const indexToCheck = activeIndex === -1 ? currentHighlighted : activeIndex;
+
+      // A disabled item should not hold the single roving tab stop: move it to an enabled item.
+      // If every item is disabled, keep it where it is. A focused item keeps the tab stop either way.
+      if (
+        (!activeItem || activeItem !== focusedElement) &&
+        isRadioElementDisabled(elements[indexToCheck] ?? null)
+      ) {
+        nextIndex = getFallbackIndex(elements, -1);
+        if (nextIndex === -1) {
+          nextIndex = isElementVisible(rootEl)
+            ? activeIndex
+            : getFallbackIndex(elements, activeIndex, true);
+        }
+      }
+
+      if (nextIndex !== -1 && nextIndex !== currentHighlighted) {
+        composite.context.onHighlightedIndexChange(nextIndex);
+      }
+    });
+  }
+
+  $effect(() => {
+    void composite.context.elements;
+    syncTabStop();
+  });
+
   setRadioGroupContext<Value>({
     get checkedValue() {
       return valueState.current;
@@ -173,6 +266,7 @@
       return readOnly;
     },
     registerInputRef,
+    syncTabStop,
     get required() {
       return required;
     },

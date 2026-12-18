@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import TabsScrollableStaticListHost from './__fixtures__/TabsScrollableStaticListHost.svelte';
 import TabsTestHost from './__fixtures__/TabsTestHost.svelte';
 
 describe('<Tabs /> (real browser)', () => {
@@ -25,5 +26,13 @@ describe('<Tabs /> (real browser)', () => {
 
     await tab1.click();
     await expect.element(root).toHaveAttribute('data-activation-direction', 'left');
+  });
+
+  it('scrolls the active tab into view on mount when Tabs.List is not positioned', async () => {
+    const screen = await render(TabsScrollableStaticListHost);
+    const list = screen.getByTestId('list').element() as HTMLElement;
+
+    // The third tab ends 246px into the content: the 6px wrapper border plus 3 × 80px.
+    await expect.poll(() => list.scrollLeft).toBe(146);
   });
 });

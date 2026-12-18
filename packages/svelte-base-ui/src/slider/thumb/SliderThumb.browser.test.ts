@@ -196,7 +196,25 @@ describe('<Slider.Thumb /> (browser)', () => {
     });
   });
 
+  // So VoiceOver's focus indicator lines up with the thumb.
+  it('places the hidden input exactly over the thumb', async () => {
+    const screen = await render(SliderThumbHost, { scenario: 'hidden-input-alignment' });
+
+    const thumbRect = screen.getByTestId('thumb').element().getBoundingClientRect();
+    const inputRect = screen.getByRole('slider').element().getBoundingClientRect();
+
+    expect(inputRect.top).toBe(thumbRect.top);
+    expect(inputRect.left).toBe(thumbRect.left);
+    expect(inputRect.width).toBe(thumbRect.width);
+    expect(inputRect.height).toBe(thumbRect.height);
+  });
+
   describe('prop: thumbAlignment', () => {
+    async function waitForFrames() {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+    }
     it('recomputes inset positions when the slider becomes visible', async () => {
       const screen = await render(SliderThumbHost, { scenario: 'visibility-single' });
 
@@ -262,6 +280,186 @@ describe('<Slider.Thumb /> (browser)', () => {
         indicatorVisibility: '',
         indicatorStartPosition: '32%',
         indicatorRelativeSize: '36%',
+      });
+    });
+
+    it('recomputes inset positions when the control resizes', async () => {
+      const screen = await render(SliderThumbHost, { scenario: 'edge-resize', width: 200 });
+
+      const control = screen.getByTestId('control').element() as HTMLElement;
+      const thumb = screen.getByTestId('thumb').element() as HTMLElement;
+      const getThumbStartGap = () =>
+        thumb.getBoundingClientRect().left - control.getBoundingClientRect().left;
+
+      await expect.poll(getThumbStartGap).toBeCloseTo(0);
+
+      await screen.rerender({ scenario: 'edge-resize', width: 600 });
+
+      expect(control.getBoundingClientRect().width).toBe(600);
+      await expect.poll(getThumbStartGap).toBeCloseTo(0);
+    });
+
+    it('recomputes inset positions when the value changes', async () => {
+      const screen = await render(SliderThumbHost, { scenario: 'edge-value-change' });
+
+      const control = screen.getByTestId('control').element() as HTMLElement;
+      const thumb = screen.getByTestId('thumb').element() as HTMLElement;
+      const getThumbStartGap = () =>
+        thumb.getBoundingClientRect().left - control.getBoundingClientRect().left;
+      const getThumbEndGap = () =>
+        control.getBoundingClientRect().right - thumb.getBoundingClientRect().right;
+
+      await expect.poll(getThumbStartGap).toBeCloseTo(0);
+      await waitForFrames();
+
+      const slider = screen.getByRole('slider').element() as HTMLInputElement;
+      slider.focus();
+      slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      flushSync();
+
+      expect(slider.getAttribute('aria-valuenow')).toBe('100');
+      await expect.poll(getThumbEndGap).toBeCloseTo(0);
+    });
+
+    it('hides the thumb when min and max become equal', async () => {
+      const screen = await render(SliderThumbHost, { scenario: 'edge-min-max-equal', max: 100 });
+      const thumb = screen.getByTestId('thumb').element() as HTMLElement;
+
+      await expect.poll(() => thumb.style.visibility).toBe('');
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await screen.rerender({ scenario: 'edge-min-max-equal', max: 0 });
+        expect(warnSpy).toHaveBeenCalledWith('Base UI: Slider `max` must be greater than `min`.');
+      } finally {
+        warnSpy.mockRestore();
+      }
+
+      await expect.poll(() => thumb.style.visibility).toBe('hidden');
+    });
+
+    it.each([
+      { name: 'with a resize', nextWidth: 600 },
+      { name: 'without a resize', nextWidth: 200 },
+    ])(
+      'moves the indicator end to a thumb that becomes the last thumb ($name)',
+      async ({ nextWidth }) => {
+        const screen = await render(SliderThumbHost, {
+          scenario: 'edge-last-thumb-change',
+          value: [20, 50, 80],
+          width: 200,
+        });
+
+        const control = screen.getByTestId('control').element() as HTMLElement;
+        const indicator = screen.getByTestId('indicator').element() as HTMLElement;
+        const getIndicatorEnd = () =>
+          indicator.getBoundingClientRect().right - control.getBoundingClientRect().left;
+        const getThumbCenter = (thumb: HTMLElement) => {
+          const rect = thumb.getBoundingClientRect();
+          return rect.left + rect.width / 2 - control.getBoundingClientRect().left;
+        };
+
+        await expect
+          .poll(getIndicatorEnd)
+          .toBeCloseTo(getThumbCenter(screen.getByTestId('thumb-2').element() as HTMLElement));
+        await waitForFrames();
+
+        await screen.rerender({
+          scenario: 'edge-last-thumb-change',
+          value: [20, 50],
+          width: nextWidth,
+        });
+
+        expect(document.querySelector('[data-testid="thumb-2"]')).toBe(null);
+        const thumb = screen.getByTestId('thumb-1').element() as HTMLElement;
+        await expect.poll(getIndicatorEnd).toBeCloseTo(getThumbCenter(thumb));
+      },
+    );
+
+    it('moves the indicator start to a thumb that becomes the first thumb', async () => {
+      const screen = await render(SliderThumbHost, {
+        scenario: 'edge-first-thumb-change',
+        value: [20, 50, 80],
+      });
+
+      const control = screen.getByTestId('control').element() as HTMLElement;
+      const indicator = screen.getByTestId('indicator').element() as HTMLElement;
+      const getIndicatorStart = () =>
+        indicator.getBoundingClientRect().left - control.getBoundingClientRect().left;
+      const getThumbCenter = (thumb: HTMLElement) => {
+        const rect = thumb.getBoundingClientRect();
+        return rect.left + rect.width / 2 - control.getBoundingClientRect().left;
+      };
+
+      await expect
+        .poll(getIndicatorStart)
+        .toBeCloseTo(getThumbCenter(screen.getByTestId('thumb-20').element() as HTMLElement));
+      await waitForFrames();
+
+      await screen.rerender({
+        scenario: 'edge-first-thumb-change',
+        value: [50, 80],
+      });
+
+      expect(document.querySelector('[data-testid="thumb-20"]')).toBe(null);
+      const thumb = screen.getByTestId('thumb-50').element() as HTMLElement;
+      await expect.poll(getIndicatorStart).toBeCloseTo(getThumbCenter(thumb));
+    });
+
+    describe('updates inset positions before the next paint', () => {
+      async function renderEdgeSlider() {
+        const screen = await render(SliderThumbHost, { scenario: 'edge-before-paint' });
+        const control = screen.getByTestId('control').element() as HTMLElement;
+        const thumb = screen.getByTestId('thumb').element() as HTMLElement;
+        const wrapper = screen.getByTestId('wrapper').element() as HTMLElement;
+
+        await expect
+          .poll(() => thumb.getBoundingClientRect().left - control.getBoundingClientRect().left)
+          .toBe(0);
+        await waitForFrames();
+
+        return { control, thumb, wrapper };
+      }
+
+      function readThumbOnNextResize(control: HTMLElement, thumb: HTMLElement) {
+        return new Promise<{ startGap: number; visibility: string }>((resolve) => {
+          const observer = new ResizeObserver(() => {
+            const controlRect = control.getBoundingClientRect();
+            if (controlRect.width === 0) {
+              return;
+            }
+            observer.disconnect();
+            resolve({
+              startGap: thumb.getBoundingClientRect().left - controlRect.left,
+              visibility: thumb.style.visibility,
+            });
+          });
+          observer.observe(control);
+        });
+      }
+
+      it('after the control resizes', async () => {
+        const { control, thumb } = await renderEdgeSlider();
+        const painted = readThumbOnNextResize(control, thumb);
+
+        control.parentElement!.style.width = '600px';
+        await waitForFrames();
+
+        expect(await painted).toEqual({ startGap: 0, visibility: '' });
+      });
+
+      it('after the slider is shown again', async () => {
+        const { control, thumb, wrapper } = await renderEdgeSlider();
+
+        wrapper.style.display = 'none';
+        await waitForFrames();
+        expect(control.getBoundingClientRect().width).toBe(0);
+
+        const painted = readThumbOnNextResize(control, thumb);
+        wrapper.style.display = '';
+        await waitForFrames();
+
+        expect(await painted).toEqual({ startGap: 0, visibility: '' });
       });
     });
   });

@@ -307,6 +307,22 @@ describe('<CheckboxGroup />', () => {
       expect(group).not.toHaveAttribute('data-dirty');
     });
 
+    it('[data-dirty] is removed when the parent checkbox returns to the initial value', async () => {
+      render(CheckboxGroupUpstreamHost, { scenario: 'field-dirty-parent-return' });
+
+      const group = screen.getByRole('group');
+      const parent = screen.getByTestId('parent');
+
+      await fireEvent.click(parent);
+      await fireEvent.click(parent);
+
+      expect(group).toHaveAttribute('data-dirty', '');
+
+      await fireEvent.click(parent);
+
+      expect(group).not.toHaveAttribute('data-dirty');
+    });
+
     it('[data-filled] follows the group value even without a matching rendered checkbox', async () => {
       render(CheckboxGroupUpstreamHost, { scenario: 'field-filled-unrendered' });
 

@@ -168,6 +168,37 @@ describe('<Radio.Root />', () => {
       expect(radio).toHaveFocus();
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
     });
+
+    it('tabs to the first enabled radio when the checked native button is disabled', async () => {
+      const user = userEvent.setup();
+      render(RadioRootUpstreamHost, { scenario: 'disabled-checked-native-button' });
+
+      const [a, b, c] = screen.getAllByRole('radio');
+      await Promise.resolve();
+      expect([a!.tabIndex, b!.tabIndex, c!.tabIndex]).toEqual([-1, -1, 0]);
+      await user.tab();
+      expect(c).toHaveFocus();
+      expect(b).toBeChecked();
+    });
+
+    it('moves the tab stop as radios become available or unavailable', async () => {
+      const { rerender } = render(RadioRootUpstreamHost, {
+        scenario: 'dynamic-disabled-tab-stop',
+        enabled: [],
+      });
+      await Promise.resolve();
+      const [a, b] = screen.getAllByRole('radio');
+      expect([a!.tabIndex, b!.tabIndex]).toEqual([-1, 0]);
+
+      await rerender({ scenario: 'dynamic-disabled-tab-stop', enabled: ['a'] });
+      expect([a!.tabIndex, b!.tabIndex]).toEqual([0, -1]);
+
+      await rerender({ scenario: 'dynamic-disabled-tab-stop', enabled: ['a', 'b'] });
+      expect([a!.tabIndex, b!.tabIndex]).toEqual([-1, 0]);
+
+      await rerender({ scenario: 'dynamic-disabled-tab-stop', enabled: ['a'] });
+      expect([a!.tabIndex, b!.tabIndex]).toEqual([0, -1]);
+    });
   });
 
   describe('prop: readOnly', () => {

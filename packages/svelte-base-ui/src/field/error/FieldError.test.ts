@@ -182,4 +182,26 @@ describe('<Field.Error />', () => {
       expect(screen.queryByText('Message')).not.toBe(null);
     });
   });
+
+  describe('prop: id', () => {
+    it('describes the control with a custom id', () => {
+      render(FieldErrorHost, { scenario: 'custom-id', errorId: 'custom' });
+
+      expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
+    });
+
+    it('does not reference a missing id when given an empty id', async () => {
+      const { rerender } = render(FieldErrorHost, { scenario: 'custom-id', errorId: '' });
+
+      expect(screen.getByText('Message')).not.toHaveAttribute('id');
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+
+      await rerender({ scenario: 'custom-id', errorId: undefined });
+
+      const generatedId = screen.getByText('Message').getAttribute('id');
+      expect(generatedId).toBeTruthy();
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', generatedId!);
+    });
+  });
 });

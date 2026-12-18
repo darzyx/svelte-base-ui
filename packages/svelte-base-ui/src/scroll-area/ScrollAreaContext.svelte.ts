@@ -87,7 +87,7 @@ export interface ScrollAreaContextValue {
   handlePointerDown(event: PointerEvent): void;
   handlePointerMove(event: PointerEvent): void;
   handlePointerUp(event: PointerEvent): void;
-  handleScroll(scrollPosition: ScrollAreaCoords): void;
+  handleScroll(viewportEl: HTMLElement): void;
   disableViewportSnap(): void;
 }
 

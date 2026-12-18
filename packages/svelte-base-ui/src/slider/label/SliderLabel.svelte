@@ -1,5 +1,7 @@
 <script lang="ts">
   import { isHTMLElement } from '@floating-ui/utils/dom';
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { createLabel, getControlById } from '../../internals/labelable-provider/index.js';
   import { sliderStateAttributesMapping, useSliderRootContext } from '../SliderContext.svelte.js';
@@ -16,7 +18,39 @@
   }: SliderLabelProps = $props();
 
   const slider = useSliderRootContext();
-  const id = $derived(slider.rootLabelId);
+  let renderedId = $state<string | null | undefined>(undefined);
+  const id = $derived(
+    render
+      ? renderedId !== undefined
+        ? (renderedId ?? undefined)
+        : slider.rootLabelId
+      : slider.rootLabelId,
+  );
+
+  const idObserverAttachment: Attachment<HTMLElement> = (node) => {
+    const sync = () => {
+      const next = node.getAttribute('id');
+      untrack(() => {
+        renderedId = next;
+      });
+    };
+    sync();
+    if (typeof MutationObserver === 'undefined') {
+      return () => {
+        untrack(() => {
+          renderedId = undefined;
+        });
+      };
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(node, { attributes: true, attributeFilter: ['id'] });
+    return () => {
+      observer.disconnect();
+      untrack(() => {
+        renderedId = undefined;
+      });
+    };
+  };
 
   function focusElementWithVisible(el: HTMLElement): void {
     el.focus({ focusVisible: true } as Parameters<HTMLElement['focus']>[0]);
@@ -54,6 +88,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={render ? idObserverAttachment : undefined}
   props={renderProps}
 >
   {@render children?.()}

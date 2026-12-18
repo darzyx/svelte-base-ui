@@ -83,6 +83,37 @@ describe.skipIf(isWebKit)('<NumberField.ScrubArea /> (browser)', () => {
     expect(input.value).toBe('-7');
   });
 
+  it.each([
+    { name: 'through zero', start: 0.3, step: 0.1, movementX: -3, expected: 0 },
+    {
+      name: 'at high precision',
+      start: 0.8,
+      step: 1e-16,
+      movementX: 5,
+      expected: 0.8000000000000005,
+    },
+  ])(
+    'applies the full pointer movement when scrubbing $name',
+    async ({ start, step, movementX, expected }) => {
+      const onValueChange = vi.fn();
+
+      const screen = await render(NumberFieldTestHost, {
+        rootProps: { defaultValue: start, step, onValueChange },
+        withScrubArea: true,
+        withScrubAreaCursor: true,
+        scrubAreaProps: { 'data-testid': 'scrub-area' },
+      });
+
+      const scrubArea = screen.getByTestId('scrub-area').element() as HTMLElement;
+
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX }));
+      await Promise.resolve();
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
+    },
+  );
+
   it('tracks visual viewport scale and removes scrub listeners after pointer lock exits', async () => {
     const visualViewport = window.visualViewport;
     if (!visualViewport) {

@@ -4,14 +4,17 @@
   interface Props {
     scenario:
       | 'disabled'
+      | 'trigger-disabled-only'
       | 'disabled-non-native'
       | 'non-native-tabbable'
       | 'no-data-value'
       | 'data-index'
-      | 'data-panel-open';
+      | 'data-panel-open'
+      | 'custom-id';
+    triggerId?: string | undefined;
   }
 
-  let { scenario }: Props = $props();
+  let { scenario, triggerId }: Props = $props();
 </script>
 
 {#if scenario === 'disabled'}
@@ -19,6 +22,24 @@
     <Accordion.Item disabled>
       <Accordion.Header>
         <Accordion.Trigger>Trigger</Accordion.Trigger>
+      </Accordion.Header>
+      <Accordion.Panel>Panel</Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>
+{:else if scenario === 'trigger-disabled-only'}
+  <Accordion.Root>
+    <Accordion.Item>
+      <Accordion.Header>
+        <Accordion.Trigger disabled>Trigger</Accordion.Trigger>
+      </Accordion.Header>
+      <Accordion.Panel>Panel</Accordion.Panel>
+    </Accordion.Item>
+  </Accordion.Root>
+{:else if scenario === 'custom-id'}
+  <Accordion.Root defaultValue={['one']}>
+    <Accordion.Item value="one">
+      <Accordion.Header>
+        <Accordion.Trigger id={triggerId}>Trigger</Accordion.Trigger>
       </Accordion.Header>
       <Accordion.Panel>Panel</Accordion.Panel>
     </Accordion.Item>

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
+import { Switch } from '../index.js';
 import SwitchRootUpstreamHost from './__fixtures__/SwitchRootUpstreamHost.svelte';
 
 function createFormDataSpy(name: string) {
@@ -268,5 +270,31 @@ describe('<Switch.Root /> Form (browser)', () => {
     await submitButton.click();
     expect(submitSpy.mock.calls.length).toBe(3);
     expect(submitSpy.mock.results.at(-1)?.value).toBe('no');
+  });
+
+  describe('hidden input size', () => {
+    it('grows from zero size to an on-screen 1px box when reported invalid', async () => {
+      const { container } = await render(Switch.Root, { required: true });
+
+      const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
+      input.setCustomValidity('Invalid');
+      expect(input.validity.valid).toBe(false);
+      const before = input.getBoundingClientRect();
+      expect({ top: before.top, width: before.width, height: before.height }).toEqual({
+        top: 0,
+        width: 0,
+        height: 0,
+      });
+
+      input.reportValidity();
+      flushSync();
+
+      const after = input.getBoundingClientRect();
+      expect({ top: after.top, width: after.width, height: after.height }).toEqual({
+        top: 0,
+        width: 1,
+        height: 1,
+      });
+    });
   });
 });

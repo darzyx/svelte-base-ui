@@ -3,14 +3,15 @@
 
   interface Props {
     value: number | null;
+    max?: number;
     format?: Intl.NumberFormatOptions;
     onRenderValue?: (formattedValue: string | null, rawValue: number | null) => void;
   }
 
-  let { value, format, onRenderValue }: Props = $props();
+  let { value, max, format, onRenderValue }: Props = $props();
 </script>
 
-<Progress.Root {value} {format}>
+<Progress.Root {value} {max} {format}>
   {#if onRenderValue}
     <Progress.Value data-testid="value">
       {#snippet children(formattedValue, rawValue)}

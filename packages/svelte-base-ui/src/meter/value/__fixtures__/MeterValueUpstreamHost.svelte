@@ -3,14 +3,15 @@
 
   interface Props {
     value: number;
+    max?: number;
     format?: Intl.NumberFormatOptions;
     onRenderValue?: (formattedValue: string, rawValue: number) => void;
   }
 
-  let { value, format, onRenderValue }: Props = $props();
+  let { value, max, format, onRenderValue }: Props = $props();
 </script>
 
-<Meter.Root {value} {format}>
+<Meter.Root {value} {max} {format}>
   {#if onRenderValue}
     <Meter.Value data-testid="value">
       {#snippet children(formattedValue, rawValue)}

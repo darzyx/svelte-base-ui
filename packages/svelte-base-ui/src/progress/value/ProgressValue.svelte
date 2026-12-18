@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
+  import { createFormatLocale } from '../../utils/createFormatLocale.svelte.js';
+  import { formatRangeValue } from '../../utils/formatRangeValue.js';
   import type { ProgressValueProps } from '../types.js';
   import { useProgressRootContext } from '../root/ProgressRootContext.svelte.js';
   import { progressStateAttributesMapping } from '../root/stateAttributesMapping.js';
@@ -14,9 +16,14 @@
   }: ProgressValueProps = $props();
 
   const root = useProgressRootContext();
+  // Resolved here rather than in Root, since this part can hydrate independently.
+  const formatLocale = createFormatLocale(() => root.locale);
+  const formattedValue = $derived(
+    formatRangeValue(root.clampedValue, root.percentageValue, formatLocale.current, root.format),
+  );
   const indeterminate = $derived(root.state.status === 'indeterminate');
-  const formattedValueArg = $derived(indeterminate ? 'indeterminate' : root.formattedValue);
-  const formattedValueDisplay = $derived(indeterminate ? null : root.formattedValue);
+  const formattedValueArg = $derived(indeterminate ? 'indeterminate' : formattedValue);
+  const formattedValueDisplay = $derived(indeterminate ? null : formattedValue);
 
   const renderProps = $derived([{ 'aria-hidden': true }, restProps]);
 </script>

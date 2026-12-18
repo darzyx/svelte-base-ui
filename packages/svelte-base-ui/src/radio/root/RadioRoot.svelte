@@ -20,7 +20,9 @@
   import { serializeValue } from '../../internals/serializeValue.js';
   import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
   import { serializeStyle } from '../../utils/style.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../utils/visuallyHidden.js';
+  import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';
+  import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel.js';
   import { stateAttributesMapping } from '../utils/stateAttributesMapping.js';
   import { setRadioRootContext } from './RadioRootContext.svelte.js';
   import type { RadioRootProps, RadioRootState } from '../types.js';
@@ -86,7 +88,11 @@
     getLabelSource: () => hiddenInputEl,
     enableFallback: () => !nativeButton,
     labelSourceId: () => hiddenInputId,
-    ariaLabel: () => restProps['aria-label'] as string | undefined,
+    ariaLabel: () =>
+      resolveRenderedAriaLabel({
+        'aria-label': restProps['aria-label'] as string | undefined,
+        render,
+      }),
     baseId: labelBaseId,
   });
 
@@ -115,6 +121,13 @@
       return;
     }
     groupContext.registerInputRef(hiddenInputEl);
+  });
+
+  // The group's tab stop is chosen on mount, so it has to follow later changes.
+  $effect(() => {
+    void checked;
+    void disabled;
+    groupContext?.syncTabStop(radioEl);
   });
 
   const componentState = $derived<RadioRootState>({
@@ -226,7 +239,9 @@
     };
   };
 
-  const hiddenInputStyle = $derived(serializeStyle(name ? visuallyHiddenInput : visuallyHidden));
+  const hiddenInputStyle = $derived(
+    serializeStyle(name ? visuallyHiddenInput : visuallyHiddenInputPinned),
+  );
 
   const renderProps = $derived([
     groupContext ? compositeItem.getProps() : undefined,
@@ -236,6 +251,9 @@
       'aria-labelledby': getAriaLabelledBy(),
       [ACTIVE_COMPOSITE_ITEM]: checked ? '' : undefined,
       id: nativeButton ? inputId() : generatedId,
+      // Only a fully disabled group leaves the tab order. A single disabled radio
+      // keeps the composite tab index.
+      ...(groupContext?.disabled ? { tabindex: -1 } : undefined),
       onkeydown: handleRootKeyDown,
       onclick: handleRootClick,
       onfocus: handleRootFocus,
@@ -286,4 +304,5 @@
   onchange={handleInputChange}
   onclick={handleInputClick}
   onfocus={handleInputFocus}
+  oninvalid={handleHiddenInputInvalid}
 />

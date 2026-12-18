@@ -4,8 +4,18 @@
 
   export type SliderThumbScenario =
     | 'index-attr'
+    | 'thumb-disabled-only'
     | 'aria-attr'
     | 'aria-valuetext-precedence'
+    | 'ssr-format-locale'
+    | 'hidden-input-alignment'
+    | 'edge-resize'
+    | 'edge-value-change'
+    | 'edge-min-max-equal'
+    | 'edge-last-thumb-change'
+    | 'edge-first-thumb-change'
+    | 'edge-unmount-on-show'
+    | 'edge-before-paint'
     | 'keydown'
     | 'extra-thumbs'
     | 'focus-single'
@@ -40,6 +50,11 @@
     ariaAttr?: 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-valuetext';
     tabIndex?: number | undefined;
     thumbCollisionBehavior?: 'none' | 'push' | 'swap';
+    format?: Intl.NumberFormatOptions | undefined;
+    width?: number | undefined;
+    max?: number | undefined;
+    value?: number[] | undefined;
+    onShown?: () => void;
     onValueChange?: SliderRootProps['onValueChange'];
     onValueCommitted?: SliderRootProps['onValueCommitted'];
     onkeydown?: SliderThumbProps['onkeydown'];
@@ -53,6 +68,11 @@
     ariaAttr = 'aria-label',
     tabIndex,
     thumbCollisionBehavior = 'push',
+    format,
+    width = 200,
+    max = 100,
+    value = [20, 50, 80],
+    onShown,
     onValueChange,
     onValueCommitted,
     onkeydown,
@@ -66,6 +86,16 @@
   let singleVal = $state(20);
   let multiVal = $state<number[]>([20, 50]);
   let oobVal = $state(50);
+  let unmountOnShowMounted = $state(true);
+  let indicatorEl = $state<HTMLDivElement | null | undefined>(null);
+
+  $effect.pre(() => {
+    if (scenario !== 'edge-unmount-on-show' || !unmountOnShowMounted || !indicatorEl) return;
+    if (indicatorEl.style.visibility !== 'hidden') {
+      onShown?.();
+      unmountOnShowMounted = false;
+    }
+  });
 
   const ariaProps = $derived({ [ariaAttr]: 'test' });
 </script>
@@ -76,6 +106,117 @@
       <Slider.Thumb data-testid="thumb" />
     </Slider.Control>
   </Slider.Root>
+{:else if scenario === 'thumb-disabled-only'}
+  <Slider.Root defaultValue={50}>
+    <Slider.Control>
+      <Slider.Thumb disabled data-testid="thumb" />
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'ssr-format-locale'}
+  <Slider.Root defaultValue={1000} max={2000} {format}>
+    <Slider.Control>
+      <Slider.Thumb />
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'hidden-input-alignment'}
+  <Slider.Root defaultValue={50}>
+    <Slider.Control style={{ position: 'relative', width: 100, height: 10 }}>
+      <Slider.Thumb data-testid="thumb" style={{ width: 10, height: 10 }} />
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-resize'}
+  <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width }}>
+    <Slider.Control
+      data-testid="control"
+      style={{ position: 'relative', width: '100%', height: '10px' }}
+    >
+      <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+        <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+      </Slider.Track>
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-value-change'}
+  <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width: '200px' }}>
+    <Slider.Control
+      data-testid="control"
+      style={{ position: 'relative', width: '100%', height: '10px' }}
+    >
+      <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+        <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+      </Slider.Track>
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-min-max-equal'}
+  <Slider.Root value={0} min={0} {max} thumbAlignment="edge" style={{ width: '200px' }}>
+    <Slider.Control style={{ position: 'relative', width: '100%', height: '10px' }}>
+      <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+        <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+      </Slider.Track>
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-last-thumb-change'}
+  <Slider.Root {value} thumbAlignment="edge" style={{ width }}>
+    <Slider.Control
+      data-testid="control"
+      style={{ position: 'relative', width: '100%', height: '10px' }}
+    >
+      <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+        <Slider.Indicator data-testid="indicator" />
+        {#each value as _, idx (idx)}
+          <Slider.Thumb
+            index={idx}
+            data-testid={`thumb-${idx}`}
+            style={{ width: '40px', height: '10px' }}
+          />
+        {/each}
+      </Slider.Track>
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-first-thumb-change'}
+  <Slider.Root {value} thumbAlignment="edge" style={{ width: '200px' }}>
+    <Slider.Control
+      data-testid="control"
+      style={{ position: 'relative', width: '100%', height: '10px' }}
+    >
+      <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+        <Slider.Indicator data-testid="indicator" />
+        {#each value as thumbValue, idx (thumbValue)}
+          <Slider.Thumb
+            index={idx}
+            data-testid={`thumb-${thumbValue}`}
+            style={{ width: '40px', height: '10px' }}
+          />
+        {/each}
+      </Slider.Track>
+    </Slider.Control>
+  </Slider.Root>
+{:else if scenario === 'edge-unmount-on-show'}
+  {#if unmountOnShowMounted}
+    <Slider.Root defaultValue={30} thumbAlignment="edge" style={{ width: '200px' }}>
+      <Slider.Control
+        data-testid="control"
+        style={{ position: 'relative', width: '100%', height: '10px' }}
+      >
+        <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+          <Slider.Indicator bind:ref={indicatorEl} />
+          <Slider.Thumb style={{ width: '40px', height: '10px' }} />
+        </Slider.Track>
+      </Slider.Control>
+    </Slider.Root>
+  {/if}
+{:else if scenario === 'edge-before-paint'}
+  <div data-testid="wrapper">
+    <Slider.Root defaultValue={0} thumbAlignment="edge" style={{ width: '200px' }}>
+      <Slider.Control
+        data-testid="control"
+        style={{ position: 'relative', width: '100%', height: '10px' }}
+      >
+        <Slider.Track style={{ position: 'relative', width: '100%', height: '10px' }}>
+          <Slider.Thumb data-testid="thumb" style={{ width: '40px', height: '10px' }} />
+        </Slider.Track>
+      </Slider.Control>
+    </Slider.Root>
+  </div>
 {:else if scenario === 'aria-attr'}
   <Slider.Root defaultValue={50}>
     <Slider.Control>

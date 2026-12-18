@@ -2,6 +2,8 @@
   import { OTPField, type OTPFieldRootProps } from '../../index.js';
   import { Field } from '../../../field/index.js';
   import { Form } from '../../../form/index.js';
+  import { Input } from '../../../input/index.js';
+  import { Portal } from '../../../internals/portal/index.js';
 
   export type OTPRootScenario =
     | 'default'
@@ -20,12 +22,17 @@
     | 'native-form'
     | 'native-form-autosubmit'
     | 'native-form-no-requestsubmit'
+    | 'native-form-two-forms-unscoped'
+    | 'native-form-portaled-inputs'
     | 'base-form-autosubmit'
     | 'base-form-invalid-autosubmit'
     | 'base-form-focus-first-invalid'
     | 'base-form-errors-lock'
     | 'external-form-autosubmit'
     | 'external-non-form-autosubmit'
+    | 'external-clear-button'
+    | 'external-clear-timeout'
+    | 'trailing-slots'
     | 'focused-without-blur'
     | 'focused-slot-move-unmount'
     | 'focused-slot-unmount'
@@ -58,6 +65,7 @@
     onValueComplete?: OTPFieldRootProps['onValueComplete'];
     onValueInvalid?: OTPFieldRootProps['onValueInvalid'];
     onSubmit?: (event: SubmitEvent) => void;
+    onOtherSubmit?: (event: SubmitEvent) => void;
     validate?: (
       value: unknown,
       formValues: Record<string, unknown>,
@@ -89,6 +97,7 @@
     onValueComplete,
     onValueInvalid,
     onSubmit,
+    onOtherSubmit,
     validate,
   }: OTPFieldRootUpstreamHostProps = $props();
 
@@ -97,6 +106,8 @@
   let completeToCompleteVal = $state('123456');
   let staleFocusVal = $state('');
   let asyncFocusVal = $state('');
+  let externalClearVal = $state('111111');
+  let externalTimeoutVal = $state('');
 </script>
 
 {#snippet slots(count: number)}
@@ -192,9 +203,12 @@
   </Field.Root>
 {:else if scenario === 'field-description'}
   <Field.Root>
+    <p id="external-description">Use your backup phone.</p>
     <Field.Label data-testid="label">Verification code</Field.Label>
-    <Field.Description data-testid="description">Enter the code.</Field.Description>
-    <OTPField.Root length={6} aria-describedby="external-description">
+    <Field.Description id="説明">Enter the code.</Field.Description>
+    <Field.Description id="expiry">It expires in five minutes.</Field.Description>
+    {@const describedBy = '\t external-description\n説明  external-description '}
+    <OTPField.Root length={6} aria-describedby={describedBy}>
       {@render slots(6)}
     </OTPField.Root>
   </Field.Root>
@@ -253,6 +267,46 @@
       {@render slots(6)}
     </OTPField.Root>
   </form>
+{:else if scenario === 'native-form-two-forms-unscoped'}
+  <form onsubmit={onSubmit}>
+    <OTPField.Root length={6} autoSubmit>
+      {@render slots(6)}
+    </OTPField.Root>
+  </form>
+  <form onsubmit={onOtherSubmit}>
+    <Input aria-label="Unrelated input" />
+  </form>
+{:else if scenario === 'native-form-portaled-inputs'}
+  <form onsubmit={onSubmit}>
+    <OTPField.Root length={6} autoSubmit>
+      <Portal>
+        {@render slots(6)}
+      </Portal>
+    </OTPField.Root>
+  </form>
+{:else if scenario === 'external-clear-button'}
+  <OTPField.Root length={6} bind:value={externalClearVal}>
+    {@render slots(6)}
+  </OTPField.Root>
+  <button type="button" onclick={() => (externalClearVal = '')}>Clear</button>
+{:else if scenario === 'external-clear-timeout'}
+  <OTPField.Root
+    length={6}
+    bind:value={externalTimeoutVal}
+    onValueComplete={() => {
+      setTimeout(() => {
+        externalTimeoutVal = '';
+      }, 300);
+    }}
+  >
+    {@render slots(6)}
+  </OTPField.Root>
+{:else if scenario === 'trailing-slots'}
+  <OTPField.Root {length} {value} {onValueChange}>
+    {#each Array.from({ length }, (_, idx) => 6 - length + idx) as key (key)}
+      <OTPField.Input />
+    {/each}
+  </OTPField.Root>
 {:else if scenario === 'base-form-autosubmit'}
   <Form onsubmit={onSubmit}>
     <Field.Root name="otp">

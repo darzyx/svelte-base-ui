@@ -1,7 +1,9 @@
 import { createContext } from 'svelte';
 
 export interface MeterRootContextValue {
-  readonly formattedValue: string;
+  readonly clampedValue: number;
+  readonly format: Intl.NumberFormatOptions | undefined;
+  readonly locale: Intl.LocalesArgument | undefined;
   readonly percentageValue: number;
   readonly value: number;
   setLabelId: (id: string | undefined) => void;

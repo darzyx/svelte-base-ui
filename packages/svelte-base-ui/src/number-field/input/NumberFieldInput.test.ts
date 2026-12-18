@@ -8,7 +8,8 @@ import { clearLoggedMessages } from '../../utils/log.js';
 import type { NumberFieldRootChangeEventDetails } from '../types.js';
 import type { NumberFormatOptionsWithRounding } from '../utils/validate.js';
 import NumberFieldTestHost from '../__fixtures__/NumberFieldTestHost.svelte';
-import { pasteWithError } from '../__fixtures__/testUtils.js';
+import NumberFieldFormOwnershipHost from '../__fixtures__/NumberFieldFormOwnershipHost.svelte';
+import { pasteText, pasteWithError } from '../__fixtures__/testUtils.js';
 
 describe('<NumberField.Input />', () => {
   describeConformance(NumberField.Input, () => ({
@@ -31,6 +32,14 @@ describe('<NumberField.Input />', () => {
   it('has textbox role', () => {
     render(NumberFieldTestHost, {});
     expect(screen.queryByRole('textbox')).not.toBe(null);
+  });
+
+  it('allows overriding the form provided by the root', () => {
+    render(NumberFieldFormOwnershipHost, { scenario: 'override' });
+
+    expect(screen.getByRole<HTMLInputElement>('textbox').form).toBe(
+      screen.getByTestId('input-form'),
+    );
   });
 
   it('should not allow non-numeric characters on change', async () => {
@@ -1304,6 +1313,578 @@ describe('<NumberField.Input />', () => {
 
       expect(input).toHaveValue('5');
       expect(onValueChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('v1.10.0 input parsing & keydown regressions', () => {
+    it.each([
+      {
+        name: 'accounting with negatives',
+        currencySign: 'accounting',
+        min: -10,
+        outOfRange: false,
+        allowed: true,
+      },
+      {
+        name: 'accounting with out-of-range entry',
+        currencySign: 'accounting',
+        min: 0,
+        outOfRange: true,
+        allowed: true,
+      },
+      {
+        name: 'accounting without negatives',
+        currencySign: 'accounting',
+        min: 0,
+        outOfRange: false,
+        allowed: false,
+      },
+      {
+        name: 'standard currency sign',
+        currencySign: 'standard',
+        min: -10,
+        outOfRange: false,
+        allowed: false,
+      },
+    ] as const)(
+      'allows parentheses on keydown only for accounting formats that accept negatives ($name)',
+      ({ currencySign, min, outOfRange, allowed }) => {
+        render(NumberFieldTestHost, {
+          rootProps: {
+            min,
+            allowOutOfRange: outOfRange,
+            format: { style: 'currency', currency: 'USD', currencySign },
+          },
+        });
+
+        const input = screen.getByRole('textbox');
+        input.focus();
+
+        function dispatchKey(key: string) {
+          const evt = new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+          return input.dispatchEvent(evt);
+        }
+
+        expect(dispatchKey('(')).toBe(allowed);
+        expect(dispatchKey(')')).toBe(allowed);
+      },
+    );
+
+    it('accepts a typed negative exponent when negatives are not allowed', async () => {
+      const format = { notation: 'scientific' } as const;
+      const formatter = new Intl.NumberFormat('en-US', format);
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale: 'en-US',
+          format,
+          min: 0,
+          defaultValue: 1500,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(1500));
+
+      input.setSelectionRange(input.value.length - 1, input.value.length);
+      await user.keyboard('-3');
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(0.0015);
+      expect(input).toHaveValue(formatter.format(0.0015));
+    });
+
+    it.each([
+      {
+        name: 'types an alternate decimal',
+        locale: 'de-DE',
+        amount: 1.5,
+        startValue: 1234,
+        paste: false,
+        replacement: '1.5',
+      },
+      {
+        name: 'pastes a plain amount with grouping disabled',
+        locale: 'en-BE',
+        amount: 12345.67,
+        startValue: 1234,
+        paste: true,
+      },
+      {
+        name: 'pastes a plain amount with grouping enabled',
+        locale: 'en-BE',
+        amount: 12345.67,
+        startValue: 1234,
+        paste: true,
+        useGrouping: true,
+      },
+      {
+        name: 'deletes a digit from a thousands group',
+        locale: 'en-DE',
+        currency: 'JPY',
+        amount: 135,
+        startValue: 1235,
+        paste: false,
+        useGrouping: true,
+        selection: '2',
+        replacement: '',
+      },
+      {
+        name: 'pastes inside negative accounting affixes',
+        locale: 'en-US',
+        amount: 12345.67,
+        startValue: -1234,
+        paste: true,
+      },
+    ])('$name inside the existing currency label', async (row) => {
+      const { locale, amount, startValue, paste, useGrouping = false } = row;
+      const format = {
+        style: 'currency',
+        currency: row.currency ?? 'EUR',
+        useGrouping,
+        currencySign: 'accounting',
+      } as const;
+      const formatter = new Intl.NumberFormat(locale, format);
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        withNativeForm: true,
+        nativeFormTestId: 'form',
+        rootProps: {
+          name: 'price',
+          locale,
+          format,
+          defaultValue: startValue,
+          onValueChange,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await user.click(input);
+      expect(input).toHaveValue(formatter.format(startValue));
+
+      const number = formatter
+        .formatToParts(startValue)
+        .filter(
+          ({ type }) =>
+            type === 'integer' || type === 'group' || type === 'decimal' || type === 'fraction',
+        )
+        .map(({ value }) => value)
+        .join('');
+      const selection = row.selection ?? number;
+      const start = input.value.indexOf(selection);
+      input.setSelectionRange(start, start + selection.length);
+
+      const text = row.replacement ?? new Intl.NumberFormat(locale).format(amount);
+      if (paste) {
+        pasteText(input, text);
+      } else {
+        await user.keyboard(text || '{Delete}');
+      }
+
+      expect(input.value).toBe(formatter.format(startValue).replace(selection, text));
+      const expected = Math.sign(startValue) * amount;
+      expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
+
+      await user.tab();
+      expect(input).toHaveValue(formatter.format(expected));
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected);
+      expect(new FormData(screen.getByTestId<HTMLFormElement>('form')).get('price')).toBe(
+        String(expected),
+      );
+    });
+
+    it('commits an edited negative pt-BR currency value on blur', async () => {
+      const format = { style: 'currency', currency: 'BRL' } as const;
+      const formatter = new Intl.NumberFormat('pt-BR', format);
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          name: 'price',
+          locale: 'pt-BR',
+          format,
+          defaultValue: -13,
+          onValueChange,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(-13));
+
+      const digitIndex = input.value.indexOf('13') + 1;
+      input.setSelectionRange(digitIndex, digitIndex + 1);
+      await user.keyboard('4');
+      expect(input).toHaveValue(formatter.format(-14));
+      expect(onValueChange.mock.lastCall?.[0]).toBe(-14);
+
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(-14);
+      expect(input).toHaveValue(formatter.format(-14));
+      expect(document.querySelector<HTMLInputElement>('input[name="price"]')).toHaveValue(-14);
+
+      input.focus();
+      await user.keyboard('{ArrowUp}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(-13);
+    });
+
+    it('commits an edited value whose unit label contains a period (pl-PL)', async () => {
+      const format = { style: 'unit', unit: 'celsius' } as const;
+      const formatter = new Intl.NumberFormat('pl-PL', format);
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale: 'pl-PL',
+          format,
+          defaultValue: 21.5,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(21.5));
+
+      const digitIndex = input.value.indexOf('5');
+      input.setSelectionRange(digitIndex, digitIndex + 1);
+      await user.keyboard('7');
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(21.7);
+      expect(input).toHaveValue(formatter.format(21.7));
+    });
+
+    it.each([
+      { name: 'locale tag (bn-BD)', locale: 'bn-BD-u-nu-beng', format: undefined },
+      { name: 'numberingSystem option', locale: 'en-US', format: { numberingSystem: 'deva' } },
+    ])('accepts typed digits of the numbering system ($name)', async ({ locale, format }) => {
+      const formatter = new Intl.NumberFormat(locale, format);
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale,
+          format,
+          defaultValue: 12,
+          onValueChange,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(12));
+
+      input.setSelectionRange(input.value.length, input.value.length);
+      await user.keyboard(formatter.format(3));
+
+      expect(input).toHaveValue(formatter.format(123));
+      expect(onValueChange.mock.lastCall?.[0]).toBe(123);
+
+      await fireEvent.blur(input);
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(123);
+    });
+
+    it.each([
+      {
+        name: 'fraction digits',
+        format: { notation: 'compact', maximumFractionDigits: 1 },
+        committed: [],
+      },
+      {
+        name: 'significant digits',
+        format: { notation: 'compact', maximumSignificantDigits: 2 },
+        committed: [1200],
+      },
+    ] as const)(
+      'rounds the stored value, not the compact text, on blur ($name)',
+      async ({ format, committed }) => {
+        const onValueChange = vi.fn();
+        const onValueCommitted = vi.fn();
+
+        render(NumberFieldTestHost, {
+          rootProps: {
+            locale: 'en-US',
+            format,
+            defaultValue: 1234,
+            onValueChange,
+            onValueCommitted,
+          },
+        });
+
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+        input.focus();
+        expect(input).toHaveValue(new Intl.NumberFormat('en-US', format).format(1234));
+
+        await fireEvent.blur(input);
+
+        expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(committed);
+        expect(onValueCommitted.mock.calls.map(([value]) => value)).toEqual(committed);
+      },
+    );
+
+    it('commits an edited grouped compact value (de-DE)', async () => {
+      const format = { notation: 'compact' } as const;
+      const formatter = new Intl.NumberFormat('de-DE', format);
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale: 'de-DE',
+          format,
+          defaultValue: 10000,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(10000));
+
+      input.setSelectionRange(input.value.length - 1, input.value.length);
+      await user.keyboard('1');
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(10001);
+      expect(input).toHaveValue(formatter.format(10001));
+    });
+
+    it('keeps the stored value on blur after a rejected edit to compact text', async () => {
+      const format = { notation: 'compact' } as const;
+      const onValueChange = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          name: 'count',
+          locale: 'en-US',
+          format,
+          defaultValue: 1234,
+          onValueChange,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+
+      await user.keyboard('5');
+      expect(input).toHaveValue(new Intl.NumberFormat('en-US', format).format(1234));
+
+      await fireEvent.blur(input);
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(document.querySelector<HTMLInputElement>('input[name="count"]')).toHaveValue(1234);
+    });
+
+    it.each([
+      {
+        name: 'en-US foot',
+        locale: 'en-US',
+        format: { style: 'unit', unit: 'foot', unitDisplay: 'long' },
+        value: 1,
+        edited: 12,
+      },
+      {
+        name: 'ru-RU day',
+        locale: 'ru-RU',
+        format: { style: 'unit', unit: 'day', unitDisplay: 'long' },
+        value: 1,
+        edited: 12,
+      },
+      {
+        name: 'ga acre',
+        locale: 'ga',
+        format: { style: 'unit', unit: 'acre', unitDisplay: 'long' },
+        value: 7,
+        edited: 72,
+      },
+      {
+        name: 'bs EUR',
+        locale: 'bs',
+        format: { style: 'currency', currency: 'EUR', currencyDisplay: 'name' },
+        value: 1.01,
+        edited: 12.01,
+      },
+      {
+        name: 'cy foot',
+        locale: 'cy',
+        format: { style: 'unit', unit: 'foot', unitDisplay: 'long' },
+        value: 6,
+        edited: 62,
+      },
+      {
+        name: 'sl day',
+        locale: 'sl',
+        format: { style: 'unit', unit: 'day', unitDisplay: 'long' },
+        value: 2,
+        edited: 22,
+      },
+    ] as const)(
+      'accepts edits to a label that changes with the plural form ($name)',
+      async ({ locale, format, value, edited }) => {
+        const formatter = new Intl.NumberFormat(locale, format);
+        const onValueChange = vi.fn();
+        const user = userEvent.setup();
+
+        render(NumberFieldTestHost, {
+          rootProps: {
+            locale,
+            format,
+            defaultValue: value,
+            onValueChange,
+          },
+        });
+
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+        input.focus();
+        expect(input).toHaveValue(formatter.format(value));
+
+        input.setSelectionRange(1, 1);
+        await user.keyboard('2');
+        expect(onValueChange.mock.lastCall?.[0]).toBe(edited);
+
+        await fireEvent.blur(input);
+        expect(input).toHaveValue(formatter.format(edited));
+      },
+    );
+
+    it('does not report a change when blurring a NaN value', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+
+      render(NumberFieldTestHost, {
+        valueMode: 'controlled-prop',
+        controlledValue: NaN,
+        rootProps: {
+          onValueChange,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole('textbox');
+      input.focus();
+      await fireEvent.blur(input);
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onValueCommitted).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'with a value', defaultValue: 5, expected: new Intl.NumberFormat().format(5) },
+      { name: 'when empty', defaultValue: undefined, expected: '' },
+    ])(
+      'reformats text left unparsed by an earlier blur on the next blur ($name)',
+      async ({ defaultValue, expected }) => {
+        const onValueChange = vi.fn();
+
+        render(NumberFieldTestHost, {
+          rootProps: { defaultValue, onValueChange },
+        });
+
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+        input.focus();
+        await fireEvent.input(input, { target: { value: '-' } });
+        await fireEvent.blur(input);
+        expect(input).toHaveValue('-');
+
+        input.focus();
+        await fireEvent.blur(input);
+
+        expect(input).toHaveValue(expected);
+        expect(onValueChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('commits an edited accounting negative on blur', async () => {
+      const format = { style: 'currency', currency: 'USD', currencySign: 'accounting' } as const;
+      const formatter = new Intl.NumberFormat('en-US', format);
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale: 'en-US',
+          format,
+          defaultValue: -13,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(-13));
+
+      const digitIndex = input.value.indexOf('13') + 1;
+      input.setSelectionRange(digitIndex, digitIndex + 1);
+      await user.keyboard('4');
+      expect(input).toHaveValue(formatter.format(-14));
+
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(-14);
+      expect(input).toHaveValue(formatter.format(-14));
+    });
+
+    it('reads an accounting negative as negative after its closing parenthesis is deleted', async () => {
+      const format = { style: 'currency', currency: 'USD', currencySign: 'accounting' } as const;
+      const formatter = new Intl.NumberFormat('en-US', format);
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+      const user = userEvent.setup();
+
+      render(NumberFieldTestHost, {
+        rootProps: {
+          locale: 'en-US',
+          format,
+          defaultValue: -1234.5,
+          onValueChange,
+          onValueCommitted,
+        },
+      });
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      expect(input).toHaveValue(formatter.format(-1234.5));
+
+      input.setSelectionRange(input.value.length, input.value.length);
+      await user.keyboard('{Backspace}{Backspace}7');
+      expect(input).toHaveValue(formatter.format(-1234.57).slice(0, -1));
+      expect(onValueChange.mock.lastCall?.[0]).toBe(-1234.57);
+
+      await fireEvent.blur(input);
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(-1234.57);
+      expect(input).toHaveValue(formatter.format(-1234.57));
+    });
+
+    it('allows a plus sign to replace the selected minus sign', () => {
+      render(NumberFieldTestHost, { rootProps: { defaultValue: -5 } });
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.focus();
+      input.setSelectionRange(0, 1);
+
+      const allowed = input.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }),
+      );
+      expect(allowed).toBe(true);
     });
   });
 });

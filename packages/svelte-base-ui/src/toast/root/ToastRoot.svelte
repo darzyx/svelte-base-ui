@@ -22,6 +22,8 @@
     },
   };
 
+  const REVERSE_CANCEL_THRESHOLD = 10;
+
   function getDisplacement(direction: ToastSwipeDirection, deltaX: number, deltaY: number): number {
     switch (direction) {
       case 'up':
@@ -35,6 +37,61 @@
       default:
         return 0;
     }
+  }
+
+  function applyDirectionalDamping(
+    deltaX: number,
+    deltaY: number,
+    directions: readonly ToastSwipeDirection[],
+  ): { x: number; y: number } {
+    const dampAxis = (
+      delta: number,
+      negative: ToastSwipeDirection,
+      positive: ToastSwipeDirection,
+    ) =>
+      (delta < 0 && !directions.includes(negative)) || (delta > 0 && !directions.includes(positive))
+        ? Math.sign(delta) * Math.abs(delta) ** 0.5
+        : delta;
+
+    return {
+      x: dampAxis(deltaX, 'left', 'right'),
+      y: dampAxis(deltaY, 'up', 'down'),
+    };
+  }
+
+  function updateSwipeCancelBaseline(
+    baseline: { x: number; y: number },
+    position: { x: number; y: number },
+    movement: { x: number; y: number },
+  ): { x: number; y: number } {
+    const clampAxis = (pos: number, base: number, move: number) =>
+      (move < 0 && pos > base) || (move > 0 && pos < base) ? pos : base;
+
+    return {
+      x: clampAxis(position.x, baseline.x, movement.x),
+      y: clampAxis(position.y, baseline.y, movement.y),
+    };
+  }
+
+  function shouldCancelReverseSwipe(
+    directions: readonly ToastSwipeDirection[],
+    maxDisplacement: number,
+    currentDisplacement: number,
+  ): boolean {
+    return (
+      !(directions.includes('left') && directions.includes('right')) &&
+      !(directions.includes('up') && directions.includes('down')) &&
+      maxDisplacement - currentDisplacement >= REVERSE_CANCEL_THRESHOLD
+    );
+  }
+
+  function getDismissDirection(
+    directions: readonly ToastSwipeDirection[],
+    deltaX: number,
+    deltaY: number,
+    threshold: number,
+  ): ToastSwipeDirection | undefined {
+    return directions.find((direction) => getDisplacement(direction, deltaX, deltaY) > threshold);
   }
 </script>
 
@@ -52,8 +109,6 @@
   import type { ToastRootProps } from '../types.js';
 
   const SWIPE_THRESHOLD = 40;
-  const REVERSE_CANCEL_THRESHOLD = 10;
-  const OPPOSITE_DIRECTION_DAMPING_FACTOR = 0.5;
   const MIN_DRAG_THRESHOLD = 1;
   const TOAST_SWIPE_IGNORE_SELECTOR = '[data-base-ui-swipe-ignore],[data-swipe-ignore]';
 
@@ -213,25 +268,6 @@
     return addEventListener(element, 'touchmove', preventDefaultTouchMove, { passive: false });
   });
 
-  function applyDirectionalDamping(deltaX: number, deltaY: number): { x: number; y: number } {
-    const damp = (delta: number) =>
-      delta > 0
-        ? delta ** OPPOSITE_DIRECTION_DAMPING_FACTOR
-        : -(Math.abs(delta) ** OPPOSITE_DIRECTION_DAMPING_FACTOR);
-
-    const dampX =
-      (deltaX > 0 && !swipeDirections.includes('right')) ||
-      (deltaX < 0 && !swipeDirections.includes('left'));
-    const dampY =
-      (deltaY > 0 && !swipeDirections.includes('down')) ||
-      (deltaY < 0 && !swipeDirections.includes('up'));
-
-    return {
-      x: dampX ? damp(deltaX) : deltaX,
-      y: dampY ? damp(deltaY) : deltaY,
-    };
-  }
-
   function handleSwipeEnd(event: PointerEvent): void {
     if (event.pointerId !== activePointerId) {
       return;
@@ -245,24 +281,13 @@
     lockedDirection = null;
 
     const resolvedInitialTransform = initialTransformRef;
-
-    if (event.type === 'pointercancel' || cancelledSwipe) {
-      setResolvedDragOffset({ x: resolvedInitialTransform.x, y: resolvedInitialTransform.y });
-      currentSwipeDirection = undefined;
-      return;
-    }
-
     const resolvedDragOffset = dragOffsetRef;
     const deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
     const deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
-    let dismissDirection: ToastSwipeDirection | undefined;
-
-    for (const direction of swipeDirections) {
-      if (getDisplacement(direction, deltaX, deltaY) > SWIPE_THRESHOLD) {
-        dismissDirection = direction;
-        break;
-      }
-    }
+    const dismissDirection =
+      event.type === 'pointercancel' || cancelledSwipe
+        ? undefined
+        : getDismissDirection(swipeDirections, deltaX, deltaY, SWIPE_THRESHOLD);
 
     if (dismissDirection) {
       currentSwipeDirection = dismissDirection;
@@ -348,55 +373,38 @@
 
     const { clientY, clientX, movementX, movementY } = event;
 
-    if (
-      (movementY < 0 && clientY > swipeCancelBaseline.y) ||
-      (movementY > 0 && clientY < swipeCancelBaseline.y)
-    ) {
-      swipeCancelBaseline = { x: swipeCancelBaseline.x, y: clientY };
-    }
-
-    if (
-      (movementX < 0 && clientX > swipeCancelBaseline.x) ||
-      (movementX > 0 && clientX < swipeCancelBaseline.x)
-    ) {
-      swipeCancelBaseline = { x: clientX, y: swipeCancelBaseline.y };
-    }
+    swipeCancelBaseline = updateSwipeCancelBaseline(
+      swipeCancelBaseline,
+      { x: clientX, y: clientY },
+      { x: movementX, y: movementY },
+    );
 
     const deltaX = clientX - dragStartPos.x;
     const deltaY = clientY - dragStartPos.y;
     const cancelDeltaY = clientY - swipeCancelBaseline.y;
     const cancelDeltaX = clientX - swipeCancelBaseline.x;
 
+    const hasHorizontal = swipeDirections.includes('left') || swipeDirections.includes('right');
+    const hasVertical = swipeDirections.includes('up') || swipeDirections.includes('down');
     let resolvedLockedDirection = lockedDirection;
 
-    if (!isRealSwipe) {
-      const movementDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-      if (movementDistance >= MIN_DRAG_THRESHOLD) {
-        isRealSwipe = true;
-        const hasHorizontal = swipeDirections.includes('left') || swipeDirections.includes('right');
-        const hasVertical = swipeDirections.includes('up') || swipeDirections.includes('down');
-        if (hasHorizontal && hasVertical) {
-          const absX = Math.abs(deltaX);
-          const absY = Math.abs(deltaY);
-          resolvedLockedDirection = absX > absY ? 'horizontal' : 'vertical';
-          lockedDirection = resolvedLockedDirection;
-        }
+    if (!isRealSwipe && Math.hypot(deltaX, deltaY) >= MIN_DRAG_THRESHOLD) {
+      isRealSwipe = true;
+      if (hasHorizontal && hasVertical) {
+        resolvedLockedDirection = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
+        lockedDirection = resolvedLockedDirection;
       }
     }
 
-    let candidate: ToastSwipeDirection | undefined;
     if (!intendedSwipeDirection) {
+      let candidate: ToastSwipeDirection | undefined;
       if (resolvedLockedDirection === 'vertical') {
-        if (deltaY > 0) {
-          candidate = 'down';
-        } else if (deltaY < 0) {
-          candidate = 'up';
+        if (deltaY !== 0) {
+          candidate = deltaY > 0 ? 'down' : 'up';
         }
       } else if (resolvedLockedDirection === 'horizontal') {
-        if (deltaX > 0) {
-          candidate = 'right';
-        } else if (deltaX < 0) {
-          candidate = 'left';
+        if (deltaX !== 0) {
+          candidate = deltaX > 0 ? 'right' : 'left';
         }
       } else if (Math.abs(deltaX) >= Math.abs(deltaY)) {
         candidate = deltaX > 0 ? 'right' : 'left';
@@ -417,27 +425,22 @@
         cancelledSwipe = false;
         currentSwipeDirection = direction;
       } else if (
-        !(swipeDirections.includes('left') && swipeDirections.includes('right')) &&
-        !(swipeDirections.includes('up') && swipeDirections.includes('down')) &&
-        maxSwipeDisplacement - currentDisplacement >= REVERSE_CANCEL_THRESHOLD
+        shouldCancelReverseSwipe(swipeDirections, maxSwipeDisplacement, currentDisplacement)
       ) {
         // Mark that a change-of-mind has occurred
         cancelledSwipe = true;
       }
     }
 
-    const dampedDelta = applyDirectionalDamping(deltaX, deltaY);
+    const dampedDelta = applyDirectionalDamping(deltaX, deltaY, swipeDirections);
     let newOffsetX = initialTransformRef.x;
     let newOffsetY = initialTransformRef.y;
 
-    const hasHorizontalDir = swipeDirections.includes('left') || swipeDirections.includes('right');
-    const hasVerticalDir = swipeDirections.includes('up') || swipeDirections.includes('down');
-
-    if (resolvedLockedDirection !== 'vertical' && hasHorizontalDir) {
+    if (resolvedLockedDirection !== 'vertical' && hasHorizontal) {
       newOffsetX += dampedDelta.x;
     }
 
-    if (resolvedLockedDirection !== 'horizontal' && hasVerticalDir) {
+    if (resolvedLockedDirection !== 'horizontal' && hasVertical) {
       newOffsetY += dampedDelta.y;
     }
 
@@ -445,11 +448,8 @@
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      if (!rootEl || !contains(rootEl, activeElement(ownerDocument(rootEl)))) {
-        return;
-      }
-
+    // `contains` is `false` while the root is detached.
+    if (event.key === 'Escape' && contains(rootEl, activeElement(ownerDocument(rootEl)))) {
       store.closeToast(toast.id);
     }
   }

@@ -173,4 +173,22 @@ describe('<Tabs.Tab />', () => {
       expect(firstTab).toHaveAttribute('aria-selected', 'false');
     });
   });
+
+  describe('prop: render', () => {
+    it('labels the panel with the id of the render element', async () => {
+      render(TabsTabUpstreamHost, { mode: 'render-custom-id' });
+      await tick();
+
+      expect(screen.getByRole('tab')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', async () => {
+      render(TabsTabUpstreamHost, { mode: 'render-undefined-id' });
+      await tick();
+
+      expect(screen.getByRole('tab')).not.toHaveAttribute('id');
+      expect(screen.getByRole('tabpanel')).not.toHaveAttribute('aria-labelledby');
+    });
+  });
 });

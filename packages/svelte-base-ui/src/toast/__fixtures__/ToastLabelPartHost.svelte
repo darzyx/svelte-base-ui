@@ -10,6 +10,7 @@
     toast = { id: 'test' },
     addOptions,
     parts = 'old',
+    removeOldId = false,
   }: {
     part: 'title' | 'description';
     mode:
@@ -17,13 +18,17 @@
       | 'manager'
       | 'zero-child'
       | 'render-wires-id'
+      | 'render-custom-id'
+      | 'render-undefined-id'
       | 'render-with-content'
       | 'render-empty'
       | 'clear-content'
-      | 'two-parts';
+      | 'two-parts'
+      | 'two-parts-remove-old-id';
     toast?: ToastObject<any>;
     addOptions?: ToastManagerAddOptions<any>;
     parts?: 'old' | 'both' | 'new';
+    removeOldId?: boolean;
   } = $props();
 
   let content = $state<string | null>('Toast content');
@@ -75,6 +80,46 @@
           <Toast.Description>
             {#snippet render(props)}
               <div {...props}>render prop content</div>
+            {/snippet}
+          </Toast.Description>
+        {/if}
+      </Toast.Root>
+    </Toast.Viewport>
+  </Toast.Provider>
+{:else if mode === 'render-custom-id'}
+  <Toast.Provider>
+    <Toast.Viewport>
+      <Toast.Root {toast} data-testid="root">
+        {#if part === 'title'}
+          <Toast.Title>
+            {#snippet render(props)}
+              <div {...props} id="custom">render prop content</div>
+            {/snippet}
+          </Toast.Title>
+        {:else}
+          <Toast.Description>
+            {#snippet render(props)}
+              <div {...props} id="custom">render prop content</div>
+            {/snippet}
+          </Toast.Description>
+        {/if}
+      </Toast.Root>
+    </Toast.Viewport>
+  </Toast.Provider>
+{:else if mode === 'render-undefined-id'}
+  <Toast.Provider>
+    <Toast.Viewport>
+      <Toast.Root {toast} data-testid="root">
+        {#if part === 'title'}
+          <Toast.Title>
+            {#snippet render(props)}
+              <div {...props} id={undefined}>render prop content</div>
+            {/snippet}
+          </Toast.Title>
+        {:else}
+          <Toast.Description>
+            {#snippet render(props)}
+              <div {...props} id={undefined}>render prop content</div>
             {/snippet}
           </Toast.Description>
         {/if}
@@ -151,6 +196,36 @@
           {:else}
             <Toast.Description id="new-part">New</Toast.Description>
           {/if}
+        {/if}
+      </Toast.Root>
+    </Toast.Viewport>
+  </Toast.Provider>
+{:else if mode === 'two-parts-remove-old-id'}
+  <Toast.Provider>
+    <Toast.Viewport>
+      <Toast.Root toast={{ id: 'test' }} data-testid="root">
+        {#if part === 'title'}
+          {#if removeOldId}
+            <Toast.Title id="old-part">
+              {#snippet render(props)}
+                <div {...props} id={undefined}>Old</div>
+              {/snippet}
+            </Toast.Title>
+          {:else}
+            <Toast.Title id="old-part">Old</Toast.Title>
+          {/if}
+          <Toast.Title id="new-part">New</Toast.Title>
+        {:else}
+          {#if removeOldId}
+            <Toast.Description id="old-part">
+              {#snippet render(props)}
+                <div {...props} id={undefined}>Old</div>
+              {/snippet}
+            </Toast.Description>
+          {:else}
+            <Toast.Description id="old-part">Old</Toast.Description>
+          {/if}
+          <Toast.Description id="new-part">New</Toast.Description>
         {/if}
       </Toast.Root>
     </Toast.Viewport>

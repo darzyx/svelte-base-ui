@@ -141,4 +141,31 @@ describe('<Field.Label />', () => {
       }
     });
   });
+
+  describe('prop: id', () => {
+    it('labels the control with a custom id and updates when the id changes', async () => {
+      const { rerender } = render(FieldLabelHost, { scenario: 'custom-id', labelId: 'first' });
+
+      expect(screen.getByText('Label')).toHaveAttribute('id', 'first');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'first');
+
+      await rerender({ scenario: 'custom-id', labelId: 'second' });
+
+      expect(screen.getByText('Label')).toHaveAttribute('id', 'second');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'second');
+    });
+
+    it('does not reference a missing id when given an empty id', async () => {
+      const { rerender } = render(FieldLabelHost, { scenario: 'custom-id', labelId: '' });
+
+      expect(screen.getByText('Label')).not.toHaveAttribute('id');
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-labelledby');
+
+      await rerender({ scenario: 'custom-id', labelId: undefined });
+
+      const generatedId = screen.getByText('Label').getAttribute('id');
+      expect(generatedId).toBeTruthy();
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', generatedId!);
+    });
+  });
 });

@@ -574,15 +574,17 @@ describe('<OTPField.Root />', () => {
       expect(label).toHaveAttribute('for', firstInput!.id);
     });
 
-    it('applies the Field description to the group', () => {
+    it('combines external and Field descriptions in order without repeating IDs', () => {
       render(OTPFieldRootUpstreamHost, { scenario: 'field-description' });
 
       const label = screen.getByTestId('label');
-      const description = screen.getByTestId('description');
-      const group = screen.getByRole('group', { name: 'Verification code' });
+      const group = screen.getByRole('group', {
+        name: 'Verification code',
+        description: 'Use your backup phone. Enter the code. It expires in five minutes.',
+      });
 
       expect(group).toHaveAttribute('aria-labelledby', label.id);
-      expect(group).toHaveAttribute('aria-describedby', `external-description ${description.id}`);
+      expect(group).toHaveAttribute('aria-describedby', 'external-description 説明 expiry');
     });
 
     it('validates the latest value only after focus leaves the OTP field in onBlur mode', async () => {
@@ -610,6 +612,15 @@ describe('<OTPField.Root />', () => {
     it('forwards root `aria-describedby` to the group', () => {
       render(OTPFieldRootUpstreamHost, { ariaDescribedBy: 'description-id' });
       expect(screen.getByRole('group')).toHaveAttribute('aria-describedby', 'description-id');
+    });
+
+    it('omits aria-describedby when there are no description IDs', async () => {
+      const { rerender } = render(OTPFieldRootUpstreamHost);
+      const group = screen.getByRole('group');
+      expect(group).not.toHaveAttribute('aria-describedby');
+
+      await rerender({ ariaDescribedBy: ' \t\n ' });
+      expect(group).not.toHaveAttribute('aria-describedby');
     });
 
     it('forwards root `aria-labelledby` to the group only', () => {
@@ -738,6 +749,134 @@ describe('<OTPField.Root />', () => {
         expect(onValueChange).toHaveBeenCalledTimes(1);
         expect(onValueChange.mock.calls[0]?.[0]).toBe('123456');
         expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+    });
+
+    describe('external value changes', () => {
+      it.each([
+        { name: 'cleared', nextValue: '', expectedIndex: 0 },
+        { name: 'shortened', nextValue: '12', expectedIndex: 2 },
+      ])(
+        'moves focus to the first empty slot when a controlled value is $name while focused',
+        async ({ nextValue, expectedIndex }) => {
+          const onValueChange = vi.fn();
+          const { rerender } = render(OTPFieldRootUpstreamHost, {
+            value: '111111',
+            onValueChange,
+          });
+
+          const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+          inputs[5]!.focus();
+          flushSync();
+
+          expect(inputs[5]).toHaveFocus();
+
+          await rerender({ value: nextValue, onValueChange });
+
+          expect(inputs[expectedIndex]).toHaveFocus();
+          expect(inputs[expectedIndex]).toHaveAttribute('tabindex', '0');
+          expect(inputs[5]).toHaveAttribute('tabindex', '-1');
+        },
+      );
+
+      it('keeps focus on the tab stop when leading slots unmount as the value is cleared', async () => {
+        const onValueChange = vi.fn();
+        const { rerender } = render(OTPFieldRootUpstreamHost, {
+          scenario: 'trailing-slots',
+          length: 6,
+          value: '123456',
+          onValueChange,
+        });
+
+        const lastInput = screen.getAllByRole<HTMLInputElement>('textbox')[5]!;
+        lastInput.focus();
+        flushSync();
+
+        expect(lastInput).toHaveFocus();
+
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+          await rerender({
+            scenario: 'trailing-slots',
+            length: 3,
+            value: '',
+            onValueChange,
+          });
+        } finally {
+          warnSpy.mockRestore();
+        }
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+        expect(inputs).toHaveLength(3);
+        expect(inputs[0]).toHaveFocus();
+        expect(inputs[0]).toHaveAttribute('tabindex', '0');
+        expect(inputs[2]).toHaveAttribute('tabindex', '-1');
+      });
+
+      it('keeps focus on a slot that is still reachable after a controlled value shrinks', async () => {
+        const onValueChange = vi.fn();
+        const { rerender } = render(OTPFieldRootUpstreamHost, {
+          value: '111111',
+          onValueChange,
+        });
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+        inputs[1]!.focus();
+        flushSync();
+
+        await rerender({ value: '111', onValueChange });
+
+        expect(inputs[1]).toHaveFocus();
+      });
+
+      it('does not move focus into the field when the value is cleared while focus is outside', async () => {
+        render(OTPFieldRootUpstreamHost, { scenario: 'external-clear-button' });
+
+        const button = screen.getByRole('button', { name: 'Clear' });
+        button.focus();
+        flushSync();
+
+        await fireEvent.click(button);
+
+        expect(getValues()).toBe('');
+        expect(button).toHaveFocus();
+      });
+
+      it('accepts typing and Backspace after a controlled clear while focused', async () => {
+        vi.useFakeTimers();
+
+        try {
+          render(OTPFieldRootUpstreamHost, { scenario: 'external-clear-timeout' });
+
+          const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+          inputs[0]!.focus();
+          flushSync();
+
+          await fireEvent.change(inputs[0]!, { target: { value: '111111' } });
+          expect(inputs[5]).toHaveFocus();
+
+          vi.advanceTimersByTime(300);
+          flushSync();
+
+          expect(getValues()).toBe('');
+          expect(inputs[0]).toHaveFocus();
+
+          await fireEvent.change(inputs[0]!, { target: { value: '9' } });
+          expect(inputs[1]).toHaveFocus();
+
+          await fireEvent.change(inputs[1]!, { target: { value: '8' } });
+          expect(getValues()).toBe('98');
+          expect(inputs[2]).toHaveFocus();
+
+          await fireEvent.keyDown(inputs[2]!, { key: 'Backspace' });
+          expect(inputs[1]).toHaveFocus();
+
+          await fireEvent.keyDown(inputs[1]!, { key: 'Backspace' });
+          expect(getValues()).toBe('');
+          expect(inputs[0]).toHaveFocus();
+        } finally {
+          vi.useRealTimers();
+        }
       });
     });
 
@@ -875,7 +1014,7 @@ describe('<OTPField.Root />', () => {
       expect(firstInput).toHaveFocus();
     });
 
-    it('accepts valid hidden-input autofill and preserves focus when autofill is cleared', async () => {
+    it('accepts valid hidden-input autofill and moves focus to the first slot when autofill is cleared', async () => {
       const onValueChange = vi.fn();
       const onValueInvalid = vi.fn();
 
@@ -894,9 +1033,23 @@ describe('<OTPField.Root />', () => {
       await fireEvent.change(hiddenInput!, { target: { value: '' } });
 
       expect(getValues()).toBe('');
-      expect(inputs[5]).toHaveFocus();
+      expect(inputs[0]).toHaveFocus();
+      expect(inputs[0]).toHaveAttribute('tabindex', '0');
+      expect(inputs[5]).toHaveAttribute('tabindex', '-1');
       expect(onValueChange.mock.calls.map((call) => call[0])).toEqual(['123456', '']);
       expect(onValueInvalid).not.toHaveBeenCalled();
+    });
+
+    it('uses zero-size pinned hidden input without a name and grows it to 1px on invalid', async () => {
+      render(OTPFieldRootUpstreamHost);
+      const hiddenInput = document.querySelector<HTMLInputElement>('input[aria-hidden="true"]');
+      expect(hiddenInput).not.toBeNull();
+      expect(hiddenInput!.style.width).toBe('0px');
+      expect(hiddenInput!.style.height).toBe('0px');
+
+      await fireEvent.invalid(hiddenInput!);
+      expect(hiddenInput!.style.width).toBe('1px');
+      expect(hiddenInput!.style.height).toBe('1px');
     });
 
     it('handles password manager autofill through the hidden input', async () => {
@@ -1052,6 +1205,45 @@ describe('<OTPField.Root />', () => {
 
         expect(getValues()).toBe('123456');
         expect(handleSubmit).not.toHaveBeenCalled();
+      });
+
+      it('submits its own form when an unscoped control in another form mounts later', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+        const handleOtherSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+
+        render(OTPFieldRootUpstreamHost, {
+          scenario: 'native-form-two-forms-unscoped',
+          onSubmit: handleSubmit,
+          onOtherSubmit: handleOtherSubmit,
+        });
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        await fireEvent.change(firstInput!, { target: { value: '123456' } });
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+        expect(handleOtherSubmit).not.toHaveBeenCalled();
+      });
+
+      it('submits the hidden input form when the inputs are portaled', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+
+        render(OTPFieldRootUpstreamHost, {
+          scenario: 'native-form-portaled-inputs',
+          onSubmit: handleSubmit,
+        });
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        expect(firstInput!.form).toBe(null);
+
+        await fireEvent.change(firstInput!, { target: { value: '123456' } });
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
       });
 
       it('submits the completed named OTP value from the owning form when enabled', async () => {

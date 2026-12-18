@@ -84,6 +84,30 @@ describe('useToastLabelPart', () => {
         );
       });
 
+      it(`wires ${attribute} to the id of the render element`, async () => {
+        render(ToastLabelPartHost, {
+          part: field,
+          mode: 'render-custom-id',
+          toast: { id: 'test', [field]: 'Toast content' },
+        });
+        await tick();
+
+        expect(screen.getByText('render prop content')).toHaveAttribute('id', 'custom');
+        expect(screen.getByTestId('root')).toHaveAttribute(attribute, 'custom');
+      });
+
+      it(`does not add ${attribute} when the render element removes the id`, async () => {
+        render(ToastLabelPartHost, {
+          part: field,
+          mode: 'render-undefined-id',
+          toast: { id: 'test', [field]: 'Toast content' },
+        });
+        await tick();
+
+        expect(screen.getByText('render prop content')).not.toHaveAttribute('id');
+        expect(screen.getByTestId('root')).not.toHaveAttribute(attribute);
+      });
+
       it(`renders the toast ${field} through a childless render prop`, () => {
         render(ToastLabelPartHost, {
           part: field,
@@ -131,6 +155,25 @@ describe('useToastLabelPart', () => {
       expect(root).toHaveAttribute(attribute, 'new-part');
 
       await rerender({ part: field, mode: 'two-parts', parts: 'new' });
+      await tick();
+      expect(root).toHaveAttribute(attribute, 'new-part');
+    });
+
+    it('does not let an older part without an id clear a newer part', async () => {
+      const { rerender } = render(ToastLabelPartHost, {
+        part: field,
+        mode: 'two-parts-remove-old-id',
+        removeOldId: false,
+      });
+
+      const root = screen.getByTestId('root');
+      expect(root).toHaveAttribute(attribute, 'new-part');
+
+      await rerender({
+        part: field,
+        mode: 'two-parts-remove-old-id',
+        removeOldId: true,
+      });
       await tick();
       expect(root).toHaveAttribute(attribute, 'new-part');
     });

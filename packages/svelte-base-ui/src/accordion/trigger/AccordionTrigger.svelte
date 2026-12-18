@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/index.js';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { useCollapsibleRootContext } from '../../collapsible/root/CollapsibleRootContext.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping.js';
@@ -29,12 +30,20 @@
   const item = useAccordionItemContext();
 
   const disabled = $derived(disabledProp || collapsible.disabled);
-  const registeredId = $derived(idProp || undefined);
-  const id = $derived(registeredId ?? item.defaultTriggerId);
+  const id = $derived(
+    resolveRenderedId({ id: idProp ?? undefined, render }, item.defaultTriggerId) || undefined,
+  );
+  // `null` tells the panel that the rendered element has no id.
+  const registeredId = $derived(id === item.defaultTriggerId ? undefined : (id ?? null));
 
   $effect.pre(() => {
     const reg = registeredId;
-    item.setTriggerId((currentId) => reg ?? (currentId === null ? undefined : currentId));
+    item.setTriggerId((currentId) => {
+      if (reg !== undefined) {
+        return reg;
+      }
+      return currentId === null ? undefined : currentId;
+    });
     return () => {
       item.setTriggerId((currentId) => (currentId === reg ? null : currentId));
     };
@@ -43,6 +52,11 @@
   const { getButtonProps, buttonAttachment } = createButton({
     disabled: () => disabled,
     native: () => nativeButton,
+  });
+
+  const componentState = $derived<AccordionItemState>({
+    ...item.state,
+    disabled,
   });
 
   const renderProps = $derived([
@@ -60,7 +74,7 @@
 <Render
   defaultTagName="button"
   {render}
-  state={item.state}
+  state={componentState}
   {stateAttributesMapping}
   class={classProp}
   style={styleProp}

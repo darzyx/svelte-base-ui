@@ -2,7 +2,9 @@ import { createContext } from 'svelte';
 import type { ProgressRootState } from '../types.js';
 
 export interface ProgressRootContextValue {
-  readonly formattedValue: string;
+  readonly clampedValue: number | null;
+  readonly format: Intl.NumberFormatOptions | undefined;
+  readonly locale: Intl.LocalesArgument | undefined;
   readonly percentageValue: number | null;
   readonly state: ProgressRootState;
   readonly value: number | null;

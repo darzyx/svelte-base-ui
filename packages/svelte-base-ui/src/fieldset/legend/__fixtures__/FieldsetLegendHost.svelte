@@ -3,15 +3,18 @@
 
   let {
     scenario,
+    customLegendId,
   }: {
     scenario:
       | 'auto-labelledby'
       | 'custom-id'
+      | 'dynamic-id'
       | 'disabled'
       | 'update-and-clear'
       | 'outside-root'
       | 'ssr-absent'
       | 'ssr-hydrate';
+    customLegendId?: string | undefined;
   } = $props();
 
   let legendId = $state('legend-a');
@@ -25,6 +28,10 @@
 {:else if scenario === 'custom-id'}
   <Fieldset.Root>
     <Fieldset.Legend id="legend-id" />
+  </Fieldset.Root>
+{:else if scenario === 'dynamic-id'}
+  <Fieldset.Root>
+    <Fieldset.Legend id={customLegendId}>Legend</Fieldset.Legend>
   </Fieldset.Root>
 {:else if scenario === 'disabled'}
   <Fieldset.Root disabled>

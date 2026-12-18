@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import type { FieldsetLegendProps, FieldsetLegendState } from '../types.js';
   import { useFieldsetRootContext } from '../root/FieldsetRootContext.svelte.js';
 
@@ -14,11 +15,16 @@
   }: FieldsetLegendProps = $props();
 
   const generatedId = $props.id();
-  const id = $derived(idProp ?? generatedId);
+  const id = $derived(
+    resolveRenderedId({ id: idProp ?? undefined, render }, generatedId) || undefined,
+  );
   const root = useFieldsetRootContext();
 
   $effect.pre(() => {
     const currentId = id;
+    if (!currentId) {
+      return undefined;
+    }
     root.setLegendId(currentId);
     return () => {
       if (root.legendId === currentId) {

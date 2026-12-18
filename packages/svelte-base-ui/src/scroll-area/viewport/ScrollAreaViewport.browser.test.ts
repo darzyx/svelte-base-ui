@@ -13,6 +13,61 @@ function waitSingleFrame(): Promise<void> {
 }
 
 describe('<ScrollArea.Viewport /> (browser)', () => {
+  describe('without the Web Animations API', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('does not throw after mount', async () => {
+      vi.useFakeTimers();
+
+      await render(ScrollAreaViewportHost, {
+        mode: 'without-waapi',
+        onViewportAttach: (node: HTMLElement) => {
+          Object.defineProperties(node, {
+            getAnimations: { configurable: true, value: undefined },
+          });
+        },
+      });
+
+      expect(() => vi.runAllTimers()).not.toThrow();
+    });
+  });
+
+  describe('viewport hidden at mount', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('reads no viewport layout inside a content-visibility: hidden parent and measures once it is revealed', async () => {
+      // Reading layout inside a skipped subtree forces the browser to lay it out.
+      const scrollHeightGetter = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+      const clientHeightGetter = vi.spyOn(Element.prototype, 'clientHeight', 'get');
+
+      const screen = await render(ScrollAreaViewportHost, {
+        mode: 'content-visibility-hidden',
+      });
+      await waitSingleFrame();
+
+      const viewport = screen.getByTestId('viewport').element() as HTMLElement;
+      const viewportReads = () =>
+        [...scrollHeightGetter.mock.contexts, ...clientHeightGetter.mock.contexts].filter(
+          (element) => element === viewport,
+        ).length;
+
+      expect(viewportReads()).toBe(0);
+      await expect.element(screen.getByTestId('viewport')).not.toHaveAttribute('data-has-overflow-y');
+      expect(screen.getByTestId('scrollbar').query()).toBe(null);
+
+      (screen.getByTestId('container').element() as HTMLElement).style.contentVisibility =
+        'visible';
+
+      await expect.element(screen.getByTestId('viewport')).toHaveAttribute('data-has-overflow-y');
+      expect(viewportReads()).toBeGreaterThan(0);
+      await expect.element(screen.getByTestId('scrollbar')).toBeVisible();
+    });
+  });
+
   describe('subtree animations', () => {
     afterEach(() => {
       vi.restoreAllMocks();

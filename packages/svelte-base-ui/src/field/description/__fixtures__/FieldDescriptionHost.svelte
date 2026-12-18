@@ -3,8 +3,15 @@
 
   let {
     scenario,
+    descriptionId,
   }: {
-    scenario: 'auto-describedby' | 'preserve-describedby' | 'empty-id' | 'item-disabled';
+    scenario:
+      | 'auto-describedby'
+      | 'preserve-describedby'
+      | 'empty-id'
+      | 'custom-id'
+      | 'item-disabled';
+    descriptionId?: string | undefined;
   } = $props();
 </script>
 
@@ -22,6 +29,11 @@
   <Field.Root>
     <Field.Control aria-describedby="external-description" />
     <Field.Description id="">Message</Field.Description>
+  </Field.Root>
+{:else if scenario === 'custom-id'}
+  <Field.Root>
+    <Field.Control />
+    <Field.Description id={descriptionId}>Message</Field.Description>
   </Field.Root>
 {:else if scenario === 'item-disabled'}
   <Field.Root>

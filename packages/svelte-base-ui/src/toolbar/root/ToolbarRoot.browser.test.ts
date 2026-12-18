@@ -210,4 +210,63 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(button2).toHaveFocus();
     });
   });
+
+  describe('tab stop and portaled children', () => {
+    it.each([
+      { name: 'in a mount effect', scenario: 'focus-mount-effect' as const },
+      { name: 'with autofocus', scenario: 'focus-autofocus' as const },
+    ])('keeps the tab stop on an item focused $name', async ({ scenario }) => {
+      const screen = await render(ToolbarRootUpstreamHost, { scenario });
+
+      const second = screen.getByRole('button', { name: 'Second' });
+      await expect.element(second).toHaveFocus();
+      await expect.element(second).toHaveAttribute('tabindex', '0');
+
+      (screen.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus();
+      await userEvent.keyboard('{Tab}');
+      await expect.element(second).toHaveFocus();
+    });
+
+    it('moves the tab stop to an item that mounts later with autofocus', async () => {
+      const screen = await render(ToolbarRootUpstreamHost, {
+        scenario: 'focus-late-autofocus',
+        showSecond: false,
+      });
+
+      const first = screen.getByRole('button', { name: 'First' });
+      await expect.element(first).toHaveAttribute('tabindex', '0');
+
+      await screen.rerender({
+        scenario: 'focus-late-autofocus',
+        showSecond: true,
+      });
+
+      const second = screen.getByRole('button', { name: 'Second' });
+      await expect.element(second).toHaveFocus();
+      await expect.element(second).toHaveAttribute('tabindex', '0');
+      await expect.element(first).toHaveAttribute('tabindex', '-1');
+
+      (screen.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus();
+      await userEvent.keyboard('{Tab}');
+      await expect.element(second).toHaveFocus();
+    });
+
+    it('ignores focus and arrow keys from children portaled outside the toolbar', async () => {
+      const screen = await render(ToolbarRootUpstreamHost, {
+        scenario: 'portaled-popup',
+      });
+
+      const item2 = screen.getByTestId('item-2');
+      const input = screen.getByTestId('portaled').element() as HTMLInputElement;
+      input.focus();
+      input.setSelectionRange(2, 2);
+
+      expect(input.selectionStart).toBe(2);
+
+      await userEvent.keyboard('{ArrowRight}');
+
+      await expect.element(screen.getByTestId('portaled')).toHaveFocus();
+      await expect.element(item2).toHaveAttribute('tabindex', '-1');
+    });
+  });
 });

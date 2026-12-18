@@ -1,11 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
+  import { formatNumber } from '../../utils/formatNumber.js';
   import { platform } from '../../utils/platform/index.js';
   import { serializeStyle } from '../../utils/style.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import {
+    visuallyHiddenInput,
+    visuallyHiddenInputPinned,
+  } from '../../utils/visuallyHidden.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';
   import { REASONS } from '../../internals/reasons.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
@@ -16,17 +21,6 @@
     type EventWithOptionalKeyState,
     type IncrementValueParameters,
   } from '../NumberFieldContext.svelte.js';
-  import {
-    BASE_NON_NUMERIC_SYMBOLS,
-    formatNumber,
-    getFormatParts,
-    getNumberLocaleDetails,
-    MINUS_SIGNS_WITH_ASCII,
-    PERCENTAGES,
-    PERMILLE,
-    PLUS_SIGNS_WITH_ASCII,
-    SPACE_SEPARATOR_RE,
-  } from '../utils/parse.js';
   import { toValidatedNumber, type NumberFormatOptionsWithRounding } from '../utils/validate.js';
   import type {
     NumberFieldRootChangeEventDetails,
@@ -76,7 +70,7 @@
 
   const minWithDefault = $derived(min ?? Number.MIN_SAFE_INTEGER);
   const maxWithDefault = $derived(max ?? Number.MAX_SAFE_INTEGER);
-  const minWithZeroDefault = $derived(min ?? 0);
+  const allowNegative = $derived(minWithDefault < 0 || allowOutOfRange);
 
   const valueState = createControllableState<number | null>({
     prop: () => value,
@@ -139,53 +133,6 @@
     field.validation.inputRef.current = hiddenInputEl ?? inputElement;
   });
 
-  function getAllowedNonNumericKeys(): Set<string> {
-    const parts = getFormatParts(locale, format);
-
-    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
-    const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
-
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(locale, format).decimal;
-    keys.add(decimal);
-
-    parts.forEach((part) => {
-      if (
-        part.type === 'integer' ||
-        part.type === 'fraction' ||
-        part.type === 'exponentInteger' ||
-        part.type === 'compact'
-      ) {
-        return;
-      }
-      addAll(Array.from(part.value));
-      if (SPACE_SEPARATOR_RE.test(part.value)) {
-        keys.add(' ');
-      }
-    });
-
-    const formatStyle = format?.style;
-    const allowPercentSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'percent');
-    const allowPermilleSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'permille');
-
-    if (allowPercentSymbols) {
-      addAll(PERCENTAGES);
-    }
-    if (allowPermilleSymbols) {
-      addAll(PERMILLE);
-    }
-
-    addAll(PLUS_SIGNS_WITH_ASCII);
-    if (minWithDefault < 0 || allowOutOfRange) {
-      addAll(MINUS_SIGNS_WITH_ASCII);
-    }
-
-    return keys;
-  }
-
   function getStepAmount(event?: EventWithOptionalKeyState): number {
     if (event?.altKey) {
       return smallStep;
@@ -219,23 +166,24 @@
   function setValue(
     unvalidatedValue: number | null,
     details: NumberFieldRootChangeEventDetails,
+    signedStep?: number,
+    steps?: number,
   ): boolean {
     const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState | undefined;
-    const dir = details.direction;
 
     const isInputReason = details.reason.startsWith('input-') || details.reason === REASONS.none;
     const shouldClampValue = !allowOutOfRange || !isInputReason;
 
     const validatedValue = toValidatedNumber(
       unvalidatedValue,
-      dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
+      signedStep,
       minWithDefault,
       maxWithDefault,
-      minWithZeroDefault,
+      snapOnStep ? (min ?? 0) : undefined,
       format as NumberFormatOptionsWithRounding | undefined,
-      snapOnStep,
       eventWithOptionalKeyState?.altKey ?? false,
       shouldClampValue,
+      steps,
     );
 
     const current = valueState.current;
@@ -271,8 +219,8 @@
     return shouldFireChange;
   }
 
-  function incrementValue(amount: number, params: IncrementValueParameters): boolean {
-    const { direction, currentValue, event, reason } = params;
+  function incrementValue(params: IncrementValueParameters): boolean {
+    const { direction, currentValue, event, reason, steps = 1 } = params;
     const prevValue = currentValue == null ? valueRef.current : currentValue;
 
     if (typeof prevValue !== 'number') {
@@ -281,10 +229,12 @@
     }
 
     return setValue(
-      prevValue + amount * direction,
+      prevValue,
       createChangeEventDetails(reason, event, undefined, {
         direction,
       }),
+      getStepAmount(event as EventWithOptionalKeyState | undefined) * direction,
+      steps,
     );
   }
 
@@ -301,6 +251,9 @@
   setNumberFieldContext({
     get id() {
       return getId();
+    },
+    get form() {
+      return form;
     },
     get name() {
       return name;
@@ -357,6 +310,9 @@
     get allowOutOfRange() {
       return allowOutOfRange;
     },
+    get allowNegative() {
+      return allowNegative;
+    },
     get format() {
       return format;
     },
@@ -391,7 +347,6 @@
       hasPendingCommit = val;
     },
     getStepAmount,
-    getAllowedNonNumericKeys,
     focusInput,
     setInputElement(el) {
       untrack(() => {
@@ -491,5 +446,6 @@
   {required}
   tabindex={-1}
   aria-hidden="true"
-  style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
+  oninvalid={handleHiddenInputInvalid}
+  style={serializeStyle(name ? visuallyHiddenInput : visuallyHiddenInputPinned)}
 />

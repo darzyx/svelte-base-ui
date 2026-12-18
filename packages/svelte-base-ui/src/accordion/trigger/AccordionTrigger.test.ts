@@ -22,6 +22,12 @@ describe('<Accordion.Trigger />', () => {
     expect(trigger).not.toHaveAttribute('aria-disabled');
   });
 
+  it('adds data-disabled when only the trigger is disabled', () => {
+    render(AccordionTriggerUpstreamHost, { scenario: 'trigger-disabled-only' });
+
+    expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('data-disabled');
+  });
+
   it('removes a disabled non-native trigger from the tab order', async () => {
     const user = userEvent.setup();
     render(AccordionTriggerUpstreamHost, { scenario: 'disabled-non-native' });
@@ -64,5 +70,30 @@ describe('<Accordion.Trigger />', () => {
     const trigger = screen.getByRole('button', { name: 'header a' });
     expect(trigger).toHaveAttribute('data-panel-open');
     expect(trigger).not.toHaveAttribute('data-open');
+  });
+
+  describe('prop: id', () => {
+    it('labels the panel with a custom id', () => {
+      render(AccordionTriggerUpstreamHost, { scenario: 'custom-id', triggerId: 'custom' });
+
+      expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('id', 'custom');
+      expect(screen.getByText('Panel')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when given an empty id', async () => {
+      const { rerender } = render(AccordionTriggerUpstreamHost, {
+        scenario: 'custom-id',
+        triggerId: '',
+      });
+
+      expect(screen.getByRole('button', { name: 'Trigger' })).not.toHaveAttribute('id');
+      expect(screen.getByText('Panel')).not.toHaveAttribute('aria-labelledby');
+
+      await rerender({ scenario: 'custom-id', triggerId: undefined });
+
+      const generatedId = screen.getByRole('button', { name: 'Trigger' }).getAttribute('id');
+      expect(generatedId).toBeTruthy();
+      expect(screen.getByText('Panel')).toHaveAttribute('aria-labelledby', generatedId!);
+    });
   });
 });

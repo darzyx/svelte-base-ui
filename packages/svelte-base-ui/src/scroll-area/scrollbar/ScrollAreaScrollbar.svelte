@@ -76,7 +76,7 @@
         Math.max(minScroll, scrollValue + delta),
       );
 
-      area.handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+      area.handleScroll(viewportEl);
     }
 
     const removeWheelListener = addEventListener(node, 'wheel', handleWheel, { passive: false });
@@ -142,7 +142,7 @@
       viewportEl.scrollLeft = scrollRatio * maxScrollDistance;
     }
 
-    area.handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+    area.handleScroll(viewportEl);
 
     area.handlePointerDown(event);
   }

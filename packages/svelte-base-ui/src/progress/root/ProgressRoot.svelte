@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Render } from '../../use-render/index.js';
   import { clamp } from '../../utils/clamp.js';
-  import { formatNumber } from '../../utils/formatNumber.js';
+  import { createFormatLocale } from '../../utils/createFormatLocale.svelte.js';
+  import { formatRangeValue } from '../../utils/formatRangeValue.js';
   import { serializeStyle } from '../../utils/style.js';
   import { valueToPercent } from '../../utils/valueToPercent.js';
   import { visuallyHidden } from '../../utils/visuallyHidden.js';
@@ -25,6 +26,7 @@
   }: ProgressRootProps = $props();
 
   let labelId = $state<string | undefined>(undefined);
+  const formatLocale = createFormatLocale(() => locale);
 
   const computed = $derived.by(() => {
     let status: ProgressStatus = 'indeterminate';
@@ -38,9 +40,7 @@
       percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
       clampedValue = clamp(value, min, max);
       status = clampedValue === max ? 'complete' : 'progressing';
-      formattedValue = format
-        ? formatNumber(clampedValue, locale, format)
-        : formatNumber(percentageValue / 100, locale, { style: 'percent' });
+      formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale.current, format);
       defaultAriaValueText = formattedValue;
     }
 
@@ -50,8 +50,14 @@
   const componentState = $derived<ProgressRootState>({ status: computed.status });
 
   setProgressRootContext({
-    get formattedValue() {
-      return computed.formattedValue;
+    get clampedValue() {
+      return computed.clampedValue;
+    },
+    get format() {
+      return format;
+    },
+    get locale() {
+      return locale;
     },
     get percentageValue() {
       return computed.percentageValue;

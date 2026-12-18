@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import tlUserEvent from '@testing-library/user-event';
 import RadioGroupUpstreamHost from './__fixtures__/RadioGroupUpstreamHost.svelte';
+import RadioGroupTabStopHost from './__fixtures__/RadioGroupTabStopHost.svelte';
 
 describe('<RadioGroup /> (browser)', () => {
   it('should return null when no radio is selected (matching native behavior)', async () => {
@@ -246,6 +247,34 @@ describe('<RadioGroup /> (browser)', () => {
 
       expect(document.body.textContent).toContain('required');
       expect(document.activeElement).toBe(screen.getByTestId('item-a').element());
+    });
+  });
+
+  describe('hidden input size', () => {
+    it('grows from zero size to an on-screen 1px box when reported invalid', async () => {
+      const { container } = await render(RadioGroupTabStopHost, {
+        scenario: 'hidden-input-size',
+      });
+
+      const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
+      input.setCustomValidity('Invalid');
+      expect(input.validity.valid).toBe(false);
+      const before = input.getBoundingClientRect();
+      expect({ top: before.top, width: before.width, height: before.height }).toEqual({
+        top: 0,
+        width: 0,
+        height: 0,
+      });
+
+      input.reportValidity();
+      flushSync();
+
+      const after = input.getBoundingClientRect();
+      expect({ top: after.top, width: after.width, height: after.height }).toEqual({
+        top: 0,
+        width: 1,
+        height: 1,
+      });
     });
   });
 });

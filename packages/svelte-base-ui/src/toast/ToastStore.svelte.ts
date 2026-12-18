@@ -14,6 +14,16 @@ import type {
   ToastObject,
 } from './types.js';
 
+function returnFocusTo(element: HTMLElement | null): void {
+  const doc = ownerDocument(element);
+  // `body` can't be focused, so return focus to it by blurring whatever has it.
+  if (element === doc.body) {
+    (activeElement(doc) as HTMLElement | null)?.blur();
+  } else {
+    element?.focus({ preventScroll: true });
+  }
+}
+
 type ToastInternalUpdateOptions<Data extends object> = Partial<
   Omit<ToastObject<Data>, 'id' | 'updateKey'>
 >;
@@ -42,32 +52,22 @@ export interface ToastStoreState {
 export type ToastStoreInitialState = Partial<Omit<ToastStoreState, 'toastMetadata'>>;
 
 interface TimerInfo {
-  timeout?: Timeout | undefined;
+  timeout: Timeout;
+  /** Timestamp of the last time the timeout started running. */
   start: number;
+  /** Full timeout duration, used to restart a timer that elapsed while throttled. */
   delay: number;
+  /** Time left before the toast auto-dismisses, excluding any paused time. */
   remaining: number;
-  callback: () => void;
 }
 
 function resolvePromiseOptions<T, Data extends object>(
   options:
-    | string
-    | ToastManagerUpdateOptions<Data>
-    | ((result: T) => string | ToastManagerUpdateOptions<Data>),
+    string | ToastManagerAddOptions<Data> | ((result: T) => string | ToastManagerAddOptions<Data>),
   result?: T,
-): ToastManagerUpdateOptions<Data> {
-  if (typeof options === 'string') {
-    return {
-      description: options,
-    };
-  }
-
-  if (typeof options === 'function') {
-    const resolvedOptions = options(result as T);
-    return typeof resolvedOptions === 'string' ? { description: resolvedOptions } : resolvedOptions;
-  }
-
-  return options;
+): ToastManagerAddOptions<Data> {
+  const resolvedOptions = typeof options === 'function' ? options(result as T) : options;
+  return typeof resolvedOptions === 'string' ? { description: resolvedOptions } : resolvedOptions;
 }
 
 function createToastMetadata(toasts: StoredToast[]): Map<string, ToastMetadata> {
@@ -134,6 +134,18 @@ export class ToastStore<Data extends object = any> {
 
   #timers = new Map<string, TimerInfo>();
   #areTimersPaused = false;
+
+  /**
+   * Whether the provider's effects are torn down (e.g. while hidden/suspended).
+   * Timers don't run while suspended, independently of the hover/focus pause in `#areTimersPaused`.
+   */
+  #areTimersSuspended = false;
+
+  /**
+   * The element that held focus before a pointer press moved it into the viewport.
+   * Kept out of reactive state because `prevFocusElement` renders the F6 focus guards.
+   */
+  #pointerFocusOrigin: HTMLElement | null = null;
 
   constructor(initialState: ToastStoreInitialState = {}) {
     const initialToasts = (initialState.toasts ?? []).map((toast) => ({
@@ -279,19 +291,23 @@ export class ToastStore<Data extends object = any> {
   }
 
   disposeEffect = (): (() => void) => {
+    // When effects re-run after being torn down while keeping the store alive,
+    // resume the timers with their remaining time unless an interaction pauses them.
+    if (this.#areTimersSuspended) {
+      this.#areTimersSuspended = false;
+      if (!this.#areTimersPaused) {
+        this.#startTimers();
+      }
+    }
+
     return () => {
-      this.#timers.forEach((timer) => {
-        timer.timeout?.clear();
-      });
-      this.#timers.clear();
+      this.#areTimersSuspended = true;
+      this.#stopTimers();
     };
   };
 
   dispose = (): void => {
-    this.#timers.forEach((timer) => {
-      timer.timeout?.clear();
-    });
-    this.#timers.clear();
+    this.#clearTimers();
   };
 
   removeToast = (toastId: string, skipOnRemove: boolean = false): void => {
@@ -300,14 +316,11 @@ export class ToastStore<Data extends object = any> {
       return;
     }
 
-    const toast = this.#toasts[index];
     if (!skipOnRemove) {
-      toast?.onRemove?.();
+      this.#toasts[index].onRemove?.();
     }
 
-    const newToasts = [...this.#toasts];
-    newToasts.splice(index, 1);
-    this.#setToasts(newToasts);
+    this.#setToasts(this.#toasts.filter((_, toastIndex) => toastIndex !== index));
   };
 
   remove = this.removeToast;
@@ -317,22 +330,19 @@ export class ToastStore<Data extends object = any> {
     const limit = this.#limit;
     const id = toast.id || generateToastId();
 
-    if (toast.id) {
-      const existingToast = this.#toastMetadata.get(toast.id)?.value;
+    const existingToast = toast.id ? this.#toastMetadata.get(id)?.value : undefined;
 
-      if (existingToast) {
-        if (existingToast.transitionStatus === 'ending') {
-          this.removeToast(toast.id, true);
-        } else {
-          const {
-            id: _ignoredId,
-            transitionStatus: _ignoredTransitionStatus,
-            ...updates
-          } = toast as ToastManagerAddOptions<T> & { transitionStatus?: unknown };
-          this.updateToastInternal(toast.id, updates as ToastInternalUpdateOptions<T>, true, true);
-          return toast.id;
-        }
+    if (existingToast) {
+      if (existingToast.transitionStatus !== 'ending') {
+        const {
+          id: _ignoredId,
+          transitionStatus: _ignoredTransitionStatus,
+          ...updates
+        } = toast as ToastManagerAddOptions<T> & { transitionStatus?: unknown };
+        this.updateToastInternal(id, updates as ToastInternalUpdateOptions<T>, true, true);
+        return id;
       }
+      this.removeToast(id, true);
     }
 
     const toastToAdd: StoredToast<T> = {
@@ -342,12 +352,11 @@ export class ToastStore<Data extends object = any> {
       transitionStatus: 'starting',
     };
 
-    const updatedToasts = [toastToAdd, ...this.#toasts];
-    this.#setToasts(applyLimited(updatedToasts, limit));
+    this.#setToasts(applyLimited([toastToAdd, ...this.#toasts], limit));
 
     const duration = toastToAdd.timeout ?? timeout;
     if (toastToAdd.type !== 'loading' && duration > 0) {
-      this.#scheduleTimer(id, duration, () => this.closeToast(id));
+      this.#scheduleTimer(id, duration);
     }
 
     if (this.expandedOrOutOfFocus) {
@@ -391,14 +400,11 @@ export class ToastStore<Data extends object = any> {
     const timeout = this.#timeout;
     const toasts = this.#toasts;
     const prevToast = this.#toastMetadata.get(id)?.value;
-    if (!prevToast) {
-      return;
-    }
 
     // Ignore updates for toasts that are already closing.
     // This prevents races where async updates (e.g. promise success/error)
     // can block a dismissal from completing.
-    if (prevToast.transitionStatus === 'ending') {
+    if (!prevToast || prevToast.transitionStatus === 'ending') {
       return;
     }
 
@@ -413,30 +419,26 @@ export class ToastStore<Data extends object = any> {
     this.#setToasts(toasts.map((toast) => (toast.id === id ? nextToast : toast)));
 
     const nextTimeout = nextToast.timeout ?? timeout;
-    const prevTimeout = prevToast.timeout ?? timeout;
-
-    const timeoutUpdated = Object.hasOwn(updates, 'timeout');
 
     const shouldHaveTimer =
       nextToast.transitionStatus !== 'ending' && nextToast.type !== 'loading' && nextTimeout > 0;
 
     const hasTimer = this.#timers.has(id);
-    const timeoutChanged = prevTimeout !== nextTimeout;
-    const wasLoading = prevToast.type === 'loading';
 
     if (!shouldHaveTimer && hasTimer) {
       this.#clearTimer(id);
       return;
     }
 
-    // Schedule or reschedule timer if needed
+    // Schedule or reschedule timer if needed. The timeout can only differ from the
+    // previous one when the update carries its own `timeout`.
     if (
       shouldHaveTimer &&
-      (!hasTimer || timeoutChanged || timeoutUpdated || wasLoading || resetTimer)
+      (!hasTimer || Object.hasOwn(updates, 'timeout') || prevToast.type === 'loading' || resetTimer)
     ) {
       this.#clearTimer(id);
 
-      this.#scheduleTimer(id, nextTimeout, () => this.closeToast(id));
+      this.#scheduleTimer(id, nextTimeout);
 
       if (this.expandedOrOutOfFocus) {
         this.pauseTimers();
@@ -445,33 +447,28 @@ export class ToastStore<Data extends object = any> {
   };
 
   closeToast = (toastId?: string): void => {
-    const closeAll = toastId === undefined;
     const limit = this.#limit;
     const toasts = this.#toasts;
-    let toastsToClose: StoredToast[];
+    const isClosing = (toast: StoredToast) => toastId === undefined || toast.id === toastId;
 
-    if (closeAll) {
-      toastsToClose = toasts;
+    if (toastId === undefined) {
       this.#clearTimers();
-    } else {
-      const toast = this.#toastMetadata.get(toastId)?.value;
-      if (!toast) {
-        return;
-      }
-      toastsToClose = [toast];
+    } else if (this.#toastMetadata.get(toastId)?.value) {
       this.#clearTimer(toastId);
+    } else {
+      return;
     }
 
-    const endingToasts = toasts.map((item) =>
-      closeAll || item.id === toastId
-        ? { ...item, transitionStatus: 'ending' as const, height: 0 }
-        : item,
+    const newToasts = applyLimited(
+      toasts.map((toast) =>
+        isClosing(toast) ? { ...toast, transitionStatus: 'ending' as const, height: 0 } : toast,
+      ),
+      limit,
     );
-    const newToasts = applyLimited(endingToasts, limit);
     this.#setToasts(newToasts, !newToasts.some((toast) => toast.transitionStatus !== 'ending'));
 
-    toastsToClose.forEach((toast) => {
-      if (toast.transitionStatus !== 'ending') {
+    toasts.forEach((toast) => {
+      if (isClosing(toast) && toast.transitionStatus !== 'ending') {
         toast.onClose?.();
       }
     });
@@ -492,25 +489,22 @@ export class ToastStore<Data extends object = any> {
       type: 'loading',
     });
 
+    const settle = (type: 'success' | 'error', value: any) => {
+      const settledOptions = resolvePromiseOptions(options[type], value);
+      this.updateToast(id, {
+        ...settledOptions,
+        type,
+        timeout: settledOptions.timeout,
+      });
+    };
+
     const handledPromise = promiseValue
       .then((result: Value) => {
-        const successOptions = resolvePromiseOptions(options.success, result);
-        this.updateToast(id, {
-          ...successOptions,
-          type: 'success',
-          timeout: successOptions.timeout,
-        });
-
+        settle('success', result);
         return result;
       })
       .catch((error) => {
-        const errorOptions = resolvePromiseOptions(options.error, error);
-        this.updateToast(id, {
-          ...errorOptions,
-          type: 'error',
-          timeout: errorOptions.timeout,
-        });
-
+        settle('error', error);
         return Promise.reject(error);
       });
 
@@ -530,10 +524,24 @@ export class ToastStore<Data extends object = any> {
       return;
     }
     this.#areTimersPaused = true;
+    this.#stopTimers();
+  }
+
+  resumeTimers(): void {
+    if (!this.#areTimersPaused) {
+      return;
+    }
+    this.#areTimersPaused = false;
+    if (!this.#areTimersSuspended) {
+      this.#startTimers();
+    }
+  }
+
+  #stopTimers(): void {
     this.#timers.forEach((timer) => {
-      // Timers added while already paused have no running timeout, so their
-      // `remaining` is still the full delay and must be left alone.
-      if (timer.timeout) {
+      // Timers added while stopped never ran, and stopped timers already
+      // recorded their remaining time, so leave both alone.
+      if (timer.timeout.isStarted()) {
         timer.timeout.clear();
         // `start` is stamped on every resume, so subtracting from `remaining`
         // (rather than from the original delay) keeps repeated pause/resume
@@ -543,24 +551,45 @@ export class ToastStore<Data extends object = any> {
     });
   }
 
-  resumeTimers(): void {
-    if (!this.#areTimersPaused) {
-      return;
-    }
-    this.#areTimersPaused = false;
-    this.#timers.forEach((timer, id) => {
-      timer.remaining = timer.remaining > 0 ? timer.remaining : timer.delay;
-      timer.timeout ??= Timeout.create();
-      timer.timeout.start(timer.remaining, () => {
-        this.#handleTimerFired(id);
-        timer.callback();
-      });
-      timer.start = Date.now();
+  #startTimer = (timer: TimerInfo, id: string): void => {
+    timer.remaining = timer.remaining > 0 ? timer.remaining : timer.delay;
+    timer.timeout.start(timer.remaining, () => {
+      this.#clearTimer(id);
+      this.closeToast(id);
     });
+    timer.start = Date.now();
+  };
+
+  #startTimers(): void {
+    this.#timers.forEach(this.#startTimer);
   }
 
-  restoreFocusToPrevElement(): void {
-    this.#prevFocusElement?.focus({ preventScroll: true });
+  restoreFocusToPrevElement(): boolean {
+    returnFocusTo(this.#prevFocusElement);
+    const restored = !contains(this.#viewport, activeElement(ownerDocument(this.#viewport)));
+    // Clear the F6 origin so later visits don't restore stale focus. Keep it if focus couldn't
+    // leave: clearing it unmounts the focus guards, and a focused guard would drop focus without
+    // a blur, leaving the viewport `focused`.
+    if (restored) {
+      this.#prevFocusElement = null;
+    }
+    return restored;
+  }
+
+  /**
+   * Remembers where focus was before a pointer press inside the viewport, so closing the toast
+   * that took focus can put it back. Call it before the browser moves focus (on `pointerdown`).
+   */
+  recordPointerFocusOrigin(): void {
+    const viewport = this.#viewport;
+    const activeEl = activeElement(ownerDocument(viewport)) as HTMLElement | null;
+
+    if (!contains(viewport, activeEl)) {
+      this.#pointerFocusOrigin = activeEl;
+    } else if (isFocusVisible(activeEl)) {
+      // Focus is already inside through the keyboard, so an earlier pointer origin is stale.
+      this.#pointerFocusOrigin = null;
+    }
   }
 
   handleDocumentPointerDown = (event: PointerEvent): void => {
@@ -580,47 +609,27 @@ export class ToastStore<Data extends object = any> {
     this.#focused = false;
   };
 
-  #scheduleTimer(id: string, delay: number, callback: () => void): void {
-    const start = Date.now();
-    const shouldStartActive = !this.expandedOrOutOfFocus;
-    const currentTimeout = shouldStartActive ? Timeout.create() : undefined;
+  #scheduleTimer(id: string, delay: number): void {
+    const timer: TimerInfo = { timeout: Timeout.create(), start: 0, delay, remaining: delay };
+    this.#timers.set(id, timer);
 
-    currentTimeout?.start(delay, () => {
-      this.#handleTimerFired(id);
-      callback();
-    });
-
-    this.#timers.set(id, {
-      timeout: currentTimeout,
-      start,
-      delay,
-      remaining: delay,
-      callback,
-    });
+    if (!this.#areTimersSuspended && !this.expandedOrOutOfFocus) {
+      this.#startTimer(timer, id);
+    }
   }
 
   #clearTimers(): void {
     this.#timers.forEach((timer) => {
-      timer.timeout?.clear();
+      timer.timeout.clear();
     });
     this.#timers.clear();
     this.#areTimersPaused = false;
   }
 
   #clearTimer(id: string): void {
-    const timer = this.#timers.get(id);
-    timer?.timeout?.clear();
+    this.#timers.get(id)?.timeout.clear();
     this.#timers.delete(id);
 
-    this.#resetPausedStateIfNoTimersRemain();
-  }
-
-  #handleTimerFired(id: string): void {
-    this.#timers.delete(id);
-    this.#resetPausedStateIfNoTimersRemain();
-  }
-
-  #resetPausedStateIfNoTimersRemain(): void {
     if (this.#timers.size === 0) {
       // No timers remain to keep paused; clear the flag so a fresh toast's
       // running timer can be paused again on hover/focus.
@@ -639,8 +648,33 @@ export class ToastStore<Data extends object = any> {
   }
 
   #handleFocusManagement(toastId: string | undefined): void {
-    const activeEl = activeElement(ownerDocument(this.#viewport));
-    if (!this.#viewport || !contains(this.#viewport, activeEl) || !isFocusVisible(activeEl)) {
+    const toasts = this.#toasts;
+    const viewport = this.#viewport;
+    const activeEl = activeElement(ownerDocument(viewport));
+    // `contains` is `false` without a viewport.
+    if (!contains(viewport, activeEl)) {
+      return;
+    }
+
+    if (!isFocusVisible(activeEl)) {
+      // A pointer press focused a toast (or one of its buttons). When that toast is the one
+      // closing, return focus to where it was before the press instead of letting it fall to
+      // `<body>` on unmount. Closing another toast leaves it where it is.
+      const closingElement =
+        toastId === undefined
+          ? this.#viewport
+          : this.#toastMetadata.get(toastId)?.value.ref?.current;
+
+      if (contains(closingElement, activeEl)) {
+        const origin = this.#pointerFocusOrigin;
+        this.#pointerFocusOrigin = null;
+        if (origin) {
+          returnFocusTo(origin);
+        } else {
+          // The toast was reached with F6 first, so the F6 origin is the place to return to.
+          this.restoreFocusToPrevElement();
+        }
+      }
       return;
     }
 
@@ -649,23 +683,24 @@ export class ToastStore<Data extends object = any> {
       return;
     }
 
-    const toasts = this.#toasts;
     const currentIndex = this.toastIndex(toastId);
 
+    // A toast that was `limited` stays `inert` until the DOM updates, so it can't take focus yet.
     const scan = (from: number, step: number) => {
       for (let index = from; index >= 0 && index < toasts.length; index += step) {
-        if (toasts[index].transitionStatus !== 'ending') {
-          return toasts[index];
+        const element = toasts[index].ref?.current;
+        if (toasts[index].transitionStatus !== 'ending' && element && !element.inert) {
+          return element;
         }
       }
       return null;
     };
 
-    // Try to find the next toast that isn't animating out, then fall back to the previous one.
-    const nextToast = scan(currentIndex + 1, 1) ?? scan(currentIndex - 1, -1);
+    // Try to find the next toast that can hold focus, then fall back to the previous one.
+    const nextElement = scan(currentIndex + 1, 1) ?? scan(currentIndex - 1, -1);
 
-    if (nextToast) {
-      nextToast.ref?.current?.focus();
+    if (nextElement) {
+      nextElement.focus();
     } else {
       this.restoreFocusToPrevElement();
     }

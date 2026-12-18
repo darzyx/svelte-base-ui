@@ -112,4 +112,20 @@ describe('<Slider.Label />', () => {
 
     expect(document.body).toHaveFocus();
   });
+
+  describe('prop: render', () => {
+    it('labels the thumb with the id of the render element', () => {
+      render(SliderLabelHost, { scenario: 'render-custom-id' });
+
+      expect(screen.getByText('Volume')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', () => {
+      render(SliderLabelHost, { scenario: 'render-remove-id' });
+
+      expect(screen.getByText('Volume')).not.toHaveAttribute('id');
+      expect(screen.getByRole('slider')).not.toHaveAttribute('aria-labelledby');
+    });
+  });
 });

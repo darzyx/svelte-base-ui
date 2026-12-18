@@ -14,6 +14,7 @@ export interface RadioGroupContextValue<Value = any> {
   setTouched: (value: boolean) => void;
   readonly validation: FieldValidation;
   registerInputRef: (input: HTMLInputElement | null) => (() => void) | void;
+  syncTabStop: (triggerEl?: HTMLElement | null) => void;
 }
 
 const [getRadioGroupInternal, setRadioGroupInternal] = createContext<RadioGroupContextValue>();

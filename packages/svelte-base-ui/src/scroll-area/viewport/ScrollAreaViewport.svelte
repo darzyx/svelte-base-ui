@@ -1,27 +1,15 @@
-<script lang="ts">
-  import { untrack } from 'svelte';
-  import type { Attachment } from 'svelte/attachments';
-  import { Render } from '../../use-render/index.js';
-  import { useCSPContext } from '../../internals/csp-context/index.js';
-  import { useDirection } from '../../direction-provider/index.js';
+<script module lang="ts">
   import { clamp } from '../../utils/clamp.js';
-  import { NOOP } from '../../utils/empty.js';
-  import { getFiniteAnimations } from '../../utils/getFiniteAnimations.js';
-  import { ownerDocument } from '../../utils/owner.js';
   import { platform } from '../../utils/platform/index.js';
-  import { Timeout } from '../../utils/timeout.svelte.js';
-  import { MIN_THUMB_SIZE } from '../constants.js';
+  import {
+    DISABLE_SCROLLBAR_CLASS,
+    MIN_THUMB_SIZE,
+    SCROLL_AREA_STYLE_TEXT,
+  } from '../constants.js';
   import { getOffset } from '../utils/getOffset.js';
   import { normalizeScrollOffset } from '../utils/scrollEdges.js';
-  import {
-    scrollAreaOverflowStateMapping,
-    setScrollAreaViewportContext,
-    useScrollAreaRootContext,
-    type ScrollAreaHiddenState,
-  } from '../ScrollAreaContext.svelte.js';
-  import type { ScrollAreaViewportProps } from '../types.js';
+  import type { ScrollAreaHiddenState } from '../ScrollAreaContext.svelte.js';
 
-  const DISABLE_SCROLLBAR_CLASS = 'base-ui-disable-scrollbar';
   const OVERFLOW_EDGE_VARS = [
     '--scroll-area-overflow-x-start',
     '--scroll-area-overflow-x-end',
@@ -29,11 +17,26 @@
     '--scroll-area-overflow-y-end',
   ];
 
-  let overflowVarsRegistered = false;
+  // Module-level flag to ensure we only register the CSS properties once,
+  // regardless of how many Scroll Area components are mounted.
+  let scrollAreaOverflowVarsRegistered = false;
+
+  /**
+   * Registers the overflow CSS custom properties with `inherits: false` to prevent
+   * style recalculations from propagating through the entire subtree on scroll.
+   */
   function removeCSSVariableInheritance(): void {
-    if (overflowVarsRegistered || platform.engine.webkit) {
+    if (
+      scrollAreaOverflowVarsRegistered ||
+      // With `inherits: false`, an element that opts in with `inherit` can keep a stale value in
+      // WebKit when the viewport's value changes. `<ScrollArea.Content>` stops the inheritance
+      // through a stylesheet rule instead.
+      // See https://bugs.webkit.org/show_bug.cgi?id=325900
+      platform.engine.webkit
+    ) {
       return;
     }
+
     if (typeof CSS !== 'undefined' && 'registerProperty' in CSS) {
       for (const name of OVERFLOW_EDGE_VARS) {
         try {
@@ -48,7 +51,8 @@
         }
       }
     }
-    overflowVarsRegistered = true;
+
+    scrollAreaOverflowVarsRegistered = true;
   }
 
   function getHiddenState(viewport: HTMLElement): ScrollAreaHiddenState {
@@ -61,24 +65,96 @@
     };
   }
 
-  function applyOverscrollThumb(
-    thumbEl: HTMLElement,
-    sizeVar: string,
-    scrollFromStart: number,
-    maxScroll: number,
-    content: number,
-    size: number,
-    maxThumbOffset: number,
-  ): number {
-    const clamped = clamp(scrollFromStart, 0, maxScroll);
-    const overscroll = scrollFromStart - clamped;
-    const nextSize = Math.max(MIN_THUMB_SIZE, (size * content) / (content + Math.abs(overscroll)));
-
-    thumbEl.style.setProperty(sizeVar, overscroll ? `${nextSize}px` : '');
-
-    const offset = maxScroll ? (clamped / maxScroll) * maxThumbOffset : 0;
-    return offset + (overscroll > 0 ? size - nextSize : 0);
+  function getViewportMetrics(viewportEl: HTMLElement): number[] {
+    return [
+      viewportEl.clientHeight,
+      viewportEl.scrollHeight,
+      viewportEl.clientWidth,
+      viewportEl.scrollWidth,
+    ];
   }
+
+  /**
+   * Sizes and positions the thumb of one axis. Returns the thumb size followed by the scroll
+   * distances from the start and end edges, which are 0 while the axis is hidden.
+   */
+  function computeAxis(
+    scroll: number,
+    viewportSize: number,
+    contentSize: number,
+    scrollbarEl: HTMLElement | null,
+    thumbEl: HTMLElement | null,
+    vertical: boolean,
+    rtl: boolean,
+    hidden: boolean,
+    cornerOffset: number,
+  ): [thumbSize: number, scrollFromStart: number, scrollFromEnd: number] {
+    const axis = vertical ? 'y' : 'x';
+    const trackSize = (vertical ? scrollbarEl?.offsetHeight : scrollbarEl?.offsetWidth) || 0;
+    const ratio = viewportSize / contentSize;
+    const maxScroll = Math.max(0, contentSize - viewportSize);
+    // RTL scrolls from 0 down to `-maxScroll`; measure from the inline start edge so the math is
+    // direction-agnostic, then flip the resulting thumb offset back below.
+    const scrollFromStart = rtl ? -scroll : scroll;
+    // `normalizeScrollOffset` clamps internally.
+    const fromStart = hidden ? 0 : normalizeScrollOffset(scrollFromStart, maxScroll);
+    const fromEnd = hidden ? 0 : maxScroll - fromStart;
+
+    const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
+    const thumbOffset = getOffset(thumbEl, 'margin', axis);
+    const idealSize = (hidden ? 0 : viewportSize) - scrollbarOffset - thumbOffset;
+    const maxSize = scrollbarEl ? Math.min(trackSize - cornerOffset, idealSize) : idealSize;
+    const size = Math.max(MIN_THUMB_SIZE, maxSize * ratio);
+
+    if (scrollbarEl && thumbEl) {
+      const maxThumbOffset = trackSize - size - scrollbarOffset - thumbOffset;
+      // On overscroll (Safari rubber-band only) the thumb shrinks against the pinned edge, damped
+      // by `content / (content + overscroll)` to match native feedback.
+      const clamped = clamp(scrollFromStart, 0, maxScroll);
+      const overscroll = scrollFromStart - clamped;
+      const shrunkSize = Math.max(
+        MIN_THUMB_SIZE,
+        (size * contentSize) / (contentSize + Math.abs(overscroll)),
+      );
+
+      // The size flows through the thumb-size variable; passing an empty string removes the
+      // override, restoring the resting `var(...)` size.
+      thumbEl.style.setProperty(
+        vertical ? '--scroll-area-thumb-height' : '--scroll-area-thumb-width',
+        overscroll ? `${shrunkSize}px` : '',
+      );
+
+      // Slide proportionally; at the end edge push down by the shrink so the thumb stays pinned to
+      // it, while a start overscroll pins to offset 0.
+      const offset =
+        (maxScroll ? (clamped / maxScroll) * maxThumbOffset : 0) +
+        (overscroll > 0 ? size - shrunkSize : 0);
+      const translate = rtl ? -offset : offset;
+      thumbEl.style.transform = vertical
+        ? `translate3d(0,${translate}px,0)`
+        : `translate3d(${translate}px,0,0)`;
+    }
+
+    return [size, fromStart, fromEnd];
+  }
+</script>
+
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { Render } from '../../use-render/index.js';
+  import { useCSPContext } from '../../internals/csp-context/index.js';
+  import { useDirection } from '../../direction-provider/index.js';
+  import { NOOP } from '../../utils/empty.js';
+  import { getFiniteAnimations } from '../../utils/getFiniteAnimations.js';
+  import { ownerDocument } from '../../utils/owner.js';
+  import { Timeout } from '../../utils/timeout.svelte.js';
+  import {
+    scrollAreaOverflowStateMapping,
+    setScrollAreaViewportContext,
+    useScrollAreaRootContext,
+  } from '../ScrollAreaContext.svelte.js';
+  import type { ScrollAreaViewportProps } from '../types.js';
 
   let {
     class: classProp,
@@ -94,10 +170,17 @@
   const csp = useCSPContext();
 
   let programmaticScroll = true;
-  const lastMeasuredViewportMetrics: [number, number, number, number] = [NaN, NaN, NaN, NaN];
+  let lastMeasuredViewportMetrics: number[] = [];
 
   const scrollEndTimeout = Timeout.create();
   const waitForAnimationsTimeout = Timeout.create();
+
+  // Registering a property restyles the whole document. Doing it in `$effect.pre` before layout
+  // `$effect`s run lets that restyle share the commit's first style recalculation instead of
+  // repeating it.
+  $effect.pre(() => {
+    removeCSSVariableInheritance();
+  });
 
   $effect(() => () => {
     scrollEndTimeout.clear();
@@ -106,34 +189,22 @@
 
   function computeThumbPosition(): void {
     const viewportEl = area.viewportRef.current;
-    const scrollbarYEl = area.scrollbarYRef.current;
-    const scrollbarXEl = area.scrollbarXRef.current;
-    const thumbYEl = area.thumbYRef.current;
-    const thumbXEl = area.thumbXRef.current;
-    const cornerEl = area.cornerRef.current;
-
     if (!viewportEl) {
       return;
     }
 
-    const scrollableContentHeight = viewportEl.scrollHeight;
-    const scrollableContentWidth = viewportEl.scrollWidth;
-    const viewportHeight = viewportEl.clientHeight;
-    const viewportWidth = viewportEl.clientWidth;
-    const scrollTop = viewportEl.scrollTop;
-    const scrollLeft = viewportEl.scrollLeft;
-    const isFirstMeasurement = Number.isNaN(lastMeasuredViewportMetrics[0]);
-
-    lastMeasuredViewportMetrics[0] = viewportHeight;
-    lastMeasuredViewportMetrics[1] = scrollableContentHeight;
-    lastMeasuredViewportMetrics[2] = viewportWidth;
-    lastMeasuredViewportMetrics[3] = scrollableContentWidth;
-
-    if (isFirstMeasurement) {
+    if (lastMeasuredViewportMetrics.length === 0) {
+      if (typeof viewportEl.checkVisibility === 'function' && !viewportEl.checkVisibility()) {
+        return;
+      }
       area.setHasMeasuredScrollbar(true);
     }
 
-    if (scrollableContentHeight === 0 || scrollableContentWidth === 0) {
+    const metrics = getViewportMetrics(viewportEl);
+    const [viewportHeight, contentHeight, viewportWidth, contentWidth] = metrics;
+    lastMeasuredViewportMetrics = metrics;
+
+    if (contentHeight === 0 || contentWidth === 0) {
       return;
     }
 
@@ -142,94 +213,50 @@
     const currentCornerWidth = untrack(() => area.cornerWidth);
     const currentCornerHeight = untrack(() => area.cornerHeight);
 
+    const scrollbarYEl = area.scrollbarYRef.current;
+    const scrollbarXEl = area.scrollbarXRef.current;
     const nextHiddenState = getHiddenState(viewportEl);
-    const scrollbarYHidden = nextHiddenState.y;
-    const scrollbarXHidden = nextHiddenState.x;
-    const ratioX = viewportWidth / scrollableContentWidth;
-    const ratioY = viewportHeight / scrollableContentHeight;
-    const maxScrollLeft = Math.max(0, scrollableContentWidth - viewportWidth);
-    const maxScrollTop = Math.max(0, scrollableContentHeight - viewportHeight);
 
-    let scrollLeftFromStart = 0;
-    let scrollLeftFromEnd = 0;
-    if (!scrollbarXHidden) {
-      scrollLeftFromStart = normalizeScrollOffset(
-        dir === 'rtl' ? -scrollLeft : scrollLeft,
-        maxScrollLeft,
-      );
-      scrollLeftFromEnd = maxScrollLeft - scrollLeftFromStart;
-    }
-
-    const scrollTopFromStart = scrollbarYHidden
-      ? 0
-      : normalizeScrollOffset(scrollTop, maxScrollTop);
-    const scrollTopFromEnd = scrollbarYHidden ? 0 : maxScrollTop - scrollTopFromStart;
-    const nextWidth = scrollbarXHidden ? 0 : viewportWidth;
-    const nextHeight = scrollbarYHidden ? 0 : viewportHeight;
-
+    // Both stay 0 when either scrollbar is hidden.
     let nextCornerWidth = 0;
     let nextCornerHeight = 0;
-    if (!scrollbarXHidden && !scrollbarYHidden) {
+    if (!nextHiddenState.corner) {
       nextCornerWidth = scrollbarYEl?.offsetWidth || 0;
       nextCornerHeight = scrollbarXEl?.offsetHeight || 0;
     }
 
+    // Only subtract corner size from scrollbar dimensions if the corner hasn't been sized yet.
+    // Once sized, the layout will already account for it.
     const cornerNotYetSized = currentCornerWidth === 0 && currentCornerHeight === 0;
-    const cornerWidthOffset = cornerNotYetSized ? nextCornerWidth : 0;
-    const cornerHeightOffset = cornerNotYetSized ? nextCornerHeight : 0;
 
-    const scrollbarXOffset = getOffset(scrollbarXEl, 'padding', 'x');
-    const scrollbarYOffset = getOffset(scrollbarYEl, 'padding', 'y');
-    const thumbXOffset = getOffset(thumbXEl, 'margin', 'x');
-    const thumbYOffset = getOffset(thumbYEl, 'margin', 'y');
+    // Read both offsets before the first call writes its thumb styles; reading one afterwards
+    // would force a style recalculation on every scroll event.
+    const { scrollTop, scrollLeft } = viewportEl;
 
-    const idealNextWidth = nextWidth - scrollbarXOffset - thumbXOffset;
-    const idealNextHeight = nextHeight - scrollbarYOffset - thumbYOffset;
+    const [thumbHeight, scrollTopFromStart, scrollTopFromEnd] = computeAxis(
+      scrollTop,
+      viewportHeight,
+      contentHeight,
+      scrollbarYEl,
+      area.thumbYRef.current,
+      true,
+      false,
+      nextHiddenState.y,
+      cornerNotYetSized ? nextCornerHeight : 0,
+    );
+    const [thumbWidth, scrollLeftFromStart, scrollLeftFromEnd] = computeAxis(
+      scrollLeft,
+      viewportWidth,
+      contentWidth,
+      scrollbarXEl,
+      area.thumbXRef.current,
+      false,
+      dir === 'rtl',
+      nextHiddenState.x,
+      cornerNotYetSized ? nextCornerWidth : 0,
+    );
 
-    const maxNextWidth = scrollbarXEl
-      ? Math.min(scrollbarXEl.offsetWidth - cornerWidthOffset, idealNextWidth)
-      : idealNextWidth;
-    const maxNextHeight = scrollbarYEl
-      ? Math.min(scrollbarYEl.offsetHeight - cornerHeightOffset, idealNextHeight)
-      : idealNextHeight;
-
-    const clampedNextWidth = Math.max(MIN_THUMB_SIZE, maxNextWidth * ratioX);
-    const clampedNextHeight = Math.max(MIN_THUMB_SIZE, maxNextHeight * ratioY);
-
-    area.setThumbSize(clampedNextWidth, clampedNextHeight);
-
-    if (scrollbarYEl && thumbYEl) {
-      const maxThumbOffsetY =
-        scrollbarYEl.offsetHeight - clampedNextHeight - scrollbarYOffset - thumbYOffset;
-
-      const thumbOffsetY = applyOverscrollThumb(
-        thumbYEl,
-        '--scroll-area-thumb-height',
-        scrollTop,
-        maxScrollTop,
-        scrollableContentHeight,
-        clampedNextHeight,
-        maxThumbOffsetY,
-      );
-      thumbYEl.style.transform = `translate3d(0,${thumbOffsetY}px,0)`;
-    }
-
-    if (scrollbarXEl && thumbXEl) {
-      const maxThumbOffsetX =
-        scrollbarXEl.offsetWidth - clampedNextWidth - scrollbarXOffset - thumbXOffset;
-      const scrollFromStart = dir === 'rtl' ? -scrollLeft : scrollLeft;
-
-      const offsetX = applyOverscrollThumb(
-        thumbXEl,
-        '--scroll-area-thumb-width',
-        scrollFromStart,
-        maxScrollLeft,
-        scrollableContentWidth,
-        clampedNextWidth,
-        maxThumbOffsetX,
-      );
-      thumbXEl.style.transform = `translate3d(${dir === 'rtl' ? -offsetX : offsetX}px,0,0)`;
-    }
+    area.setThumbSize(thumbWidth, thumbHeight);
 
     const overflowMetricsPx = [
       scrollLeftFromStart,
@@ -242,17 +269,17 @@
       viewportEl.style.setProperty(cssVar, `${overflowMetricsPx[index]}px`);
     });
 
-    if (cornerEl) {
+    if (area.cornerRef.current) {
       area.setCornerSize(nextCornerWidth, nextCornerHeight);
     }
 
     area.setHiddenState(nextHiddenState);
 
     area.setOverflowEdges({
-      xStart: !scrollbarXHidden && scrollLeftFromStart > threshold.xStart,
-      xEnd: !scrollbarXHidden && scrollLeftFromEnd > threshold.xEnd,
-      yStart: !scrollbarYHidden && scrollTopFromStart > threshold.yStart,
-      yEnd: !scrollbarYHidden && scrollTopFromEnd > threshold.yEnd,
+      xStart: !nextHiddenState.x && scrollLeftFromStart > threshold.xStart,
+      xEnd: !nextHiddenState.x && scrollLeftFromEnd > threshold.xEnd,
+      yStart: !nextHiddenState.y && scrollTopFromStart > threshold.yStart,
+      yEnd: !nextHiddenState.y && scrollTopFromEnd > threshold.yEnd,
     });
   }
 
@@ -276,7 +303,7 @@
     if (csp.nonce) {
       styleEl.nonce = csp.nonce;
     }
-    styleEl.textContent = `.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}`;
+    styleEl.textContent = SCROLL_AREA_STYLE_TEXT;
     target.appendChild(styleEl);
   }
 
@@ -293,7 +320,6 @@
   });
 
   const viewportAttachment: Attachment<HTMLElement> = (node) => {
-    removeCSSVariableInheritance();
     ensureDisableScrollbarStyle(node);
     area.viewportRef.current = node;
 
@@ -309,19 +335,16 @@
     if (typeof ResizeObserver !== 'undefined') {
       let hasInitialized = false;
       resizeObserver = new ResizeObserver(() => {
-        if (!hasInitialized) {
-          hasInitialized = true;
-          if (
-            lastMeasuredViewportMetrics[0] === node.clientHeight &&
-            lastMeasuredViewportMetrics[1] === node.scrollHeight &&
-            lastMeasuredViewportMetrics[2] === node.clientWidth &&
-            lastMeasuredViewportMetrics[3] === node.scrollWidth
-          ) {
-            return;
-          }
+        // Avoid duplicate mount-time recompute when observer data matches what the mount
+        // scheduling pass already measured. If dimensions changed before the first observer
+        // delivery, keep the recompute so overflow transitions stay in sync.
+        if (
+          hasInitialized ||
+          getViewportMetrics(node).join() !== lastMeasuredViewportMetrics.join()
+        ) {
+          computeThumbPosition();
         }
-
-        computeThumbPosition();
+        hasInitialized = true;
       });
       resizeObserver.observe(node);
 
@@ -363,10 +386,7 @@
     computeThumbPosition();
 
     if (area.touchModality || !programmaticScroll) {
-      area.handleScroll({
-        x: vp.scrollLeft,
-        y: vp.scrollTop,
-      });
+      area.handleScroll(vp);
     }
 
     scrollEndTimeout.start(100, () => {
@@ -394,7 +414,7 @@
 
 <svelte:head>
   {#if !csp.disableStyleElements}
-    {@html `<style${csp.nonce ? ` nonce="${csp.nonce.replace(/"/g, '&quot;')}"` : ''} data-base-ui-disable-scrollbar>.${DISABLE_SCROLLBAR_CLASS}{scrollbar-width:none}.${DISABLE_SCROLLBAR_CLASS}::-webkit-scrollbar{display:none}</style>`}
+    {@html `<style${csp.nonce ? ` nonce="${csp.nonce.replace(/"/g, '&quot;')}"` : ''} data-base-ui-disable-scrollbar>${SCROLL_AREA_STYLE_TEXT}</style>`}
   {/if}
 </svelte:head>
 

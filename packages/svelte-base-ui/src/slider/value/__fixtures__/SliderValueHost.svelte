@@ -3,6 +3,7 @@
 
   export interface SliderValueHostProps {
     defaultValue?: number | readonly number[];
+    max?: number | undefined;
     format?: Intl.NumberFormatOptions | undefined;
     withThumbs?: boolean;
     onRenderChildren?: (formattedValues: string[], values: readonly number[]) => void;
@@ -10,13 +11,14 @@
 
   let {
     defaultValue = 40,
+    max,
     format,
     withThumbs = false,
     onRenderChildren,
   }: SliderValueHostProps = $props();
 </script>
 
-<Slider.Root {defaultValue} {format}>
+<Slider.Root {defaultValue} {max} {format}>
   {#if onRenderChildren}
     <Slider.Value data-testid="output">
       {#snippet children(formattedValues, values)}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Toolbar } from '../../index.js';
   import { DirectionProvider, type TextDirection } from '../../../direction-provider/index.js';
+  import { Portal } from '../../../internals/portal/index.js';
   import type { Orientation } from '../../../types/index.js';
   import OptionalToolbarConsumer from './OptionalToolbarConsumer.svelte';
 
@@ -14,12 +15,30 @@
       | 'focusable-individual'
       | 'focusable-first-disabled'
       | 'focusable-enabled-false'
-      | 'focusable-skip-input';
+      | 'focusable-skip-input'
+      | 'focus-mount-effect'
+      | 'focus-autofocus'
+      | 'focus-late-autofocus'
+      | 'portaled-popup';
     direction?: TextDirection;
     orientation?: Orientation;
+    showSecond?: boolean;
   }
 
-  let { scenario, direction = 'ltr', orientation = 'horizontal' }: Props = $props();
+  let {
+    scenario,
+    direction = 'ltr',
+    orientation = 'horizontal',
+    showSecond = false,
+  }: Props = $props();
+
+  let secondEl = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    if (scenario === 'focus-mount-effect') {
+      secondEl?.focus();
+    }
+  });
 </script>
 
 {#if scenario === 'context'}
@@ -92,5 +111,43 @@
     <Toolbar.Button>B1</Toolbar.Button>
     <Toolbar.Input value="" disabled focusableWhenDisabled={false} />
     <Toolbar.Button>B2</Toolbar.Button>
+  </Toolbar.Root>
+{:else if scenario === 'focus-mount-effect'}
+  <button type="button">Before</button>
+  <Toolbar.Root>
+    <Toolbar.Button>First</Toolbar.Button>
+    <Toolbar.Button bind:ref={secondEl}>Second</Toolbar.Button>
+  </Toolbar.Root>
+{:else if scenario === 'focus-autofocus'}
+  <button type="button">Before</button>
+  <Toolbar.Root>
+    <Toolbar.Button>First</Toolbar.Button>
+    <Toolbar.Button>
+      {#snippet render(props)}
+        <!-- svelte-ignore a11y_autofocus -->
+        <button {...props} type="button" autofocus>Second</button>
+      {/snippet}
+    </Toolbar.Button>
+  </Toolbar.Root>
+{:else if scenario === 'focus-late-autofocus'}
+  <button type="button">Before</button>
+  <Toolbar.Root>
+    <Toolbar.Button>First</Toolbar.Button>
+    {#if showSecond}
+      <Toolbar.Button>
+        {#snippet render(props)}
+          <!-- svelte-ignore a11y_autofocus -->
+          <button {...props} type="button" autofocus>Second</button>
+        {/snippet}
+      </Toolbar.Button>
+    {/if}
+  </Toolbar.Root>
+{:else if scenario === 'portaled-popup'}
+  <Toolbar.Root>
+    <Toolbar.Button data-testid="item-1">First</Toolbar.Button>
+    <Toolbar.Button data-testid="item-2">Second</Toolbar.Button>
+    <Portal>
+      <input data-testid="portaled" value="ab" />
+    </Portal>
   </Toolbar.Root>
 {/if}

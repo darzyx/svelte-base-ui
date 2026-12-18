@@ -22,7 +22,9 @@
       | 'overscroll'
       | 'subtree-anim-gc'
       | 'subtree-anim-finish'
-      | 'subtree-anim-unmount';
+      | 'subtree-anim-unmount'
+      | 'without-waapi'
+      | 'content-visibility-hidden';
     orientation?: 'vertical' | 'horizontal';
     direction?: 'ltr' | 'rtl';
     onViewportAttach?: (node: HTMLElement) => void;
@@ -114,4 +116,21 @@
       <ScrollArea.Viewport data-testid="viewport" {@attach forwardViewportAttach} />
     {/if}
   </ScrollArea.Root>
+{:else if mode === 'without-waapi'}
+  <ScrollArea.Root>
+    <ScrollArea.Viewport data-testid="viewport" {@attach forwardViewportAttach} />
+  </ScrollArea.Root>
+{:else if mode === 'content-visibility-hidden'}
+  <div data-testid="container" style="content-visibility: hidden;">
+    <ScrollArea.Root style="width: 200px; height: 200px;">
+      <ScrollArea.Viewport data-testid="viewport" style="width: 100%; height: 100%;">
+        <ScrollArea.Content>
+          <div style="height: 1000px;"></div>
+        </ScrollArea.Content>
+      </ScrollArea.Viewport>
+      <ScrollArea.Scrollbar data-testid="scrollbar" style="width: 10px;">
+        <ScrollArea.Thumb />
+      </ScrollArea.Scrollbar>
+    </ScrollArea.Root>
+  </div>
 {/if}

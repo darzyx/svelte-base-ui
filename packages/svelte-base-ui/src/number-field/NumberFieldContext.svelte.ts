@@ -17,6 +17,10 @@ export interface IncrementValueParameters {
   currentValue?: number | null | undefined;
   event?: Event | undefined;
   reason: NumberFieldChangeEventReason;
+  /**
+   * Number of multiples of the directional step to apply. Defaults to one.
+   */
+  steps?: number | undefined;
 }
 
 export const numberFieldStateAttributesMapping: StateAttributesMapping<NumberFieldRootState> = {
@@ -55,6 +59,7 @@ export const numberFieldStateAttributesMapping: StateAttributesMapping<NumberFie
 
 export interface NumberFieldContextValue {
   readonly id: string;
+  readonly form: string | undefined;
   readonly name: string | undefined;
   readonly nameProp: string | undefined;
   readonly value: number | null;
@@ -74,6 +79,7 @@ export interface NumberFieldContextValue {
   readonly allowWheelScrub: boolean;
   readonly snapOnStep: boolean;
   readonly allowOutOfRange: boolean;
+  readonly allowNegative: boolean;
   readonly format: Intl.NumberFormatOptions | undefined;
   readonly locale: Intl.LocalesArgument | undefined;
   readonly isScrubbing: boolean;
@@ -83,13 +89,17 @@ export interface NumberFieldContextValue {
   lastChangedValue: number | null;
   hasPendingCommit: boolean;
   getStepAmount(event?: EventWithOptionalKeyState): number;
-  getAllowedNonNumericKeys(): Set<string>;
   focusInput(): void;
   setInputElement(el: HTMLInputElement | null): void;
   setInputValue(val: string): void;
   setIsScrubbing(val: boolean): void;
-  incrementValue(amount: number, params: IncrementValueParameters): boolean;
-  setValue(unvalidatedValue: number | null, details: NumberFieldRootChangeEventDetails): boolean;
+  incrementValue(params: IncrementValueParameters): boolean;
+  setValue(
+    unvalidatedValue: number | null,
+    details: NumberFieldRootChangeEventDetails,
+    signedStep?: number,
+    steps?: number,
+  ): boolean;
   onValueCommitted(nextValue: number | null, eventDetails: NumberFieldRootCommitEventDetails): void;
 }
 

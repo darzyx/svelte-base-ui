@@ -2,7 +2,13 @@
   import { Progress } from '../../index.js';
 
   interface Props {
-    scenario: 'aria-full' | 'composed' | 'value-and-indicator' | 'value-only' | 'track-only';
+    scenario:
+      | 'aria-full'
+      | 'composed'
+      | 'value-and-indicator'
+      | 'value-only'
+      | 'track-only'
+      | 'root-only';
     value: number | null;
     min?: number;
     max?: number;
@@ -47,4 +53,6 @@
       <Progress.Indicator />
     </Progress.Track>
   </Progress.Root>
+{:else if scenario === 'root-only'}
+  <Progress.Root {value} {min} {max} {locale} {format} {getAriaValueText} />
 {/if}

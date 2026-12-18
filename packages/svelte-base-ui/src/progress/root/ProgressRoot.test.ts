@@ -1,8 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { Progress } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
+import { renderAndHydrate } from '../../test/hydrate.js';
 import ProgressRootUpstreamHost from './__fixtures__/ProgressRootUpstreamHost.svelte';
+
+function mockRuntimeLocale(locale: string) {
+  const NumberFormat = Intl.NumberFormat;
+  const spy = vi
+    .spyOn(Intl, 'NumberFormat')
+    .mockImplementation(function MockNumberFormat(requestedLocale, options) {
+      return new NumberFormat(requestedLocale ?? locale, options);
+    });
+  onTestFinished(() => spy.mockRestore());
+}
 
 function formatPercent(value: number) {
   return value.toLocaleString(undefined, { style: 'percent' });
@@ -330,6 +341,33 @@ describe('<Progress.Root />', () => {
       });
 
       expect(screen.getByTestId('value')).toHaveTextContent(expectedValue);
+    });
+  });
+
+  describe('server-side rendering', () => {
+    it('formats with en-US until hydrated, then with the runtime locale', async () => {
+      const format = { maximumFractionDigits: 1 };
+      mockRuntimeLocale('de-DE');
+
+      const result = await renderAndHydrate({
+        component: ProgressRootUpstreamHost,
+        props: {
+          scenario: 'root-only',
+          value: 1234.5,
+          max: 2000,
+          format,
+        },
+      });
+      try {
+        expect(result.ssrHtml).toContain(
+          `aria-valuetext="${(1234.5).toLocaleString('en-US', format)}"`,
+        );
+        expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
+          (1234.5).toLocaleString('de-DE', format),
+        );
+      } finally {
+        result.cleanup();
+      }
     });
   });
 });

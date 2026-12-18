@@ -2,15 +2,29 @@
   import { Collapsible } from '../../index.js';
 
   interface Props {
-    scenario: 'disabled' | 'disabled-non-native' | 'custom-id';
+    scenario:
+      | 'disabled'
+      | 'root-disabled-trigger-false'
+      | 'trigger-disabled-only'
+      | 'disabled-non-native'
+      | 'custom-id';
+    onOpenChange?: (open: boolean) => void;
   }
 
-  let { scenario }: Props = $props();
+  let { scenario, onOpenChange }: Props = $props();
 </script>
 
 {#if scenario === 'disabled'}
   <Collapsible.Root disabled>
     <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+  </Collapsible.Root>
+{:else if scenario === 'root-disabled-trigger-false'}
+  <Collapsible.Root disabled {onOpenChange}>
+    <Collapsible.Trigger disabled={false}>Trigger</Collapsible.Trigger>
+  </Collapsible.Root>
+{:else if scenario === 'trigger-disabled-only'}
+  <Collapsible.Root>
+    <Collapsible.Trigger disabled>Trigger</Collapsible.Trigger>
   </Collapsible.Root>
 {:else if scenario === 'disabled-non-native'}
   <Collapsible.Root disabled>

@@ -2,15 +2,20 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { clamp } from '../../utils/clamp.js';
   import { serializeStyle } from '../../utils/style.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import {
+    visuallyHiddenInput,
+    visuallyHiddenInputPinned,
+  } from '../../utils/visuallyHidden.js';
   import { ownerDocument } from '../../utils/owner.js';
-  import { contains } from '../../floating/utils/element.js';
+  import { activeElement, contains } from '../../utils/shadowDom.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import {
     createChangeEventDetails,
     createGenericEventDetails,
   } from '../../internals/createBaseUIEventDetails.js';
+  import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     createRegisterFieldControl,
@@ -138,10 +143,12 @@
   const ariaLabelledBy = $derived(getAriaLabelledBy());
   const inputAriaLabelledBy = $derived(ariaLabelledByProp == null ? ariaLabelledBy : undefined);
   const fieldDescProps = $derived(labelable.getDescriptionProps({}));
-  const ariaDescribedBy = $derived(
-    [ariaDescribedByProp, fieldDescProps['aria-describedby']].filter(Boolean).join(' ') ||
-      undefined,
-  );
+  const ariaDescribedBy = $derived.by(() => {
+    const descriptionIds = [ariaDescribedByProp, fieldDescProps['aria-describedby']]
+      .join(' ')
+      .match(/\S+/g);
+    return descriptionIds ? Array.from(new Set(descriptionIds)).join(' ') : undefined;
+  });
 
   $effect.pre(() => {
     field.setFilled(filled);
@@ -181,7 +188,7 @@
   });
 
   function focusInput(index: number): void {
-    const targetIndex = Math.min(Math.max(index, 0), Math.max(registeredInputs.length - 1, 0));
+    const targetIndex = clamp(index, 0, Math.max(registeredInputs.length - 1, 0));
     const target = registeredInputs[targetIndex];
     target?.focus();
     target?.select();
@@ -226,20 +233,29 @@
     field.setDirty(current !== field.validityData.initialValue);
     field.validation.change(current);
 
-    if (pendingFocus != null) {
-      const pf = pendingFocus;
-      pendingFocus = null;
-      if (pf.value === current) {
-        focusInput(pf.index);
-      }
+    const pendingFocusVal = pendingFocus;
+    pendingFocus = null;
+    if (pendingFocusVal?.value === current) {
+      focusInput(pendingFocusVal.index);
     }
 
-    if (pendingComplete != null) {
-      const pc = pendingComplete;
-      pendingComplete = null;
-      if (pc.value === current) {
-        completeValue(current, pc.eventDetails);
-      }
+    // When the value shrinks externally, move focus off slots past the first empty one so typing
+    // and Backspace keep working.
+    const focusedElement = activeElement(ownerDocument(rootEl));
+    if (
+      focusedElement &&
+      untrack(() => registeredInputs).indexOf(focusedElement as HTMLInputElement) > current.length
+    ) {
+      focusInput(current.length);
+      // Slots may not have their updated indexes yet when leading slots unmount, so sync the
+      // tab stop with the redirect target directly.
+      focusedIndex = current.length;
+    }
+
+    const pendingCompleteVal = pendingComplete;
+    pendingComplete = null;
+    if (pendingCompleteVal?.value === current) {
+      completeValue(current, pendingCompleteVal.eventDetails);
     }
   });
 
@@ -534,6 +550,7 @@
     onfocus={() => focusInput(0)}
     oninput={(e) => handleHiddenInputValue(e, 'input')}
     onchange={(e) => handleHiddenInputValue(e, 'change')}
-    style={serializeStyle(name ? visuallyHiddenInput : visuallyHidden)}
+    oninvalid={handleHiddenInputInvalid}
+    style={serializeStyle(name ? visuallyHiddenInput : visuallyHiddenInputPinned)}
   />
 {/if}

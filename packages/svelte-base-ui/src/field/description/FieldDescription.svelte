@@ -3,6 +3,7 @@
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { useFieldItemContext } from '../item/FieldItemContext.svelte.js';
   import type { FieldDescriptionProps } from '../types.js';
 
@@ -17,7 +18,9 @@
   }: FieldDescriptionProps = $props();
 
   const generatedId = $props.id();
-  const id = $derived(idProp ?? generatedId);
+  const id = $derived(
+    resolveRenderedId({ id: idProp ?? undefined, render }, generatedId) || undefined,
+  );
   const field = useFieldRootContext();
   const fieldItem = useFieldItemContext();
   const labelable = useLabelableContext();

@@ -20,7 +20,9 @@
   } from '../../internals/labelable-provider/index.js';
   import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
   import { serializeStyle } from '../../utils/style.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../utils/visuallyHidden.js';
+  import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';
+  import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel.js';
   import { stateAttributesMapping } from '../stateAttributesMapping.js';
   import { setSwitchRootContext } from './SwitchRootContext.svelte.js';
   import type { SwitchRootProps, SwitchRootState } from '../types.js';
@@ -119,7 +121,11 @@
     getLabelSource: () => hiddenInputEl,
     enableFallback: () => !nativeButton,
     labelSourceId: () => hiddenInputId,
-    ariaLabel: () => restProps['aria-label'] as string | undefined,
+    ariaLabel: () =>
+      resolveRenderedAriaLabel({
+        'aria-label': restProps['aria-label'] as string | undefined,
+        render,
+      }),
     baseId: labelBaseId,
   });
 
@@ -222,7 +228,9 @@
     };
   };
 
-  const hiddenInputStyle = $derived(serializeStyle(name ? visuallyHiddenInput : visuallyHidden));
+  const hiddenInputStyle = $derived(
+    serializeStyle(name ? visuallyHiddenInput : visuallyHiddenInputPinned),
+  );
 
   const hiddenInputValidationProps = $derived(
     mergePropsN([
@@ -291,4 +299,5 @@
   onchange={handleInputChange}
   onclick={handleInputClick}
   onfocus={handleInputFocus}
+  oninvalid={handleHiddenInputInvalid}
 />

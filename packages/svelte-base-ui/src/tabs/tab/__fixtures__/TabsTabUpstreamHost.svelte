@@ -10,7 +10,13 @@
     activateOnFocus = false,
     onTabRender,
   }: {
-    mode?: 'anchor' | 'outside-list' | 'two-tabs' | 'render-state';
+    mode?:
+      | 'anchor'
+      | 'outside-list'
+      | 'two-tabs'
+      | 'render-state'
+      | 'render-custom-id'
+      | 'render-undefined-id';
     value?: TabsTabValue;
     onValueChange?: TabsRootProps['onValueChange'];
     disabledSecond?: boolean;
@@ -57,6 +63,28 @@
         {/snippet}
       </Tabs.Tab>
     </Tabs.List>
+  </Tabs.Root>
+{:else if mode === 'render-custom-id'}
+  <Tabs.Root defaultValue="one">
+    <Tabs.List>
+      <Tabs.Tab value="one">
+        {#snippet render(props)}
+          <button {...props} id="custom">Tab</button>
+        {/snippet}
+      </Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="one">Panel</Tabs.Panel>
+  </Tabs.Root>
+{:else if mode === 'render-undefined-id'}
+  <Tabs.Root defaultValue="one">
+    <Tabs.List>
+      <Tabs.Tab value="one">
+        {#snippet render(props)}
+          <button {...props} id={undefined}>Tab</button>
+        {/snippet}
+      </Tabs.Tab>
+    </Tabs.List>
+    <Tabs.Panel value="one">Panel</Tabs.Panel>
   </Tabs.Root>
 {:else}
   <Tabs.Root defaultValue={0} {onValueChange}>

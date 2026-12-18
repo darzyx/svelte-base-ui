@@ -10,10 +10,7 @@ import {
   createGenericEventDetails,
 } from '../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../internals/reasons.js';
-import {
-  useNumberFieldContext,
-  type EventWithOptionalKeyState,
-} from './NumberFieldContext.svelte.js';
+import { useNumberFieldContext } from './NumberFieldContext.svelte.js';
 import { parseNumber } from './utils/parse.js';
 import type { NumberFieldChangeEventReason } from './types.js';
 
@@ -34,6 +31,7 @@ export function createNumberFieldStepperButton(options: CreateNumberFieldStepper
   const disabled = $derived(options.disabled() || nf.disabled || isAtBoundary);
   const effectiveDisabled = $derived(disabled || nf.readOnly);
 
+  const direction = isIncrement ? 1 : -1;
   const pressReason: NumberFieldChangeEventReason = isIncrement
     ? REASONS.incrementPress
     : REASONS.decrementPress;
@@ -63,14 +61,12 @@ export function createNumberFieldStepperButton(options: CreateNumberFieldStepper
   const pressAndHold = createPressAndHold({
     disabled: () => effectiveDisabled,
     getElement: () => nf.inputElement ?? buttonEl,
-    tick(triggerEvent) {
-      const amount = nf.getStepAmount(triggerEvent as EventWithOptionalKeyState | undefined);
-      return nf.incrementValue(amount, {
-        direction: isIncrement ? 1 : -1,
+    tick: (triggerEvent) =>
+      nf.incrementValue({
+        direction,
         event: triggerEvent,
         reason: pressReason,
-      });
-    },
+      }),
     onStop(nativeEvent) {
       const committed = nf.lastChangedValue ?? nf.valueRef.current;
       nf.onValueCommitted(committed, createGenericEventDetails(pressReason, nativeEvent));
@@ -99,11 +95,10 @@ export function createNumberFieldStepperButton(options: CreateNumberFieldStepper
 
     commitValue(event);
 
-    const amount = nf.getStepAmount(event);
     const prev = nf.valueRef.current;
 
-    nf.incrementValue(amount, {
-      direction: isIncrement ? 1 : -1,
+    nf.incrementValue({
+      direction,
       event,
       reason: pressReason,
     });

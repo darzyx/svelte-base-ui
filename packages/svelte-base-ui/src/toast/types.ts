@@ -63,7 +63,7 @@ export type ToastManagerAddOptions<Data extends object = any> = Omit<
 };
 
 export type ToastManagerUpdateOptions<Data extends object = any> = Partial<
-  ToastManagerAddOptions<Data>
+  Omit<ToastManagerAddOptions<Data>, 'id'>
 >;
 
 export interface ToastManagerPromiseOptions<Value, Data extends object = any> {

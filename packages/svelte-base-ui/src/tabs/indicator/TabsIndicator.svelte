@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom';
   import { Render } from '../../use-render/index.js';
   import PrehydrationScript from '../../internals/PrehydrationScript.svelte';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
@@ -10,6 +9,7 @@
   import { tabsStateAttributesMapping } from '../root/stateAttributesMapping.js';
   import { useTabsRootContext } from '../root/TabsRootContext.svelte.js';
   import { useTabsListContext } from '../list/TabsListContext.svelte.js';
+  import { getLayoutOffset } from '../utils/getLayoutOffset.js';
   import { tabsIndicatorPrehydrationScript } from './prehydrationScript.js';
   import type { TabsIndicatorProps, TabsIndicatorState } from '../types.js';
 
@@ -21,41 +21,6 @@
     activeTabSize: () => null,
   };
 
-  function getCumulativeOffset(element: HTMLElement): { left: number; top: number } {
-    let left = 0;
-    let top = 0;
-    let currentElement: HTMLElement | null = element;
-    while (currentElement != null) {
-      left += currentElement.offsetLeft;
-      top += currentElement.offsetTop;
-      const offsetParent = currentElement.offsetParent as HTMLElement | null;
-      if (offsetParent != null) {
-        left += offsetParent.clientLeft;
-        top += offsetParent.clientTop;
-      }
-      currentElement = offsetParent;
-    }
-    return { left, top };
-  }
-
-  function getLayoutOffset(
-    element: HTMLElement,
-    ancestor: HTMLElement,
-  ): { left: number; top: number } {
-    const elementOffset = getCumulativeOffset(element);
-    const ancestorOffset = getCumulativeOffset(ancestor);
-    let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
-    let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop;
-
-    let node: Node | null = getParentNode(element);
-    while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
-      left -= node.scrollLeft;
-      top -= node.scrollTop;
-      node = getParentNode(node);
-    }
-    return { left, top };
-  }
-
   function resolveTranslateLength(value: string | undefined, referenceSize: number): number {
     if (!value) return 0;
     const numeric = parseFloat(value);
@@ -65,16 +30,14 @@
 
   function getActiveTabTranslation(element: HTMLElement): { x: number; y: number } {
     const computedStyle = ownerWindow(element).getComputedStyle(element);
-    const { x, y } = getElementTransform(element, computedStyle);
-    let translateX = x;
-    let translateY = y;
+    let { x, y } = getElementTransform(element, computedStyle);
     const translate = (computedStyle as CSSStyleDeclaration & { translate?: string }).translate;
     if (translate && translate !== 'none') {
       const parts = translate.split(' ');
-      translateX += resolveTranslateLength(parts[0], element.offsetWidth);
-      translateY += resolveTranslateLength(parts[1], element.offsetHeight);
+      x += resolveTranslateLength(parts[0], element.offsetWidth);
+      y += resolveTranslateLength(parts[1], element.offsetHeight);
     }
-    return { x: translateX, y: translateY };
+    return { x, y };
   }
 
   let {

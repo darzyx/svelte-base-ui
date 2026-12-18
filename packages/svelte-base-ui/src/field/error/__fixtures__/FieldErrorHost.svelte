@@ -4,6 +4,7 @@
 
   let {
     scenario,
+    errorId,
     onTransitionEnd,
   }: {
     scenario:
@@ -19,12 +20,14 @@
       | 'form-error-single-array'
       | 'client-error-array'
       | 'empty-id'
+      | 'custom-id'
       | 'empty-form-error-array'
       | 'match-false-client-error'
       | 'specific-match-with-form-errors'
       | 'match-true'
       | 'anim-enter'
       | 'anim-exit';
+    errorId?: string | undefined;
     onTransitionEnd?: () => void;
   } = $props();
 
@@ -192,6 +195,11 @@
       </Field.Error>
     </Field.Root>
   </div>
+{:else if scenario === 'custom-id'}
+  <Field.Root invalid>
+    <Field.Control />
+    <Field.Error match id={errorId}>Message</Field.Error>
+  </Field.Root>
 {:else if scenario === 'anim-exit'}
   <div>
     {@html `<style>${exitStyle}</style>`}

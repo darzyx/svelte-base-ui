@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { RadioGroup, type RadioGroupChangeEventDetails } from './index.js';
 import { describeConformance } from '../test/describeConformance.js';
 import RadioGroupUpstreamHost from './__fixtures__/RadioGroupUpstreamHost.svelte';
+import RadioGroupTabStopHost from './__fixtures__/RadioGroupTabStopHost.svelte';
 
 describe('<RadioGroup />', () => {
   describeConformance(RadioGroup, () => ({
@@ -186,6 +187,26 @@ describe('<RadioGroup />', () => {
       expect(item).toHaveAttribute('aria-checked', 'false');
       await fireEvent.click(item);
       expect(item).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it('is not a tab stop when the whole group is disabled', async () => {
+      const user = userEvent.setup();
+      render(RadioGroupTabStopHost, { scenario: 'disabled-not-tab-stop' });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('lets a tabindex prop override the disabled group tab index', () => {
+      render(RadioGroupTabStopHost, { scenario: 'disabled-tabindex-override' });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
     });
   });
 
@@ -1260,6 +1281,61 @@ describe('<RadioGroup />', () => {
       const description = screen.getByText('description');
       expect(radio.getAttribute('aria-describedby')).toContain(error.getAttribute('id'));
       expect(radio.getAttribute('aria-describedby')).toContain(description.getAttribute('id'));
+    });
+  });
+
+  describe('prop: value tab stop sync', () => {
+    it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(RadioGroupTabStopHost, {
+        scenario: 'controlled-value',
+        value: 'a',
+      });
+      await Promise.resolve();
+      const [a, b] = screen.getAllByRole('radio');
+      expect(a!.tabIndex).toBe(0);
+
+      await rerender({ scenario: 'controlled-value', value: 'b' });
+      await user.tab();
+      expect(b).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'first', from: ['a', 'c'], to: ['b', 'c'] },
+      { name: 'last', from: ['c', 'a'], to: ['c', 'b'] },
+    ])(
+      'moves the tab stop to a newly mounted checked radio that replaces the $name radio',
+      async ({ from, to }) => {
+        const user = userEvent.setup();
+        const { rerender } = render(RadioGroupTabStopHost, {
+          scenario: 'dynamic-options',
+          options: from,
+          value: 'a',
+        });
+        await Promise.resolve();
+        expect(screen.getByTestId('a').tabIndex).toBe(0);
+
+        await rerender({ scenario: 'dynamic-options', options: to, value: 'b' });
+        await Promise.resolve();
+        await user.tab();
+        expect(screen.getByTestId('b')).toHaveFocus();
+      },
+    );
+
+    it('keeps the tab stop on the focused radio when the value changes', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(RadioGroupTabStopHost, {
+        scenario: 'controlled-value',
+        value: 'b',
+      });
+      await Promise.resolve();
+      const [a, b] = screen.getAllByRole('radio');
+      await user.tab();
+      expect(b).toHaveFocus();
+
+      await rerender({ scenario: 'controlled-value', value: 'a' });
+      expect(a).toBeChecked();
+      expect(b!.tabIndex).toBe(0);
     });
   });
 });

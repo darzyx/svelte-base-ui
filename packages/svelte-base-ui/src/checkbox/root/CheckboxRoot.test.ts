@@ -10,6 +10,7 @@ import { Checkbox, type CheckboxRootChangeEventDetails } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import { getSvelteComponentFilename } from '../../test/hydrate.js';
 import CheckboxRootUpstreamHost from './__fixtures__/CheckboxRootUpstreamHost.svelte';
+import CheckboxRootGroupedParentHost from './__fixtures__/CheckboxRootGroupedParentHost.svelte';
 
 let ssrServerPromise: Promise<ViteDevServer> | null = null;
 
@@ -1162,5 +1163,72 @@ describe('<Checkbox.Root />', () => {
 
     await user.click(checkbox);
     expect(checkbox).toHaveAttribute('aria-checked', 'false');
+  });
+
+  describe('grouped parent', () => {
+    const allValues = ['a', 'b', 'c'];
+
+    function getCheckedValues() {
+      return allValues.filter(
+        (value) => screen.getByTestId(value).getAttribute('aria-checked') === 'true',
+      );
+    }
+
+    async function cycleToNone(user: ReturnType<typeof userEvent.setup>) {
+      const parent = screen.getByTestId('parent');
+
+      await user.click(screen.getByTestId('a'));
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual(allValues);
+
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual([]);
+
+      await user.click(screen.getByRole('button', { name: 'force' }));
+      expect(parent).toHaveAttribute('aria-checked', 'mixed');
+
+      return parent;
+    }
+
+    it('returns to the mixed value once no longer forced after a full cycle', async () => {
+      const user = userEvent.setup();
+      render(CheckboxRootGroupedParentHost);
+      const parent = await cycleToNone(user);
+
+      await user.click(screen.getByRole('button', { name: 'unforce' }));
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual(['a']);
+    });
+
+    it('checks every child while forced indeterminate after a full cycle', async () => {
+      const user = userEvent.setup();
+      render(CheckboxRootGroupedParentHost);
+      const parent = await cycleToNone(user);
+
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual(allValues);
+    });
+
+    it('keeps the cycle when forced indeterminate while already mixed', async () => {
+      const user = userEvent.setup();
+      render(CheckboxRootGroupedParentHost, { disabledValue: 'a' });
+
+      const parent = screen.getByTestId('parent');
+
+      await user.click(screen.getByTestId('b'));
+      await user.click(parent);
+      expect(parent).toHaveAttribute('aria-checked', 'mixed');
+      expect(getCheckedValues()).toEqual(['b', 'c']);
+
+      await user.click(screen.getByRole('button', { name: 'force' }));
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual([]);
+
+      await user.click(screen.getByRole('button', { name: 'unforce' }));
+      await user.click(parent);
+      expect(getCheckedValues()).toEqual(['b']);
+    });
   });
 });

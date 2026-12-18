@@ -1,7 +1,8 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { NumberFieldRootProps } from '../types.js';
 import NumberFieldTestHost from '../__fixtures__/NumberFieldTestHost.svelte';
+import NumberFieldFormOwnershipHost from '../__fixtures__/NumberFieldFormOwnershipHost.svelte';
 
 function renderFullNumberField(
   rootProps: Omit<NumberFieldRootProps, 'children'> = {},
@@ -235,6 +236,36 @@ describe('<NumberField /> (browser)', () => {
       submitButton.click();
 
       expect(fieldValue).toBe('54.5');
+    });
+
+    it('only validates the form specified by `form`', async () => {
+      const onParentSubmit = vi.fn((event: SubmitEvent) => {
+        event.preventDefault();
+      });
+      const onExternalSubmit = vi.fn((event: SubmitEvent) => {
+        event.preventDefault();
+        return new FormData(event.currentTarget as HTMLFormElement).getAll('quantity');
+      });
+
+      const screen = await render(NumberFieldFormOwnershipHost, {
+        scenario: 'validate-external',
+        onParentSubmit,
+        onExternalSubmit,
+      });
+
+      await screen.getByRole('button', { name: 'Submit parent' }).click();
+      expect(onParentSubmit).toHaveBeenCalledOnce();
+
+      await screen.getByRole('button', { name: 'Submit external' }).click();
+      expect(onExternalSubmit).not.toHaveBeenCalled();
+
+      const input = screen.getByRole('textbox').element() as HTMLInputElement;
+      setInputValue(input, '12');
+      await Promise.resolve();
+
+      await screen.getByRole('button', { name: 'Submit external' }).click();
+      expect(onExternalSubmit).toHaveBeenCalledOnce();
+      expect(onExternalSubmit).toHaveReturnedWith(['12']);
     });
   });
 

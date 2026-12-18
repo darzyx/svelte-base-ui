@@ -1,6 +1,9 @@
 import { clamp } from '../utils/clamp.js';
+import { getDecimalPrecision } from '../utils/decimal.js';
 import { formatNumber } from '../utils/formatNumber.js';
 import type { ThumbCollisionBehavior } from './types.js';
+
+export { getDecimalPrecision };
 
 export function asc(a: number, b: number): number {
   return a - b;
@@ -12,23 +15,7 @@ export function getMidpoint(element: HTMLElement, vertical: boolean): number {
 }
 
 export function valueToPercent(value: number, min: number, max: number): number {
-  if (max === min) {
-    return 0;
-  }
-  return clamp(((value - min) * 100) / (max - min), 0, 100);
-}
-
-export function getDecimalPrecision(num: number): number {
-  if (num === 0) {
-    return 0;
-  }
-  if (Math.abs(num) < 1) {
-    const parts = num.toExponential().split('e-');
-    const mantissaDecimalPart = parts[0]?.split('.')[1];
-    return (mantissaDecimalPart ? mantissaDecimalPart.length : 0) + parseInt(parts[1] ?? '0', 10);
-  }
-  const decimalPart = num.toString().split('.')[1];
-  return decimalPart ? decimalPart.length : 0;
+  return ((value - min) * 100) / (max - min);
 }
 
 export function roundValueToStep(value: number, step: number, min: number): number {
@@ -112,22 +99,18 @@ export function getPushedThumbValues(
   for (let i = index + 1; i <= lastIndex; i += 1) {
     const minAllowed = nextValues[i - 1]! + minValueDifference;
     const maxAllowed = max - (lastIndex - i) * minValueDifference;
-    const initialValue = baseInitialValues[i]!;
-    let candidate = Math.max(nextValues[i]!, minAllowed);
-    if (initialValue < candidate) {
-      candidate = Math.max(initialValue, minAllowed);
-    }
+    const initialValue = baseInitialValues[i];
+    const candidate =
+      initialValue !== undefined && initialValue < values[i]! ? initialValue : values[i]!;
     nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
   }
 
   for (let i = index - 1; i >= 0; i -= 1) {
     const maxAllowed = nextValues[i + 1]! - minValueDifference;
     const minAllowed = min + i * minValueDifference;
-    const initialValue = baseInitialValues[i]!;
-    let candidate = Math.min(nextValues[i]!, maxAllowed);
-    if (initialValue > candidate) {
-      candidate = Math.min(initialValue, maxAllowed);
-    }
+    const initialValue = baseInitialValues[i];
+    const candidate =
+      initialValue !== undefined && initialValue > values[i]! ? initialValue : values[i]!;
     nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
   }
 
@@ -158,18 +141,14 @@ export function resolveThumbCollision(
   isArrayValue = false,
 ): ResolveThumbCollisionResult {
   const activeValues = currentValues ?? values;
-  const baselineValues = initialValues ?? values;
-  const range = activeValues.length > 1;
 
-  if (!range) {
+  if (activeValues.length < 2) {
     return {
       value: isArrayValue ? [nextValue] : nextValue,
       thumbIndex: 0,
       didSwap: false,
     };
   }
-
-  const minValueDifference = step * minStepsBetweenValues;
 
   if (behavior === 'push') {
     return {
@@ -187,6 +166,7 @@ export function resolveThumbCollision(
     };
   }
 
+  const minValueDifference = step * minStepsBetweenValues;
   const candidateValues = activeValues.slice();
   const previousNeighbor = candidateValues[pressedIndex - 1];
   const nextNeighbor = candidateValues[pressedIndex + 1];
@@ -195,65 +175,58 @@ export function resolveThumbCollision(
   const pressedValueAfterClamp = Number(clamp(nextValue, lowerBound, upperBound).toFixed(12));
   candidateValues[pressedIndex] = pressedValueAfterClamp;
 
+  let targetIndex = pressedIndex;
   if (behavior === 'swap') {
-    const pressedInitialValue = activeValues[pressedIndex]!;
+    const pressedValue = activeValues[pressedIndex]!;
     const epsilon = 1e-7;
-    const movingForward = nextValue > pressedInitialValue;
-    const movingBackward = nextValue < pressedInitialValue;
-
-    const shouldSwapForward =
-      movingForward && nextNeighbor != null && nextValue >= nextNeighbor - epsilon;
-    const shouldSwapBackward =
-      movingBackward && previousNeighbor != null && nextValue <= previousNeighbor + epsilon;
-
-    if (!shouldSwapForward && !shouldSwapBackward) {
-      return { value: candidateValues, thumbIndex: pressedIndex, didSwap: false };
+    if (nextValue > pressedValue && nextNeighbor != null && nextValue >= nextNeighbor - epsilon) {
+      targetIndex += 1;
+    } else if (
+      nextValue < pressedValue &&
+      previousNeighbor != null &&
+      nextValue <= previousNeighbor + epsilon
+    ) {
+      targetIndex -= 1;
     }
-
-    const targetIndex = shouldSwapForward ? pressedIndex + 1 : pressedIndex - 1;
-    const initialValuesForPush = candidateValues.map((_, index) => {
-      if (index === pressedIndex) {
-        return pressedValueAfterClamp;
-      }
-      return baselineValues[index] ?? activeValues[index]!;
-    });
-
-    const nextValueForTarget = shouldSwapForward
-      ? Math.max(nextValue, candidateValues[targetIndex]!)
-      : Math.min(nextValue, candidateValues[targetIndex]!);
-
-    const adjustedValues = getPushedThumbValues(
-      candidateValues,
-      targetIndex,
-      nextValueForTarget,
-      min,
-      max,
-      step,
-      minStepsBetweenValues,
-      initialValuesForPush,
-    );
-
-    const neighborIndex = shouldSwapForward ? targetIndex - 1 : targetIndex + 1;
-    const previousValue = adjustedValues[neighborIndex - 1];
-    const nextValueAfter = adjustedValues[neighborIndex + 1];
-
-    const neighborLowerBound = Math.max(
-      previousValue != null ? previousValue + minValueDifference : min,
-      min + neighborIndex * minValueDifference,
-    );
-    const neighborUpperBound = Math.min(
-      nextValueAfter != null ? nextValueAfter - minValueDifference : max,
-      max - (adjustedValues.length - 1 - neighborIndex) * minValueDifference,
-    );
-
-    adjustedValues[neighborIndex] = Number(
-      clamp(pressedValueAfterClamp, neighborLowerBound, neighborUpperBound).toFixed(12),
-    );
-
-    return { value: adjustedValues, thumbIndex: targetIndex, didSwap: true };
   }
 
-  return { value: candidateValues, thumbIndex: pressedIndex, didSwap: false };
+  if (targetIndex === pressedIndex) {
+    return { value: candidateValues, thumbIndex: pressedIndex, didSwap: false };
+  }
+
+  const initialValuesForPush = (initialValues ?? values).slice(0, candidateValues.length);
+  initialValuesForPush[pressedIndex] = pressedValueAfterClamp;
+  const nextValueForTarget =
+    targetIndex > pressedIndex
+      ? Math.max(nextValue, candidateValues[targetIndex]!)
+      : Math.min(nextValue, candidateValues[targetIndex]!);
+  const adjustedValues = getPushedThumbValues(
+    candidateValues,
+    targetIndex,
+    nextValueForTarget,
+    min,
+    max,
+    step,
+    minStepsBetweenValues,
+    initialValuesForPush,
+  );
+
+  // The previously pressed thumb stays in its original slot when focus moves to its neighbor.
+  const previousValue = adjustedValues[pressedIndex - 1];
+  const nextValueAfter = adjustedValues[pressedIndex + 1];
+  const neighborLowerBound = Math.max(
+    previousValue != null ? previousValue + minValueDifference : min,
+    min + pressedIndex * minValueDifference,
+  );
+  const neighborUpperBound = Math.min(
+    nextValueAfter != null ? nextValueAfter - minValueDifference : max,
+    max - (adjustedValues.length - 1 - pressedIndex) * minValueDifference,
+  );
+  adjustedValues[pressedIndex] = Number(
+    clamp(pressedValueAfterClamp, neighborLowerBound, neighborUpperBound).toFixed(12),
+  );
+
+  return { value: adjustedValues, thumbIndex: targetIndex, didSwap: true };
 }
 
 export function formatSliderNumber(

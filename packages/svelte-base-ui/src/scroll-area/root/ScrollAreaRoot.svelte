@@ -84,11 +84,10 @@
   const cornerRef = { current: null as HTMLElement | null };
 
   let activePointerId: number | null = null;
-  let startY = 0;
-  let startX = 0;
-  let startScrollTop = 0;
-  let startScrollLeft = 0;
-  let currentOrientation: 'vertical' | 'horizontal' = 'vertical';
+  // The drag's axis, with its pointer coordinate and scroll offset at the press.
+  let draggingVertical = true;
+  let startPointer = 0;
+  let startScroll = 0;
   let scrollPosition: ScrollAreaCoords = { x: 0, y: 0 };
   let savedSnapType: string | null = null;
 
@@ -106,17 +105,21 @@
     }
   }
 
-  function handleScroll(nextScrollPosition: ScrollAreaCoords): void {
-    const offsetX = nextScrollPosition.x - scrollPosition.x;
-    const offsetY = nextScrollPosition.y - scrollPosition.y;
+  function getDraggedThumb(): HTMLElement | null {
+    return (draggingVertical ? thumbYRef : thumbXRef).current;
+  }
 
-    scrollPosition = nextScrollPosition;
+  function handleScroll(viewportEl: HTMLElement): void {
+    const { x, y } = scrollPosition;
+    const { scrollLeft, scrollTop } = viewportEl;
 
-    if (offsetY !== 0) {
+    scrollPosition = { x: scrollLeft, y: scrollTop };
+
+    if (scrollTop !== y) {
       startScrolling(true);
     }
 
-    if (offsetX !== 0) {
+    if (scrollLeft !== x) {
       startScrolling(false);
     }
   }
@@ -134,28 +137,28 @@
       return;
     }
 
-    if (activePointerId !== null) {
-      const activeThumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
-      if (activeThumb?.hasPointerCapture?.(activePointerId)) {
-        return;
-      }
+    // A live drag holds capture for the active pointer — ignore other pointers.
+    // No capture means the release went missing entirely (silent capture drop
+    // with an id that never reappears, e.g. a lost touch contact), so let the
+    // new pointer take over the latch instead of leaving dragging dead.
+    if (activePointerId !== null && getDraggedThumb()?.hasPointerCapture?.(activePointerId)) {
+      return;
     }
 
-    activePointerId = event.pointerId;
-    startY = event.clientY;
-    startX = event.clientX;
     const targetEl = event.currentTarget as Element | null;
-    const orientationAttr = targetEl?.getAttribute('data-orientation');
-    currentOrientation = orientationAttr === 'horizontal' ? 'horizontal' : 'vertical';
+    const vertical = targetEl?.getAttribute('data-orientation') !== 'horizontal';
+
+    activePointerId = event.pointerId;
+    draggingVertical = vertical;
+    startPointer = vertical ? event.clientY : event.clientX;
 
     const viewportEl = viewportRef.current;
     if (viewportEl) {
-      startScrollTop = viewportEl.scrollTop;
-      startScrollLeft = viewportEl.scrollLeft;
+      startScroll = vertical ? viewportEl.scrollTop : viewportEl.scrollLeft;
       disableViewportSnap();
     }
 
-    const thumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
+    const thumb = getDraggedThumb();
     if (thumb && typeof thumb.setPointerCapture === 'function') {
       try {
         thumb.setPointerCapture(event.pointerId);
@@ -171,7 +174,7 @@
     }
 
     activePointerId = null;
-    if (currentOrientation === 'vertical') {
+    if (draggingVertical) {
       scrollingY = false;
       scrollYTimeout.clear();
     } else {
@@ -186,7 +189,7 @@
       savedSnapType = null;
     }
 
-    const thumb = currentOrientation === 'vertical' ? thumbYRef.current : thumbXRef.current;
+    const thumb = getDraggedThumb();
     if (
       thumb &&
       typeof thumb.hasPointerCapture === 'function' &&
@@ -210,15 +213,11 @@
       return;
     }
 
+    const vertical = draggingVertical;
     const viewportEl = viewportRef.current;
-    if (!viewportEl) {
-      return;
-    }
-
-    const vertical = currentOrientation === 'vertical';
-    const thumbEl = vertical ? thumbYRef.current : thumbXRef.current;
-    const scrollbarEl = vertical ? scrollbarYRef.current : scrollbarXRef.current;
-    if (!thumbEl || !scrollbarEl) {
+    const thumbEl = getDraggedThumb();
+    const scrollbarEl = (vertical ? scrollbarYRef : scrollbarXRef).current;
+    if (!viewportEl || !thumbEl || !scrollbarEl) {
       return;
     }
 
@@ -228,12 +227,11 @@
     const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
     const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
     const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
-    const delta = vertical ? event.clientY - startY : event.clientX - startX;
+    const delta = (vertical ? event.clientY : event.clientX) - startPointer;
     const scrollRatio = maxThumbOffset <= 0 ? 0 : delta / maxThumbOffset;
 
     const scrollableSize = vertical ? viewportEl.scrollHeight : viewportEl.scrollWidth;
     const viewportSize = vertical ? viewportEl.clientHeight : viewportEl.clientWidth;
-    const startScroll = vertical ? startScrollTop : startScrollLeft;
     const nextScroll = startScroll + scrollRatio * (scrollableSize - viewportSize);
 
     if (vertical) {

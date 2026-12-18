@@ -24,11 +24,16 @@
   }: CollapsibleTriggerProps = $props();
 
   const root = useCollapsibleRootContext();
-  const disabled = $derived(disabledProp ?? root.disabled);
+  const disabled = $derived(Boolean(disabledProp) || root.disabled);
 
   const { getButtonProps, buttonAttachment } = createButton({
     disabled: () => disabled,
     native: () => nativeButton,
+  });
+
+  const componentState = $derived<CollapsibleRootState>({
+    ...root.state,
+    disabled,
   });
 
   const renderProps = $derived([
@@ -45,7 +50,7 @@
 <Render
   defaultTagName="button"
   {render}
-  state={root.state}
+  state={componentState}
   {stateAttributesMapping}
   class={classProp}
   style={styleProp}

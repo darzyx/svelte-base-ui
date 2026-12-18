@@ -1,16 +1,33 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { Slider } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
+import { renderAndHydrate } from '../../test/hydrate.js';
 import { makeRect } from '../__fixtures__/test-utils.js';
 import SliderThumbHost from './__fixtures__/SliderThumbHost.svelte';
+
+function mockRuntimeLocale(locale: string) {
+  const NumberFormat = Intl.NumberFormat;
+  const spy = vi
+    .spyOn(Intl, 'NumberFormat')
+    .mockImplementation(function MockNumberFormat(requestedLocale, options) {
+      return new NumberFormat(requestedLocale ?? locale, options);
+    });
+  onTestFinished(() => spy.mockRestore());
+}
 
 describe('<Slider.Thumb />', () => {
   describeConformance(Slider.Thumb, () => ({
     wrapper: Slider.Root,
     refInstanceof: window.HTMLDivElement,
   }));
+
+  it('adds data-disabled when only the thumb is disabled', () => {
+    render(SliderThumbHost, { scenario: 'thumb-disabled-only' });
+
+    expect(screen.getByTestId('thumb')).toHaveAttribute('data-disabled');
+  });
 
   it('sets the thumb index data attribute', () => {
     render(SliderThumbHost, { scenario: 'index-attr' });
@@ -32,6 +49,30 @@ describe('<Slider.Thumb />', () => {
     it('prefers getAriaValueText over a direct aria-valuetext prop', () => {
       render(SliderThumbHost, { scenario: 'aria-valuetext-precedence' });
       expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '50 percent');
+    });
+
+    it('formats aria-valuetext with en-US until hydrated, then with the runtime locale', async () => {
+      const format = { maximumFractionDigits: 1 };
+      mockRuntimeLocale('de-DE');
+
+      const result = await renderAndHydrate({
+        component: SliderThumbHost,
+        props: {
+          scenario: 'ssr-format-locale',
+          format,
+        },
+      });
+      try {
+        expect(result.ssrHtml).toContain(
+          `aria-valuetext="${(1000).toLocaleString('en-US', format)}"`,
+        );
+        expect(screen.getByRole('slider')).toHaveAttribute(
+          'aria-valuetext',
+          (1000).toLocaleString('de-DE', format),
+        );
+      } finally {
+        result.cleanup();
+      }
     });
   });
 

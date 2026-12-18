@@ -7,6 +7,7 @@
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import { useFormContext } from '../../internals/form-context/index.js';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { createTransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { transitionStatusMapping } from '../../internals/stateAttributesMapping.js';
@@ -31,7 +32,6 @@
   }: FieldErrorProps = $props();
 
   const generatedId = $props.id();
-  const id = $derived(idProp ?? generatedId);
   const field = useFieldRootContext();
   const labelable = useLabelableContext();
   const form = useFormContext();
@@ -59,6 +59,11 @@
   });
 
   const transition = createTransitionStatus(() => rendered);
+  const id = $derived(
+    transition.mounted
+      ? resolveRenderedId({ id: idProp ?? undefined, render }, generatedId) || undefined
+      : undefined,
+  );
   let errorEl = $state.raw<HTMLDivElement | null>(null);
 
   $effect.pre(() => {

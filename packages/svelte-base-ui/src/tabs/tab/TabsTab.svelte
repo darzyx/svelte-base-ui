@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { BaseUIEvent } from '../../types/index.js';
   import { Render } from '../../use-render/index.js';
@@ -10,6 +11,7 @@
   } from '../../internals/composite/index.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { activeElement, contains } from '../../utils/shadowDom.js';
   import { tabsStateAttributesMapping } from '../root/stateAttributesMapping.js';
@@ -31,7 +33,11 @@
   }: TabsTabProps = $props();
 
   const generatedId = $props.id();
-  const id = $derived(idProp ?? generatedId);
+  const resolvedId = $derived(resolveRenderedId({ id: idProp, render }, generatedId) || undefined);
+  let renderedId = $state<string | null | undefined>(undefined);
+  const id = $derived(
+    (render ? (renderedId !== undefined ? renderedId : resolvedId) : resolvedId) || undefined,
+  );
 
   const root = useTabsRootContext();
   const list = useTabsListContext();
@@ -44,8 +50,9 @@
   const active = $derived(Object.is(value, root.value));
 
   let isNavigating = false;
-  let isPressing = false;
-  let isMainButton = false;
+  // Secondary presses (context menu, middle click) may focus the tab, but
+  // must not activate it with `activateOnFocus`.
+  let isSecondaryPress = false;
 
   // Keep highlighted index synced when active value changes externally
   $effect.pre(() => {
@@ -64,11 +71,8 @@
       return;
     }
 
-    if (listEl != null) {
-      const activeEl = activeElement(ownerDocument(listEl));
-      if (activeEl && contains(listEl, activeEl)) {
-        return;
-      }
+    if (listEl != null && contains(listEl, activeElement(ownerDocument(listEl)))) {
+      return;
     }
 
     if (!isDisabled) {
@@ -85,7 +89,26 @@
   const tabAttachment: Attachment<HTMLElement> = (node) => {
     const cleanBtn = buttonAttachment(node);
     const cleanObs = list.registerTabResizeObserverElement(node);
+
+    const syncRenderedId = () => {
+      const next = node.getAttribute('id');
+      untrack(() => {
+        renderedId = next;
+      });
+    };
+
+    syncRenderedId();
+    let idObserver: MutationObserver | undefined;
+    if (typeof MutationObserver !== 'undefined') {
+      idObserver = new MutationObserver(syncRenderedId);
+      idObserver.observe(node, { attributes: true, attributeFilter: ['id'] });
+    }
+
     return () => {
+      idObserver?.disconnect();
+      untrack(() => {
+        renderedId = undefined;
+      });
       cleanObs();
       cleanBtn?.();
     };
@@ -107,20 +130,20 @@
 
   function handleFocus(event: BaseUIEvent<FocusEvent>): void {
     if (active || disabled) return;
-    if (list.activateOnFocus && (!isPressing || isMainButton)) {
+    if (list.activateOnFocus && !isSecondaryPress) {
       activate(event);
     }
   }
 
   function handlePointerDown(event: BaseUIEvent<PointerEvent>): void {
     if (active || disabled) return;
-    isPressing = true;
-    isMainButton = event.button === 0;
+    isSecondaryPress = event.button !== 0;
+    // Registered for every button so a secondary press doesn't leave the tab
+    // stuck in the pressing state, which would suppress later focus activation.
     const doc = ownerDocument(event.currentTarget as Element);
 
     function handlePointerEnd() {
-      isPressing = false;
-      isMainButton = false;
+      isSecondaryPress = false;
       doc.removeEventListener('pointerup', handlePointerEnd);
       doc.removeEventListener('pointercancel', handlePointerEnd);
     }
@@ -148,7 +171,7 @@
       role: 'tab',
       'aria-controls': tabPanelId,
       'aria-selected': active,
-      id,
+      id: resolvedId,
       onclick: handleClick,
       onfocus: handleFocus,
       onpointerdown: handlePointerDown,

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
+  import { SCROLL_AREA_CONTENT_CLASS } from '../constants.js';
   import {
     scrollAreaOverflowStateMapping,
     useScrollAreaRootContext,
@@ -30,14 +31,14 @@
 
     let hasInitialized = false;
     const resizeObserver = new ResizeObserver(() => {
-      if (!hasInitialized) {
-        hasInitialized = true;
-        if (!computeOnInitialResize) {
-          return;
-        }
+      // ResizeObserver fires once upon observing. Skip that initial call to avoid
+      // double-calculating the thumb position on mount, unless the content mounted
+      // after the viewport's initial measurement (in which case this fire is what
+      // brings the overflow state in sync).
+      if (hasInitialized || computeOnInitialResize) {
+        computeThumbPosition();
       }
-
-      computeThumbPosition();
+      hasInitialized = true;
     });
 
     resizeObserver.observe(node);
@@ -50,6 +51,7 @@
   const renderProps = $derived([
     {
       role: 'presentation',
+      class: SCROLL_AREA_CONTENT_CLASS,
       style: {
         minWidth: 'fit-content',
       },

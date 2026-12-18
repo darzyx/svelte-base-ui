@@ -182,13 +182,14 @@
         cumulativeDelta = 0;
         didMoveRef = true;
         const dValue = direction === 'vertical' ? -movementY : movementX;
-        const stepAmount = nf.getStepAmount(event);
-        const rawAmount = dValue * stepAmount;
+        const rawAmount = dValue * nf.getStepAmount(event);
 
         if (rawAmount !== 0) {
           nf.allowInputSync = true;
-          nf.incrementValue(Math.abs(rawAmount), {
-            direction: rawAmount >= 0 ? 1 : -1,
+          const stepDirection = rawAmount >= 0 ? 1 : -1;
+          nf.incrementValue({
+            steps: dValue * stepDirection,
+            direction: stepDirection,
             event,
             reason: REASONS.scrub,
           });

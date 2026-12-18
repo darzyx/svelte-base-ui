@@ -25,14 +25,12 @@
   } from '../NumberFieldContext.svelte.js';
   import {
     ANY_MINUS_DETECT_RE,
-    ANY_MINUS_RE,
-    ANY_PLUS_DETECT_RE,
-    ANY_PLUS_RE,
     FORMAT_CONTROL_DETECT_RE,
     formatNumber,
     getNumberLocaleDetails,
     isNumeralChar,
     parseNumber,
+    SIGN_RE,
   } from '../utils/parse.js';
   import {
     hasNumberFormatRoundingOptions,
@@ -139,8 +137,7 @@
 
       event.preventDefault();
       nf.allowInputSync = true;
-      const amount = nf.getStepAmount(event);
-      const changed = nf.incrementValue(amount, {
+      const changed = nf.incrementValue({
         direction: delta > 0 ? -1 : 1,
         reason: REASONS.wheel,
         event,
@@ -210,25 +207,26 @@
     }
 
     const formatOptions = nf.format as NumberFormatOptionsWithRounding | undefined;
-    const parsedValue = parseNumber(nf.inputValue, nf.locale, formatOptions);
-    if (parsedValue === null) {
+
+    // Without a manual edit, the visible text is purely formatted display, so keep the
+    // authoritative numeric value rather than re-parsing it: rounded text discards precision,
+    // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
+    // a programmatic change).
+    let committed = hadManualInput ? parseNumber(nf.inputValue, nf.locale, formatOptions) : nf.value;
+    if (hadManualInput && committed === null) {
       return;
     }
 
-    const hasRoundingOptions = hasNumberFormatRoundingOptions(formatOptions);
-
-    let committed: number | null;
-    if (!hadManualInput && !hasRoundingOptions) {
-      committed = nf.value;
-    } else if (hasRoundingOptions) {
-      committed = removeFloatingPointErrors(parsedValue, formatOptions);
-    } else {
-      committed = parsedValue;
+    // Explicit rounding options apply to the committed value, whether typed or external. Avoid
+    // applying Intl's default precision unless the format opts into rounding.
+    if (committed !== null && hasNumberFormatRoundingOptions(formatOptions)) {
+      committed = removeFloatingPointErrors(committed, formatOptions);
     }
 
     const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, event);
     const prevValue = nf.value;
-    const shouldUpdateValue = prevValue !== committed;
+    // A `NaN` value never equals itself, so don't treat it as changed on every blur
+    const shouldUpdateValue = prevValue !== committed && !Number.isNaN(committed);
     const shouldCommit = hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange;
 
     let committedValue = committed;
@@ -266,29 +264,33 @@
       return;
     }
 
-    nf.allowInputSync = false;
     const targetValue = target.value;
 
     if (targetValue.trim() === '') {
+      nf.allowInputSync = false;
       nf.setInputValue(targetValue);
       nf.setValue(null, createChangeEventDetails(REASONS.inputClear, event));
       return;
     }
 
-    const allowedNonNumericKeys = nf.getAllowedNonNumericKeys();
+    const keySet = nf.allowNegative ? 'signedKeys' : 'keys';
+    const details = getNumberLocaleDetails(nf.locale, nf.format);
+    const allowedKeys = details[keySet];
     const isValidCharacterString = Array.from(targetValue).every(
       (ch) =>
         isNumeralChar(ch) ||
         ANY_MINUS_DETECT_RE.test(ch) ||
-        allowedNonNumericKeys.has(ch) ||
+        allowedKeys.includes(ch) ||
         FORMAT_CONTROL_DETECT_RE.test(ch),
     );
 
+    // A rejected change leaves the synced text in place, so it doesn't count as a manual edit
     if (!isValidCharacterString) {
       target.value = nf.inputValue;
       return;
     }
 
+    nf.allowInputSync = false;
     const parsedValue = parseNumber(targetValue, nf.locale, nf.format);
 
     nf.setInputValue(targetValue);
@@ -304,55 +306,36 @@
     }
 
     const hadManualInput = !nf.allowInputSync;
-    const allowedNonNumericKeys = nf.getAllowedNonNumericKeys();
+    const keySet = nf.allowNegative ? 'signedKeys' : 'keys';
+    const details = getNumberLocaleDetails(nf.locale, nf.format);
+    const allowedKeys = details[keySet];
 
-    let isAllowedNonNumericKey = allowedNonNumericKeys.has(event.key);
+    const key = event.key;
+    let isAllowedNonNumericKey = key.length === 1 && allowedKeys.includes(key);
 
-    const { decimal, currency, percentSign } = getNumberLocaleDetails(nf.locale, nf.format);
+    const { decimal, currency, percentSign } = details;
 
     const target = event.currentTarget as HTMLInputElement;
-    const selectionStart = target.selectionStart;
-    const selectionEnd = target.selectionEnd;
+    const { selectionStart, selectionEnd } = target;
     const currentInputValue = nf.inputValue;
-    const isAllSelected = selectionStart === 0 && selectionEnd === currentInputValue.length;
 
-    const selectionContainsIndex = (index: number) =>
-      selectionStart != null &&
-      selectionEnd != null &&
-      index >= selectionStart &&
-      index < selectionEnd;
+    // A sign or formatting symbol can replace the existing one in the selection.
+    if (
+      isAllowedNonNumericKey &&
+      (SIGN_RE.test(key) || [decimal, currency, percentSign].includes(key))
+    ) {
+      const index = SIGN_RE.test(key)
+        ? currentInputValue.search(SIGN_RE)
+        : currentInputValue.indexOf(key);
+      isAllowedNonNumericKey =
+        index < 0 ||
+        (selectionStart != null &&
+          selectionEnd != null &&
+          selectionStart <= index &&
+          index < selectionEnd);
+    }
 
-    const signGroups = [
-      [ANY_MINUS_DETECT_RE, ANY_MINUS_RE],
-      [ANY_PLUS_DETECT_RE, ANY_PLUS_RE],
-    ] as const;
-    signGroups.forEach(([detectRe, globalRe]) => {
-      if (
-        detectRe.test(event.key) &&
-        Array.from(allowedNonNumericKeys).some((k) => detectRe.test(k))
-      ) {
-        const existingIndex = currentInputValue.search(globalRe);
-        const isReplacingExisting = existingIndex !== -1 && selectionContainsIndex(existingIndex);
-        isAllowedNonNumericKey =
-          !(
-            ANY_MINUS_DETECT_RE.test(currentInputValue) ||
-            ANY_PLUS_DETECT_RE.test(currentInputValue)
-          ) ||
-          isAllSelected ||
-          isReplacingExisting;
-      }
-    });
-
-    [decimal, currency, percentSign].forEach((symbol) => {
-      if (symbol && event.key === symbol) {
-        const symbolIndex = currentInputValue.indexOf(symbol);
-        const isSymbolHighlighted = selectionContainsIndex(symbolIndex);
-        isAllowedNonNumericKey = symbolIndex === -1 || isAllSelected || isSymbolHighlighted;
-      }
-    });
-
-    const isNavigateKey = NAVIGATE_KEYS.has(event.key);
-    const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    const isStepKey = key === 'ArrowUp' || key === 'ArrowDown';
 
     if (
       event.which === 229 ||
@@ -361,28 +344,26 @@
       event.ctrlKey ||
       event.metaKey ||
       isAllowedNonNumericKey ||
-      isNumeralChar(event.key) ||
-      isNavigateKey
+      isNumeralChar(key) ||
+      NAVIGATE_KEYS.has(key)
     ) {
       return;
     }
 
     let boundaryValue: number | null = null;
-    if (event.key === 'Home' && nf.min != null) {
+    if (key === 'Home' && nf.min != null) {
       boundaryValue = nf.min;
-    } else if (event.key === 'End' && nf.max != null) {
+    } else if (key === 'End' && nf.max != null) {
       boundaryValue = nf.max;
     }
 
-    if (event.key.length > 1 && !isStepKey && boundaryValue === null) {
+    if (key.length > 1 && !isStepKey && boundaryValue === null) {
       return;
     }
 
     const currentValue = hadManualInput
       ? parseNumber(currentInputValue, nf.locale, nf.format)
       : null;
-
-    const amount = nf.getStepAmount(event);
 
     event.preventDefault();
     event.stopPropagation();
@@ -398,8 +379,8 @@
         nf.lastChangedValue = nf.valueRef.current;
       }
 
-      changed = nf.incrementValue(amount, {
-        direction: event.key === 'ArrowUp' ? 1 : -1,
+      changed = nf.incrementValue({
+        direction: key === 'ArrowUp' ? 1 : -1,
         currentValue,
         event,
         reason: REASONS.keyboard,
@@ -458,6 +439,7 @@
   const renderProps = $derived([
     {
       id: nf.id,
+      form: nf.form,
       type: 'text',
       role: 'textbox',
       inputmode: nf.inputMode,

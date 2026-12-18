@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import PrehydrationScript from '../../internals/PrehydrationScript.svelte';
   import { mergePropsN } from '../../merge-props/index.js';
+  import { createFormatLocale } from '../../utils/createFormatLocale.svelte.js';
   import { ownerWindow } from '../../utils/owner.js';
   import { serializeStyle } from '../../utils/style.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { visuallyHidden } from '../../utils/visuallyHidden.js';
   import { contains, matchesFocusVisible } from '../../floating/utils/element.js';
   import { useDirection } from '../../direction-provider/index.js';
   import {
@@ -93,16 +94,21 @@
   const disabled = $derived(slider.disabled || disabledProp);
   const inputId = $derived(range ? defaultInputId : labelableId());
 
+  // Resolved here rather than in Root, since this part can hydrate independently.
+  const formatLocale = createFormatLocale(() => slider.locale);
+
   const thumbValue = $derived<number | undefined>(slider.values[index]);
   const percent = $derived(
     thumbValue !== undefined ? valueToPercent(thumbValue, slider.min, slider.max) : NaN,
   );
-  const formattedValue = $derived(formatSliderNumber(thumbValue, slider.locale, slider.format));
+  const formattedValue = $derived(
+    formatSliderNumber(thumbValue, formatLocale.current, slider.format),
+  );
   const ariaValueText = $derived(
     getAriaValueText && thumbValue !== undefined
       ? getAriaValueText(formattedValue, thumbValue, index)
       : (ariaValueTextProp ??
-          getDefaultAriaValueText(slider.values, index, slider.format, slider.locale)),
+          getDefaultAriaValueText(slider.values, index, slider.format, formatLocale.current)),
   );
   const ariaLabel = $derived(getAriaLabel ? getAriaLabel(index) : ariaLabelProp);
 
@@ -116,7 +122,10 @@
     () => inputEl,
   );
 
-  function computeInsetPosition(): void {
+  // The last position and indicator edge applied, including updates that haven't rendered yet.
+  let appliedInset: [number | undefined, number] = [undefined, -1];
+
+  function computeInsetPosition(sync = false): void {
     const control = slider.controlElement;
     const thumb = thumbEl;
     if (!control || !thumb) return;
@@ -124,51 +133,63 @@
     const thumbRect = thumb.getBoundingClientRect();
     const controlRect = control.getBoundingClientRect();
     const side = slider.orientation === 'vertical' ? 'height' : 'width';
-    if (controlRect[side] <= 0) {
-      positionPercent = undefined;
-      if (index === 0) {
-        slider.setIndicatorPosition((prev) => [undefined, prev[1]]);
-      } else if (last) {
-        slider.setIndicatorPosition((prev) => [prev[0], undefined]);
-      }
+
+    // A hidden control measures 0, so keep the last position until it can be measured again.
+    if (!controlRect[side]) {
       return;
     }
 
     const controlSize = controlRect[side] - thumbRect[side];
     const thumbOffsetFromControlEdge = thumbRect[side] / 2 + (controlSize * percent) / 100;
     const nextPositionPercent = (thumbOffsetFromControlEdge / controlRect[side]) * 100;
+    // `min === max` has no valid position, which hides the thumb.
     const nextInsetPosition = Number.isFinite(nextPositionPercent)
       ? nextPositionPercent
       : undefined;
 
-    positionPercent = nextInsetPosition;
-
+    // The indicator edge this thumb drives: 0 = start, 1 = end, -1 = none.
+    let indicatorEdge = -1;
     if (index === 0) {
-      slider.setIndicatorPosition((prev) => [nextInsetPosition, prev[1]]);
+      indicatorEdge = 0;
     } else if (last) {
-      slider.setIndicatorPosition((prev) => [prev[0], nextInsetPosition]);
+      indicatorEdge = 1;
+    }
+
+    const [appliedPosition, appliedEdge] = appliedInset;
+    if (nextInsetPosition === appliedPosition && indicatorEdge === appliedEdge) {
+      return;
+    }
+
+    appliedInset = [nextInsetPosition, indicatorEdge];
+
+    const update = () => {
+      positionPercent = nextInsetPosition;
+
+      if (indicatorEdge === 0) {
+        slider.setIndicatorPosition((prev) => [nextInsetPosition, prev[1]]);
+      } else if (indicatorEdge === 1) {
+        slider.setIndicatorPosition((prev) => [prev[0], nextInsetPosition]);
+      }
+    };
+
+    if (sync) {
+      flushSync(update);
+    } else {
+      update();
     }
   }
 
   $effect.pre(() => {
-    void slider.inset;
-    if (slider.inset) {
-      queueMicrotask(computeInsetPosition);
-    }
-  });
-
-  $effect.pre(() => {
     void percent;
     void slider.orientation;
-    void slider.controlElement;
-    void thumbEl;
     void index;
     void last;
     if (!slider.inset) {
+      appliedInset = [undefined, -1];
       positionPercent = undefined;
       return;
     }
-    computeInsetPosition();
+    untrack(() => computeInsetPosition());
   });
 
   $effect(() => {
@@ -177,13 +198,33 @@
     const thumb = thumbEl;
     if (!control || !thumb) return undefined;
 
-    const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
-    if (typeof ResizeObserverCtor !== 'function') return undefined;
+    let resizeObserver: ResizeObserver | undefined;
+    let cancelled = false;
 
-    const ro = new ResizeObserverCtor(() => computeInsetPosition());
-    ro.observe(control);
-    ro.observe(thumb);
-    return () => ro.disconnect();
+    queueMicrotask(() => {
+      const currentControl = slider.controlElement;
+      const currentThumb = thumbEl;
+      if (cancelled || !currentControl || !currentThumb) {
+        return;
+      }
+
+      const ResizeObserverCtor = ownerWindow(currentControl).ResizeObserver;
+      if (typeof ResizeObserverCtor === 'function') {
+        // Observer callbacks run before paint; flush so a resize never paints a stale position.
+        resizeObserver = new ResizeObserverCtor(() => computeInsetPosition(true));
+        resizeObserver.observe(currentControl);
+        resizeObserver.observe(currentThumb);
+      }
+
+      // Still before the first paint, so flush to avoid a frame with the thumb hidden.
+      // The observer exists first, so an unmount during this flush disconnects it.
+      computeInsetPosition(true);
+    });
+
+    return () => {
+      cancelled = true;
+      resizeObserver?.disconnect();
+    };
   });
 
   $effect.pre(() => {
@@ -496,7 +537,9 @@
         onfocus: handleInputFocus,
         onblur: handleInputBlur,
         style: serializeStyle({
-          ...visuallyHiddenInput,
+          ...visuallyHidden,
+          // So that VoiceOver's focus indicator matches the thumb's position and dimensions
+          top: 0,
           width: '100%',
           height: '100%',
           writingMode: cssWritingMode,

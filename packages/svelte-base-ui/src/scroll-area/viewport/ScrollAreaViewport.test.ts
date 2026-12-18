@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { ScrollArea } from '../index.js';
 import { SCROLL_TIMEOUT } from '../constants.js';
@@ -197,6 +197,51 @@ describe('<ScrollArea.Viewport />', () => {
         result.cleanup();
       }
     });
+  });
+
+  it('registers its CSS properties before layout effects in the same commit run', async () => {
+    const registerProperty = vi.fn();
+    vi.stubGlobal('CSS', { registerProperty });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    vi.resetModules();
+    const [{ render: freshRender, cleanup: freshCleanup }, { ScrollArea: FreshScrollArea }, hostMod] =
+      await Promise.all([
+        import('@testing-library/svelte'),
+        import('../index.js'),
+        import('./__fixtures__/ScrollAreaRegisterPropertyHost.svelte'),
+      ]);
+    onTestFinished(() => {
+      freshCleanup();
+    });
+
+    let registeredBeforeLayoutEffects: number | undefined;
+    freshRender(hostMod.default, {
+      Root: FreshScrollArea.Root,
+      Viewport: FreshScrollArea.Viewport,
+      onLayoutEffect: () => {
+        registeredBeforeLayoutEffects ??= registerProperty.mock.calls.length;
+      },
+    });
+
+    expect(registeredBeforeLayoutEffects).toBe(4);
+  });
+
+  it('only hides scrollbars with ::-webkit-scrollbar where scrollbar-width is unsupported', () => {
+    render(ScrollAreaViewportHost, { mode: 'focusable' });
+
+    const gatedRule =
+      '@supports not (scrollbar-width:none){.base-ui-disable-scrollbar::-webkit-scrollbar{display:none}}';
+    const styles = Array.from(
+      document.querySelectorAll('style'),
+      (element) => element.textContent,
+    ).join('');
+
+    expect(screen.getByTestId('viewport')).toHaveClass('base-ui-disable-scrollbar');
+    expect(styles).toContain(`.base-ui-disable-scrollbar{scrollbar-width:none}${gatedRule}`);
+    expect(styles.split(gatedRule).join('')).not.toContain('::-webkit-scrollbar');
   });
 
   it('does not use a presentational role on the focusable viewport', () => {

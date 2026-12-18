@@ -138,4 +138,22 @@ describe('<Fieldset.Legend />', () => {
       ssr.cleanup();
     }
   });
+
+  describe('prop: id', () => {
+    it('does not reference a missing id when given an empty id', async () => {
+      const { rerender } = render(FieldsetLegendHost, {
+        scenario: 'dynamic-id',
+        customLegendId: '',
+      });
+
+      expect(screen.getByText('Legend')).not.toHaveAttribute('id');
+      expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
+
+      await rerender({ scenario: 'dynamic-id', customLegendId: undefined });
+
+      const generatedId = screen.getByText('Legend').getAttribute('id');
+      expect(generatedId).toBeTruthy();
+      expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby', generatedId!);
+    });
+  });
 });
