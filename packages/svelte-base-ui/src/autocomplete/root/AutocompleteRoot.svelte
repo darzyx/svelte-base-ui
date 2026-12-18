@@ -96,6 +96,7 @@
       const doc = inputEl?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
       const owningForm =
         (form && doc ? (doc.getElementById(form) as HTMLFormElement | null) : null) ??
+        bridgeStore?.hiddenInputElement?.form ??
         inputEl?.form ??
         inputEl?.closest('form') ??
         null;

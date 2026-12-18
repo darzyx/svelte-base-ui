@@ -25,6 +25,8 @@ export type MenuFilterKeyAction =
   | 'submenu'
   /** The highlighted item is activated. */
   | 'activate'
+  /** The key does nothing, not even its default action. */
+  | 'block'
   /** The popup closes and focus returns to where it came from. */
   | 'close'
   /** The key belongs to an IME composition or leaves the popup (Tab). */
@@ -39,6 +41,10 @@ export interface MenuFilterKeyContext {
   activeItemOpensSubmenu: boolean;
   /** Whether the input has text. */
   hasValue: boolean;
+  /** Whether the caret is collapsed at the start of the text. */
+  caretAtStart?: boolean | undefined;
+  /** Whether the caret is collapsed at the end of the text. */
+  caretAtEnd?: boolean | undefined;
 }
 
 /**
@@ -48,7 +54,15 @@ export function getMenuFilterKeyAction(
   event: Pick<KeyboardEvent, 'key' | 'which' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>,
   context: MenuFilterKeyContext,
 ): MenuFilterKeyAction {
-  const { orientation, rtl, hasActiveItem, activeItemOpensSubmenu, hasValue } = context;
+  const {
+    orientation,
+    rtl,
+    hasActiveItem,
+    activeItemOpensSubmenu,
+    hasValue,
+    caretAtStart = !hasValue,
+    caretAtEnd = !hasValue,
+  } = context;
   const { key } = event;
   // Enter that commits an IME composition belongs to the input, not the list.
   if (event.which === 229) {
@@ -69,6 +83,10 @@ export function getMenuFilterKeyAction(
   if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
     return isArrow || isBoundary || key.length === 1 ? 'edit' : 'navigate';
   }
+  // Space types into a non-empty input, and otherwise acts on the highlighted item.
+  if (key === ' ' && !hasValue) {
+    return hasActiveItem ? 'activate' : 'block';
+  }
   // Characters stay out of parent handlers such as typeahead.
   if (key.length === 1) {
     return 'edit';
@@ -87,19 +105,28 @@ export function getMenuFilterKeyAction(
     return orientation === 'horizontal' && !hasActiveItem && hasValue ? 'edit' : 'navigate';
   }
 
+  const isOpenKey = isCrossOrientationOpenKey(key, orientation, rtl);
+
+  if (orientation === 'vertical') {
+    // Left and Right move the caret within the text. Past its edge they act as they would in an
+    // empty input: a highlighted submenu trigger takes them, and otherwise they can close a
+    // submenu.
+    if (hasValue && !(isOpenKey ? caretAtEnd : caretAtStart)) {
+      return 'edit';
+    }
+    return activeItemOpensSubmenu ? 'submenu' : 'navigate';
+  }
+
   // A highlighted submenu trigger takes the cross-axis keys to open or close its submenu.
   if (
     activeItemOpensSubmenu &&
-    (isCrossOrientationOpenKey(key, orientation, rtl) ||
-      isCrossOrientationCloseKey(key, orientation, rtl))
+    (isOpenKey || isCrossOrientationCloseKey(key, orientation, rtl))
   ) {
     return 'submenu';
   }
-  if (orientation === 'horizontal' && !hasActiveItem) {
+  if (!hasActiveItem) {
     return 'enter-list';
   }
-  // Otherwise the cross-axis keys move the caret. On an empty input they fall through so they
-  // can still close a submenu.
   return hasValue ? 'edit' : 'navigate';
 }
 
@@ -129,12 +156,16 @@ export function createMenuFilterKeyDown(
     const orientation = store.orientation;
     const rtl = getRtl();
     const activeItem = store.highlightedElement;
+    const input = store.virtualFocusElement as HTMLInputElement | null;
+    const caretCollapsed = input != null && input.selectionStart === input.selectionEnd;
     const action = getMenuFilterKeyAction(event, {
       orientation,
       rtl,
       hasActiveItem: activeItem != null,
       activeItemOpensSubmenu: activeItem?.hasAttribute('aria-haspopup') ?? false,
       hasValue: getHasValue(),
+      caretAtStart: caretCollapsed && input.selectionStart === 0,
+      caretAtEnd: caretCollapsed && input.selectionEnd === input.value.length,
     });
 
     switch (action) {
@@ -213,6 +244,10 @@ export function createMenuFilterKeyDown(
             dispatchClickWithModifiers(activeItem, event);
           }
         }
+        break;
+      }
+      case 'block': {
+        stopEvent(event);
         break;
       }
       case 'close': {

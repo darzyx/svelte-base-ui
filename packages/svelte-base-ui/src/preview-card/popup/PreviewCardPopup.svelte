@@ -13,6 +13,7 @@
   import type { PreviewCardPopupProps, PreviewCardPopupState } from '../types.js';
 
   let {
+    id: idProp,
     class: classProp,
     style: styleProp,
     render,
@@ -57,8 +58,10 @@
     };
   };
 
+  const resolvedId = $derived(idProp ?? store.defaultFloatingId);
+
   $effect.pre(() => {
-    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    const customId = typeof idProp === 'string' ? idProp : undefined;
     store.setPopupId(customId);
     return () => {
       store.setPopupId(undefined);
@@ -75,7 +78,7 @@
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      id: store.floatingId,
+      id: resolvedId,
     },
     getDisabledMountTransitionStyles(store.transitionStatus),
     restProps,

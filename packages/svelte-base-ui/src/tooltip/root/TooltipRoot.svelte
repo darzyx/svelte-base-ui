@@ -57,12 +57,12 @@
     state: 'triggerId',
   });
 
-  const effectiveOpen = $derived(!disabled && openState.current);
+  const isEffectiveOpen = (): boolean => !disabled && openState.current;
 
   let unmountLifecycle: ReturnType<typeof createUnmountAfterClose>;
 
   const store = new TooltipStore<Payload>({
-    open: () => effectiveOpen,
+    open: isEffectiveOpen,
     mounted: () => unmountLifecycle.mounted,
     transitionStatus: () => unmountLifecycle.transitionStatus,
     disabled: () => disabled,
@@ -88,7 +88,7 @@
   });
 
   unmountLifecycle = createUnmountAfterClose({
-    open: () => effectiveOpen,
+    open: isEffectiveOpen,
     getElement: () => store.popupElement,
     preventUnmountOnClose: () => store.preventUnmountingOnClose,
     setPreventUnmountOnClose: (val) => store.setPreventUnmountingOnClose(val),
@@ -112,6 +112,11 @@
   });
 
   $effect.pre(() => {
+    store.syncOpen(isEffectiveOpen());
+    store.applyOpenProp(openState.isControlled ? open : undefined);
+  });
+
+  $effect.pre(() => {
     if (openState.current && disabled) {
       store.setOpen(false, createChangeEventDetails(REASONS.disabled));
     }
@@ -125,7 +130,7 @@
   });
 
   $effect.pre(() => {
-    void effectiveOpen;
+    void isEffectiveOpen();
     void store.activeTriggerId;
     store.syncImplicitActiveTrigger();
   });

@@ -77,11 +77,15 @@
     store.open &&
       (store.activeTriggerId === id ||
         (store.activeTriggerElement != null && store.activeTriggerElement === triggerElement) ||
-        (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
+        (!handle &&
+          store.activeTriggerId == null &&
+          store.activeTriggerElement == null &&
+          store.context.triggerElements.size <= 1)),
   );
 
+  const isInMenubar = $derived(Boolean(menubar && !store.nested));
   // Upstream MenuTrigger.tsx:272-290 renders trigger focus guards while open (except inside Menubar)
-  const hasFocusGuards = $derived(isActiveTrigger && !menubar);
+  const hasFocusGuards = $derived(isActiveTrigger && !isInMenubar);
 
   $effect(() => {
     if (!isActiveTrigger && !menubar && !store.nested) {
@@ -173,20 +177,23 @@
 
   const click = createClick(() => store.floatingRootContext, {
     enabled: () => !disabled,
-    event: () => (isActiveTrigger && menubar ? 'click' : 'mousedown'),
-    stickIfOpen: () => (menubar ? false : store.context.stickIfOpen),
+    event: () => (isActiveTrigger && isInMenubar ? 'click' : 'mousedown'),
+    stickIfOpen: () => (isInMenubar ? false : store.context.stickIfOpen),
   });
 
   const focus = createFocus(() => store.floatingRootContext, {
-    enabled: () => !disabled && Boolean(menubar && !store.nested && menubar.hasSubmenuOpen),
+    enabled: () => !disabled && Boolean(isInMenubar && menubar?.hasSubmenuOpen),
   });
 
   let ignoreMixedToggleClick = false;
   const mixedToggleHandlers = $derived.by(() => {
-    if (!menubar) return {};
+    if (!isInMenubar) return {};
     const openNow = isActiveTrigger;
     return {
-      onmousedown(event: MouseEvent) {
+      onmousedown(event: BaseUIEvent<MouseEvent>) {
+        if (event.baseUIHandlerPrevented) {
+          return;
+        }
         if (!openNow) {
           ignoreMixedToggleClick = true;
           ownerDocument(event.currentTarget as Element).addEventListener(
@@ -271,8 +278,8 @@
     return undefined;
   });
 
-  function onmousedown(event: MouseEvent): void {
-    if (disabled || event.button !== 0 || store.open) return;
+  function onmousedown(event: BaseUIEvent<MouseEvent>): void {
+    if (event.baseUIHandlerPrevented || disabled || event.button !== 0 || store.open) return;
     mouseDownPoint =
       triggerElement && isMouseWithinTriggerBounds(event, triggerElement)
         ? { x: event.clientX, y: event.clientY }
@@ -481,7 +488,7 @@
     interactionTracker.triggerProps,
     {
       id,
-      ...(menubar ? { role: 'menuitem' as const, tabindex: menubarTabIndex } : {}),
+      ...(isInMenubar ? { role: 'menuitem' as const, tabindex: menubarTabIndex } : {}),
       'aria-haspopup': (store.virtualFocus ? 'dialog' : 'menu') as 'dialog' | 'menu',
       'aria-expanded': isActiveTrigger,
       'aria-controls': isActiveTrigger ? (store.listId ?? store.floatingId) : undefined,

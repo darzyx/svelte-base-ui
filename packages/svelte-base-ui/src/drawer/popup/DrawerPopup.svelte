@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { FloatingFocusManager } from '../../floating/index.js';
@@ -12,6 +11,7 @@
   import { error } from '../../utils/log.js';
   import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext.svelte.js';
   import { useDialogRootContext } from '../../dialog/root/DialogRootContext.svelte.js';
+  import { createDialogPopupKeyDown } from '../../dialog/popup/createDialogPopupKeyDown.js';
   import { useDrawerRootContext, useDrawerViewportContext } from '../DrawerContext.svelte.js';
   import {
     createDrawerSnapPoints,
@@ -100,6 +100,7 @@
   };
 
   let {
+    id: idProp,
     initialFocus,
     finalFocus = true,
     class: classProp,
@@ -111,6 +112,7 @@
   }: DrawerPopupProps = $props();
 
   const store = useDialogRootContext();
+  const onkeydown = createDialogPopupKeyDown();
   const drawer = useDrawerRootContext();
   const swipe = useDrawerViewportContext();
   useDialogPortalContext();
@@ -292,7 +294,7 @@
   };
 
   $effect.pre(() => {
-    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    const customId = typeof idProp === 'string' ? idProp : undefined;
     store.setPopupId(customId);
     return () => {
       store.setPopupId(undefined);
@@ -360,17 +362,13 @@
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      id: store.floatingId,
+      id: idProp ?? store.defaultPopupId,
       role: store.role,
       'aria-labelledby': store.titleElementId,
       'aria-describedby': store.descriptionElementId,
       ...FOCUSABLE_POPUP_PROPS,
       hidden: !store.mounted,
-      onkeydown(event: KeyboardEvent) {
-        if (COMPOSITE_KEYS.has(event.key)) {
-          event.stopPropagation();
-        }
-      },
+      onkeydown,
       onclickcapture() {
         store.markAncestorsInsideTree();
       },

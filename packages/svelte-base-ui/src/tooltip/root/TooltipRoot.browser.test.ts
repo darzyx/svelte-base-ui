@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import TooltipRootHost from './__fixtures__/TooltipRootHost.svelte';
@@ -87,7 +87,11 @@ describe('<Tooltip.Root /> (browser)', () => {
     });
 
     it('unmounts an exiting tooltip when another tooltip opens', async () => {
-      const screen = await render(TooltipRootHost, { scenario: 'anim-unmount-exiting' });
+      const handleFirstOpenChange = vi.fn();
+      const screen = await render(TooltipRootHost, {
+        scenario: 'anim-unmount-exiting',
+        rootProps: { onOpenChange: handleFirstOpenChange },
+      });
 
       const firstTrigger = screen.getByTestId('trigger-1');
       const secondTrigger = screen.getByTestId('trigger-2');
@@ -104,6 +108,8 @@ describe('<Tooltip.Root /> (browser)', () => {
       await expect.element(screen.getByTestId('popup-2')).toBeVisible();
 
       await expect.poll(() => document.querySelector('[data-testid="popup-1"]')).toBeNull();
+      // The first tooltip was already closing, so it reports only its open and its hover close.
+      expect(handleFirstOpenChange).toHaveBeenCalledTimes(2);
     });
 
     it('inline opacity: 0 is removed before user CSS transitions run', async () => {

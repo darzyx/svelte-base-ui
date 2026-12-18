@@ -6,6 +6,7 @@ import { REASONS } from '../../internals/reasons.js';
 import { describePopupConformance } from '../../test/popupConformanceTests.js';
 import type { TooltipRootChangeEventDetails } from '../types.js';
 import TooltipRootHost from './__fixtures__/TooltipRootHost.svelte';
+import TooltipRootV110Host from './__fixtures__/TooltipRootV110Host.svelte';
 import TooltipNestedHost from './__fixtures__/TooltipNestedHost.svelte';
 
 const OPEN_DELAY = 600;
@@ -431,15 +432,16 @@ describe('<Tooltip.Root />', () => {
       });
 
       it('keeps the tooltip disabled when the root is disabled and the trigger opts back in', async () => {
+        const onOpenChange = vi.fn();
         render(TooltipRootHost, {
           variant,
-          rootProps: { disabled: true },
+          rootProps: { disabled: true, onOpenChange },
           triggerProps: { disabled: false, delay: 0 },
         });
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
 
-        expect(trigger).not.toHaveAttribute('data-trigger-disabled');
+        expect(trigger).toHaveAttribute('data-trigger-disabled');
 
         await fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
         await fireEvent.mouseEnter(trigger);
@@ -447,6 +449,7 @@ describe('<Tooltip.Root />', () => {
         await tick();
 
         expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange).not.toHaveBeenCalled();
       });
     });
 
@@ -769,6 +772,80 @@ describe('<Tooltip.Root />', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('popup')).toBeVisible();
+    });
+  });
+
+  describe('close requests (#6111)', () => {
+    it('closes a tooltip that is still open when another tooltip in the group opens', async () => {
+      const handleFirstOpenChange = vi.fn();
+      const user = userEvent.setup();
+      render(TooltipRootV110Host, {
+        scenario: 'sibling-close-delay',
+        onOpenChange: handleFirstOpenChange,
+      });
+
+      await user.hover(screen.getByRole('button', { name: 'First' }));
+      await screen.findByText('First tooltip');
+      // The close delay keeps the first tooltip open after the pointer leaves.
+      await user.unhover(screen.getByRole('button', { name: 'First' }));
+      expect(screen.queryByText('First tooltip')).not.toBe(null);
+
+      await user.hover(screen.getByRole('button', { name: 'Second' }));
+      await screen.findByText('Second tooltip');
+
+      await waitFor(() => {
+        expect(screen.queryByText('First tooltip')).toBe(null);
+      });
+      expect(handleFirstOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: REASONS.none }),
+      );
+    });
+
+    it('reports the active trigger for an Escape close', async () => {
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+      render(TooltipRootV110Host, {
+        scenario: 'escape-active-trigger',
+        onOpenChange,
+      });
+
+      expect(screen.queryByText('Content')).not.toBe(null);
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
+      expect(onOpenChange.mock.calls[0][1].trigger).toBe(
+        screen.getByRole('button', { name: 'Trigger' }),
+      );
+    });
+
+    it('drops a hover leave before the open delay ends and cancels the pending open', async () => {
+      vi.useFakeTimers();
+      try {
+        const onOpenChange = vi.fn();
+        render(TooltipRootV110Host, {
+          scenario: 'leave-before-open-delay',
+          onOpenChange,
+        });
+
+        const trigger = screen.getByRole('button', { name: 'Trigger' });
+        await fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+        await fireEvent.mouseEnter(trigger);
+        await fireEvent.mouseMove(trigger);
+        await fireEvent.mouseLeave(trigger);
+        await vi.advanceTimersByTimeAsync(300);
+        await tick();
+
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

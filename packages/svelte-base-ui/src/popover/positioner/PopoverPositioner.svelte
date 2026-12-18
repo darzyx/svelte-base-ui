@@ -133,7 +133,6 @@
     {
       role: 'presentation',
       hidden: !store.mounted,
-      inert: inertValue(!store.open),
       style: {
         ...positioning.positionerStyles,
         pointerEvents: !store.open ? 'none' : undefined,

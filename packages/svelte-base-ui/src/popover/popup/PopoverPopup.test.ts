@@ -7,6 +7,7 @@ import { describeConformance } from '../../test/describeConformance.js';
 import { describePopupFocusProps } from '../../test/popupFocusPropsTests.js';
 import PopoverPartWrapper from '../__fixtures__/PopoverPartWrapper.svelte';
 import PopoverPopupHost from './__fixtures__/PopoverPopupHost.svelte';
+import PopoverPopupIdHost from './__fixtures__/PopoverPopupIdHost.svelte';
 
 describe('<Popover.Popup />', () => {
   describeConformance(Popover.Popup, () => ({
@@ -121,6 +122,26 @@ describe('<Popover.Popup />', () => {
 
       expect(input.selectionStart).toBe(1);
       expect(screen.getByRole('button', { name: 'Last' })).not.toHaveFocus();
+    });
+  });
+
+  describe('prop: id', () => {
+    it('sets a custom id and links aria-controls', async () => {
+      render(PopoverPopupIdHost, { id: 'custom-popup' });
+
+      const popup = screen.getByRole('dialog');
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+      expect(popup).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      render(PopoverPopupIdHost, { explicitUndefined: true });
+
+      const popup = screen.getByRole('dialog');
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
     });
   });
 });

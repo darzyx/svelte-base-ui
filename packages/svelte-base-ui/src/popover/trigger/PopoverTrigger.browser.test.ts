@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import PopoverTriggerHost from './__fixtures__/PopoverTriggerHost.svelte';
+import PopoverTriggerHoverTabHost from './__fixtures__/PopoverTriggerHoverTabHost.svelte';
 
 describe('<Popover.Trigger /> (browser)', () => {
   it('should toggle closed with Enter or Space when rendering a <div>', async () => {
@@ -60,6 +61,47 @@ describe('<Popover.Trigger /> (browser)', () => {
     await userEvent.keyboard(' ');
     await vi.waitFor(() => {
       expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+  });
+
+  describe('opened by hover', () => {
+    async function renderOpenedByHover(tabIndex?: number) {
+      const screen = await render(PopoverTriggerHoverTabHost, { tabIndex });
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      await userEvent.hover(trigger);
+      await vi.waitFor(() => {
+        expect(trigger.element()).toHaveAttribute('aria-expanded', 'true');
+      });
+      return { screen, trigger: trigger.element() as HTMLElement };
+    }
+
+    it.each([
+      { direction: 'forward', destination: 'after' },
+      { direction: 'backward', destination: 'before' },
+    ])('tabs $direction from the trigger in native order', async ({ direction, destination }) => {
+      const { screen, trigger } = await renderOpenedByHover();
+      trigger.focus();
+      expect(trigger).toHaveFocus();
+
+      await userEvent.tab({ shift: direction === 'backward' });
+
+      expect(screen.getByTestId(destination).element()).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it.each([
+      { tabIndex: 0, result: 'onto the trigger' },
+      { tabIndex: -1, result: 'past an untabbable trigger' },
+    ])('tabs $result', async ({ tabIndex }) => {
+      const { screen, trigger } = await renderOpenedByHover(tabIndex);
+      (screen.getByTestId('before').element() as HTMLElement).focus();
+
+      await userEvent.tab();
+
+      expect(
+        tabIndex === 0 ? trigger : screen.getByTestId('after').element(),
+      ).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
   });
 });

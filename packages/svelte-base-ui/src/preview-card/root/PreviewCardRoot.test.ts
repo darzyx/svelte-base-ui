@@ -6,6 +6,7 @@ import { REASONS } from '../../internals/reasons.js';
 import { describePopupConformance } from '../../test/popupConformanceTests.js';
 import type { PreviewCardRootChangeEventDetails } from '../types.js';
 import PreviewCardRootHost from './__fixtures__/PreviewCardRootHost.svelte';
+import PreviewCardRootV110Host from './__fixtures__/PreviewCardRootV110Host.svelte';
 
 const OPEN_DELAY = 600;
 const CLOSE_DELAY = 300;
@@ -512,6 +513,47 @@ describe('<PreviewCard.Root />', () => {
         expect(screen.queryByTestId('child-popup')).toBe(null);
         expect(screen.queryByTestId('parent-popup')).toBe(null);
       });
+    });
+  });
+
+  describe('close requests (#6111)', () => {
+    it('reports the active trigger for an Escape close', async () => {
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+      render(PreviewCardRootV110Host, {
+        scenario: 'escape-active-trigger',
+        onOpenChange,
+      });
+
+      expect(screen.queryByText('Content')).not.toBe(null);
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
+      expect(onOpenChange.mock.calls[0][1].trigger).toBe(screen.getByText('Trigger'));
+    });
+
+    it('drops a hover leave before the open delay ends and cancels the pending open', async () => {
+      vi.useFakeTimers();
+      const onOpenChange = vi.fn();
+      render(PreviewCardRootV110Host, {
+        scenario: 'leave-before-open-delay',
+        onOpenChange,
+      });
+
+      const trigger = screen.getByText('Trigger');
+      await fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+      await fireEvent.mouseEnter(trigger);
+      await fireEvent.mouseMove(trigger);
+      await fireEvent.mouseLeave(trigger);
+      await advanceClock(300);
+
+      expect(screen.queryByText('Content')).toBe(null);
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
 });

@@ -967,7 +967,7 @@ describe('createSwipeDismiss', () => {
 
   it('allows onRelease to override dismissal', async () => {
     const onDismiss = vi.fn();
-    const onRelease = vi.fn(() => false);
+    const onRelease = vi.fn((): false => false);
 
     render(SwipeDismissHost, {
       testId: 'release',
@@ -1872,5 +1872,55 @@ describe('createSwipeDismiss', () => {
 
     expect(onSwipeStart).not.toHaveBeenCalled();
     expect(root.style.getPropertyValue('--y')).toBe('0px');
+  });
+
+  it('dismisses in the direction onRelease returns when the gesture has no attributed direction', async () => {
+    const onDismiss = vi.fn();
+    const onRelease = vi.fn((): 'down' => 'down');
+
+    render(SwipeDismissHost, {
+      testId: 'release',
+      directions: ['up', 'down'],
+      onDismiss,
+      onRelease,
+    });
+    const element = screen.getByTestId('release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+    // Mostly horizontal, so neither `up` nor `down` is attributed.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+    await flushMicrotasks();
+
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(onRelease.mock.calls[0]).toEqual([expect.objectContaining({ direction: undefined })]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith(expect.anything(), { direction: 'down' });
   });
 });

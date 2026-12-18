@@ -259,11 +259,14 @@ export interface MenuCheckboxItemIndicatorProps extends BaseUIComponentProps<
 
 export type MenuRadioGroupChangeEventDetails = BaseUIChangeEventDetails<typeof REASONS.itemPress>;
 
-export interface MenuRadioGroupProps extends BaseUIComponentProps<'div', Record<string, never>> {
-  value?: any;
-  defaultValue?: any;
+export interface MenuRadioGroupProps<Value = any> extends BaseUIComponentProps<
+  'div',
+  Record<string, never>
+> {
+  value?: Value | undefined;
+  defaultValue?: Value | undefined;
   onValueChange?:
-    ((value: any, eventDetails: MenuRadioGroupChangeEventDetails) => void) | undefined;
+    ((value: Value, eventDetails: MenuRadioGroupChangeEventDetails) => void) | undefined;
   disabled?: boolean | undefined;
   children?: Snippet | undefined;
 }

@@ -241,12 +241,15 @@ export interface ComboboxBackdropProps extends BaseUIComponentProps<'div', Combo
   children?: Snippet | undefined;
 }
 
+export type ComboboxInstantType = 'click' | 'dismiss' | undefined;
+
 export interface ComboboxPositionerState {
   open: boolean;
   side: Side;
   align: Align;
   anchorHidden: boolean;
   empty: boolean;
+  instant: ComboboxInstantType;
 }
 
 export interface ComboboxPositionerProps extends BaseUIComponentProps<
@@ -275,6 +278,7 @@ export interface ComboboxPopupState {
   anchorHidden: boolean;
   transitionStatus: TransitionStatus;
   empty: boolean;
+  instant: ComboboxInstantType;
 }
 
 export interface ComboboxPopupProps extends BaseUIComponentProps<'div', ComboboxPopupState> {
@@ -358,6 +362,7 @@ export interface ComboboxChipsProps extends BaseUIComponentProps<'div', Record<s
 
 export interface ComboboxChipState {
   disabled: boolean;
+  readOnly: boolean;
 }
 
 export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {

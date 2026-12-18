@@ -40,7 +40,7 @@
     isMainOrientationKey,
     moveHighlightFrom,
   } from '../filter/moveHighlightFrom.js';
-  import { isKeyboardOpen } from '../utils/isKeyboardOpen.js';
+  import { isKeyboardOpen } from '../../utils/isKeyboardOpen.js';
   import { refocusOwner } from '../filter/refocusOwner.js';
   import type {
     MenuRootChangeEventDetails,
@@ -492,6 +492,12 @@
     allowOutsidePressDismissalTimeout.start(500, () => {
       allowOutsidePressDismissal = true;
     });
+  });
+
+  $effect.pre(() => {
+    if (open === false) {
+      store.clearRequestedOpen();
+    }
   });
 
   $effect.pre(() => {

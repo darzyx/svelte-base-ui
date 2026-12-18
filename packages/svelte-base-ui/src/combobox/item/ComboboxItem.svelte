@@ -167,7 +167,7 @@
 
     let unregister: (() => void) | undefined;
 
-    $effect(() => {
+    $effect.pre(() => {
       if (!isRegistered) {
         unregister?.();
         unregister = undefined;

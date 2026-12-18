@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { Render } from '../../use-render/index.js';
   import { useDialogRootContext } from '../root/DialogRootContext.svelte.js';
   import type { DialogTitleProps } from '../types.js';
@@ -14,18 +17,52 @@
   }: DialogTitleProps = $props();
 
   const generatedId = $props.id();
-  const id = $derived(idProp ?? generatedId);
+  const propId = $derived(resolveRenderedId({ id: idProp }, generatedId));
   const store = useDialogRootContext();
 
-  $effect(() => {
-    const currentId = id;
-    store.titleElementId = currentId;
-    return () => {
-      if (store.titleElementId === currentId) {
-        store.titleElementId = undefined;
+  const labelAttachment: Attachment<HTMLElement> = (node) => {
+    let registeredId: string | undefined;
+
+    const syncId = () => {
+      const nextId = node.id || undefined;
+      if (nextId === registeredId) {
+        return;
       }
+      untrack(() => {
+        if (registeredId !== undefined && store.titleElementId === registeredId) {
+          store.titleElementId = undefined;
+        }
+        registeredId = nextId;
+        if (nextId !== undefined) {
+          store.titleElementId = nextId;
+        }
+      });
     };
-  });
+
+    syncId();
+
+    $effect(() => {
+      void propId;
+      void render;
+      syncId();
+    });
+
+    let observer: MutationObserver | undefined;
+    if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(syncId);
+      observer.observe(node, { attributes: true, attributeFilter: ['id'] });
+    }
+
+    return () => {
+      observer?.disconnect();
+      untrack(() => {
+        if (registeredId !== undefined && store.titleElementId === registeredId) {
+          store.titleElementId = undefined;
+        }
+        registeredId = undefined;
+      });
+    };
+  };
 </script>
 
 <Render
@@ -35,7 +72,8 @@
   class={classProp}
   style={styleProp}
   bind:ref
-  props={[{ id }, restProps]}
+  attachment={labelAttachment}
+  props={[{ id: propId }, restProps]}
 >
   {@render children?.()}
 </Render>

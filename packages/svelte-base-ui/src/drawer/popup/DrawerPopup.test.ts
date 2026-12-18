@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { Drawer } from '../index.js';
 import { clearLoggedMessages } from '../../utils/log.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import DrawerPopupWrapper from './__fixtures__/DrawerPopupWrapper.svelte';
 import DrawerPopupHost from './__fixtures__/DrawerPopupHost.svelte';
+import DrawerPopupKeyAndIdHost from './__fixtures__/DrawerPopupKeyAndIdHost.svelte';
 
 describe('<Drawer.Popup />', () => {
   describeConformance(Drawer.Popup, () => ({
@@ -60,17 +62,103 @@ describe('<Drawer.Popup />', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('stops composite navigation keys from escaping the popup', () => {
-    const handleKeyDown = vi.fn();
-    render(DrawerPopupHost, { mode: 'composite-keys', onKeyDown: handleKeyDown });
+  describe('prop: id', () => {
+    it('sets a custom id that the trigger controls', async () => {
+      const user = userEvent.setup();
+      render(DrawerPopupKeyAndIdHost, { scenario: 'custom-id' });
 
-    const field = screen.getByRole('textbox', { name: 'Field' });
-    field.focus();
-    fireEvent.keyDown(field, { key: 'ArrowDown' });
-    expect(handleKeyDown).not.toHaveBeenCalled();
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
 
-    fireEvent.keyDown(field, { key: 'a' });
-    expect(handleKeyDown).toHaveBeenCalled();
+      expect(await screen.findByRole('dialog')).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      const user = userEvent.setup();
+      render(DrawerPopupKeyAndIdHost, { scenario: 'undefined-id' });
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole('dialog');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
+  });
+
+  describe('composite key propagation', () => {
+    let receivedKeys: string[];
+    function recordKey(event: KeyboardEvent) {
+      receivedKeys.push(event.key);
+    }
+
+    beforeEach(() => {
+      receivedKeys = [];
+      document.addEventListener('keydown', recordKey);
+    });
+
+    afterEach(() => {
+      document.removeEventListener('keydown', recordKey);
+    });
+
+    it.each([
+      { name: 'standalone', scenario: 'keys-standalone' as const },
+      { name: 'under a Menu.Root with no open menu', scenario: 'keys-under-menu-root' as const },
+    ])('lets document listeners receive navigation keys when $name', async ({ scenario }) => {
+      const user = userEvent.setup();
+      render(DrawerPopupKeyAndIdHost, { scenario });
+
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+
+      await user.keyboard('[ArrowUp][ArrowDown][ArrowLeft][ArrowRight][Home][End]');
+      expect(receivedKeys).toEqual([
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Home',
+        'End',
+      ]);
+    });
+
+    it.each([
+      { name: 'outside', insideToolbar: false, expectedKeys: ['ArrowRight', 'a'] },
+      { name: 'inside', insideToolbar: true, expectedKeys: ['a'] },
+    ])('keeps focus in a popup portaled $name the toolbar', async ({
+      insideToolbar,
+      expectedKeys,
+    }) => {
+      const user = userEvent.setup();
+      render(DrawerPopupKeyAndIdHost, { scenario: 'keys-toolbar', insideToolbar });
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+      expect(screen.getByRole('toolbar').contains(editor)).toBe(insideToolbar);
+
+      await user.keyboard('[ArrowRight]a');
+      expect(editor).toHaveFocus();
+      expect(receivedKeys).toEqual(expectedKeys);
+    });
+
+    it('keeps the parent submenu open when ArrowLeft is pressed in the popup', async () => {
+      const user = userEvent.setup();
+      render(DrawerPopupKeyAndIdHost, { scenario: 'keys-submenu' });
+
+      const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+      expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+
+      await user.keyboard('[ArrowLeft]');
+      expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+      expect(editor).toHaveFocus();
+    });
   });
 
   it('applies a negative snap point offset to upward drawers', async () => {

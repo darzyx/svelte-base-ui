@@ -1,7 +1,9 @@
 import { flushSync, untrack } from 'svelte';
 import type { Middleware } from '@floating-ui/dom';
+import { ownerDocument } from '../../utils/owner.js';
 import { Timeout } from '../../utils/timeout.svelte.js';
 import { FloatingRootStore } from '../../floating/FloatingRootStore.svelte.js';
+import type { HoverInteraction } from '../../floating/interactions/createHover.svelte.js';
 import type { InteractionType } from '../../floating/types.js';
 import { FloatingTreeStore } from '../../floating/FloatingTreeStore.js';
 import type { TransitionStatus } from '../../internals/createTransitionStatus.svelte.js';
@@ -9,7 +11,7 @@ import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEvent
 import { REASONS } from '../../internals/reasons.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
 import {
-  attachPreventUnmountOnClose,
+  getPressPopupInstantType,
   PATIENT_CLICK_THRESHOLD,
 } from '../../utils/popups/popupOpenState.js';
 import type {
@@ -69,10 +71,19 @@ export class PopoverStore<Payload = unknown> {
   #preventUnmountingOnClose = $state(false);
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
+  #triggerCount = $state(0);
+  #requestedOpen: boolean;
+  #openSession: object = {};
+  #appliedOpenProp: boolean | undefined = undefined;
+  #hasAppliedOpenProp = false;
+  #prevEffectiveOpen: boolean;
 
   constructor(options: PopoverStoreOptions<Payload>) {
     this.#options = options;
     this.#activeTriggerId = options.initialTriggerId ?? null;
+    const initialOpen = untrack(() => options.open());
+    this.#requestedOpen = initialOpen;
+    this.#prevEffectiveOpen = initialOpen;
 
     const triggerElements = new PopupTriggerMap();
     this.context = {
@@ -132,8 +143,13 @@ export class PopoverStore<Payload = unknown> {
 
   #customPopupId = $state<string | undefined>(undefined);
 
-  get floatingId(): string {
-    return this.#customPopupId ?? this.#options.floatingId();
+  get defaultFloatingId(): string {
+    return this.#options.floatingId();
+  }
+
+  get floatingId(): string | undefined {
+    const id = this.#customPopupId !== undefined ? this.#customPopupId : this.#options.floatingId();
+    return id || undefined;
   }
 
   setPopupId(id: string | undefined): void {
@@ -309,11 +325,16 @@ export class PopoverStore<Payload = unknown> {
     });
   }
 
+  get triggerCount(): number {
+    return this.#triggerCount;
+  }
+
   registerTrigger(id: string, element: Element, payload: Payload | undefined): () => void {
     this.context.triggerElements.add(id, element);
     this.context.payloads.set(id, payload);
 
     untrack(() => {
+      this.#triggerCount = this.context.triggerElements.size;
       if (
         this.#activeTriggerId === id ||
         (!this.#activeTriggerElement && this.context.triggerElements.size === 1)
@@ -331,6 +352,7 @@ export class PopoverStore<Payload = unknown> {
       this.context.triggerElements.delete(id);
       this.context.payloads.delete(id);
       untrack(() => {
+        this.#triggerCount = this.context.triggerElements.size;
         if (this.#activeTriggerElement === element) {
           this.#activeTriggerElement = null;
           this.floatingRootContext.setDomReferenceElement(null);
@@ -364,21 +386,96 @@ export class PopoverStore<Payload = unknown> {
     });
   }
 
+  applyOpenProp(openProp: boolean | undefined): void {
+    untrack(() => {
+      if (!this.#hasAppliedOpenProp) {
+        this.#hasAppliedOpenProp = true;
+        this.#appliedOpenProp = openProp;
+        const effective = this.open;
+        if (!this.#prevEffectiveOpen && effective) {
+          this.#openSession = {};
+        }
+        this.#prevEffectiveOpen = effective;
+        return;
+      }
+
+      const changed = openProp !== this.#appliedOpenProp;
+      this.#appliedOpenProp = openProp;
+
+      const effective = this.open;
+      if (!this.#prevEffectiveOpen && effective) {
+        this.#openSession = {};
+      }
+      this.#prevEffectiveOpen = effective;
+
+      if (openProp === undefined || openProp === this.#requestedOpen) {
+        return;
+      }
+
+      if (changed) {
+        this.#instantType = undefined;
+      }
+      if (!openProp) {
+        this.#requestedOpen = false;
+      }
+    });
+  }
+
   clearAfterUnmount(): void {
     untrack(() => {
       this.context.stickIfOpen = true;
       this.#openChangeReason = null;
       this.#preventUnmountingOnClose = false;
-      this.#activeTriggerId = null;
-      if (this.context.triggerElements.size === 1) {
-        const only = this.context.triggerElements.entries().next();
-        if (!only.done) {
-          this.#activeTriggerElement = only.value[1];
+      // Keep the trigger when a new open request arrived while the exit animation was running.
+      if (!this.#requestedOpen) {
+        this.#activeTriggerId = null;
+        this.#options.onActiveTriggerChange?.(null);
+        if (this.context.triggerElements.size === 1) {
+          const only = this.context.triggerElements.entries().next();
+          if (!only.done) {
+            this.#activeTriggerElement = only.value[1];
+          }
+        } else {
+          this.#activeTriggerElement = null;
         }
-      } else {
-        this.#activeTriggerElement = null;
       }
     });
+  }
+
+  #getHoverInteraction(): HoverInteraction | undefined {
+    return (
+      this.floatingRootContext.context.dataRef.current as {
+        hoverInteractionState?: HoverInteraction | undefined;
+      }
+    ).hoverInteractionState;
+  }
+
+  #cancelPendingHoverOpen(): void {
+    const hoverState = this.#getHoverInteraction();
+    if (!hoverState) {
+      return;
+    }
+    hoverState.openChangeTimeout.clear();
+    hoverState.restTimeout.clear();
+    hoverState.restTimeoutPending = false;
+  }
+
+  #cancelHoverOnDroppedClose(): void {
+    const hoverState = this.#getHoverInteraction();
+    if (!hoverState) {
+      return;
+    }
+    if (hoverState.handler) {
+      ownerDocument(this.floatingRootContext.domReferenceElement).removeEventListener(
+        'mousemove',
+        hoverState.handler,
+      );
+      hoverState.handler = undefined;
+    }
+    hoverState.openChangeTimeout.clear();
+    hoverState.restTimeout.clear();
+    hoverState.restTimeoutPending = false;
+    hoverState.blockMouseMove = true;
   }
 
   setOpen = (
@@ -387,48 +484,65 @@ export class PopoverStore<Payload = unknown> {
       preventUnmountOnClose?: () => void;
     },
   ): void => {
-    const isHover = eventDetails.reason === REASONS.triggerHover;
-    const isKeyboardClick =
-      eventDetails.reason === REASONS.triggerPress &&
-      (eventDetails.event as MouseEvent | undefined)?.detail === 0;
-    const isDismissClose =
-      !nextOpen && (eventDetails.reason === REASONS.escapeKey || eventDetails.reason == null);
+    const wasOpen = this.open;
+    const details = eventDetails as PopoverRootChangeEventDetails;
 
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
+    // Drop redundant close requests when both the effective open state and last request are closed,
+    // while still cancelling any pending hover open.
+    if (!nextOpen && !this.#requestedOpen && !wasOpen) {
+      this.#cancelHoverOnDroppedClose();
+      return;
+    }
 
-    if (
-      !nextOpen &&
-      eventDetails.reason === REASONS.closePress &&
-      eventDetails.trigger == null &&
-      (this.#activeTriggerId != null || this.#activeTriggerElement != null)
-    ) {
-      eventDetails.trigger =
+    if (!nextOpen && details.trigger == null) {
+      const closeTrigger =
         (this.#activeTriggerId != null
           ? this.context.triggerElements.getById(this.#activeTriggerId)
           : undefined) ??
-        this.#activeTriggerElement ??
-        undefined;
+        (this.mounted ? this.#activeTriggerElement : null);
+      details.trigger = closeTrigger?.isConnected ? closeTrigger : undefined;
     }
 
-    const wasOpen = this.open;
-    const details = eventDetails as PopoverRootChangeEventDetails;
+    let preventUnmountOnClose = false;
+    let closeSession: object | undefined;
+    details.preventUnmountOnClose = () => {
+      preventUnmountOnClose = true;
+      if (closeSession === this.#openSession) {
+        this.#preventUnmountingOnClose = true;
+      }
+    };
+
+    const isHover = details.reason === REASONS.triggerHover;
+    const triggerChanged =
+      details.trigger != null && details.trigger !== this.#activeTriggerElement;
+
     this.#options.onOpenChange(nextOpen, details);
 
     if (details.isCanceled) {
       return;
     }
 
+    // If another trigger takes over while open, cancel any pending hover rest/open timer from the
+    // previous trigger (e.g. a click-opened trigger whose mouseleave skipped clearing restTimeout).
+    if (nextOpen && triggerChanged) {
+      this.#cancelPendingHoverOpen();
+    }
+
     // In Svelte 5, controlled `onOpenChange` callbacks mutate `$state` synchronously, so
     // `this.open` may already be `true` before `dispatchOpenChange` runs `syncOpenEvent`.
-    // Record `openEvent` using `wasOpen` so hover-opened controlled popovers still know they
-    // were opened by hover.
-    if (!wasOpen && nextOpen && details.event != null) {
+    // Record `openEvent` using `wasOpen` (and on trigger takeover) so hover-opened popovers
+    // still know they were opened by hover.
+    if (((!wasOpen && nextOpen) || (nextOpen && triggerChanged)) && details.event != null) {
       this.floatingRootContext.context.dataRef.current.openEvent = details.event;
     }
 
     // Dispatch BEFORE mutating `open` so `syncOpenEvent` sees the previous open state
     // and records `dataRef.current.openEvent` for hover opens.
     this.floatingRootContext.dispatchOpenChange(nextOpen, details);
+
+    if (nextOpen && triggerChanged && details.event != null) {
+      this.floatingRootContext.context.dataRef.current.openEvent = details.event;
+    }
 
     const triggerEl = details.trigger;
     let resolvedTriggerId: string | null = triggerEl?.id ?? null;
@@ -441,16 +555,27 @@ export class PopoverStore<Payload = unknown> {
       }
     }
 
+    const nextInstantType: PopoverInstantType =
+      details.reason === REASONS.focusOut
+        ? 'focus'
+        : getPressPopupInstantType(nextOpen, details.reason, details.event);
+
     const changeState = () => {
+      if (!wasOpen && nextOpen) {
+        this.#openSession = {};
+      }
+      this.#requestedOpen = nextOpen;
+
       if (nextOpen) {
         this.#preventUnmountingOnClose = false;
-      } else if (shouldPreventUnmountOnClose()) {
+      } else if (preventUnmountOnClose) {
         this.#preventUnmountingOnClose = true;
       }
 
       this.#openChangeReason = details.reason;
+      this.#instantType = nextInstantType;
 
-      if (resolvedTriggerId !== null || nextOpen) {
+      if (nextOpen || (resolvedTriggerId !== null && triggerEl !== this.#activeTriggerElement)) {
         if (triggerEl) {
           this.#activeTriggerElement = triggerEl;
           this.floatingRootContext.setDomReferenceElement(triggerEl);
@@ -466,7 +591,12 @@ export class PopoverStore<Payload = unknown> {
       }
 
       this.#options.commitOpen(nextOpen);
+      this.#prevEffectiveOpen = this.open;
     };
+
+    if (!nextOpen) {
+      closeSession = this.#openSession;
+    }
 
     if (isHover) {
       this.context.stickIfOpen = true;
@@ -477,16 +607,6 @@ export class PopoverStore<Payload = unknown> {
     } else {
       changeState();
     }
-
-    let nextInstantType: PopoverInstantType;
-    if (isKeyboardClick) {
-      nextInstantType = 'click';
-    } else if (isDismissClose) {
-      nextInstantType = 'dismiss';
-    } else if (details.reason === REASONS.focusOut) {
-      nextInstantType = 'focus';
-    }
-    this.#instantType = nextInstantType;
   };
 
   forceUnmount(): void {

@@ -2,17 +2,11 @@
   import { flushSync, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { addEventListener } from '../../utils/addEventListener.js';
-  import { ownerWindow } from '../../utils/owner.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
-  import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
-  import { getCssDimensions } from '../../utils/getCssDimensions.js';
   import { serializeStyle } from '../../utils/style.js';
   import { visuallyHidden } from '../../utils/visuallyHidden.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
   import { PATIENT_CLICK_THRESHOLD } from '../../utils/popups/popupOpenState.js';
-  import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping.js';
-  import { createAnimationsFinished } from '../../internals/createAnimationsFinished.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
@@ -48,20 +42,11 @@
   } from '../NavigationMenuContext.svelte.js';
   import { isOutsideMenuEvent } from '../utils/isOutsideMenuEvent.js';
   import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants.js';
-  import {
-    POPUP_HEIGHT,
-    POPUP_WIDTH,
-    POSITIONER_HEIGHT,
-    POSITIONER_WIDTH,
-    setSharedFixedSize,
-  } from '../utils/setSharedFixedSize.js';
   import type {
     NavigationMenuRootChangeEventDetails,
     NavigationMenuTriggerProps,
     NavigationMenuTriggerState,
   } from '../types.js';
-
-  const DEFAULT_SIZE = { width: 0, height: 0 };
 
   function getPlacementFromElements(
     domReferenceElement: Element,
@@ -117,16 +102,11 @@
   const direction = useDirection();
 
   const stickIfOpenTimeout = new Timeout();
-  const mutationFrame = AnimationFrame.create();
-  const resizeFrame = AnimationFrame.create();
-  const sizeFrame = AnimationFrame.create();
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
   let stickIfOpen = $state(true);
   let pointerType = $state<'mouse' | 'touch' | 'pen' | ''>('');
 
-  let prevSize = DEFAULT_SIZE;
-  let skipAutoSizeSync = false;
   let switchedOnCurrentClick = false;
 
   const isActiveItem = $derived(root.open && root.value === item.value);
@@ -138,289 +118,10 @@
     (hoverFloatingElement != null || root.value == null) && !disabled,
   );
 
-  const runOnceAnimationsFinish = createAnimationsFinished(() => root.popupElement);
-
-  function cancelAutoSizeReset(force = false): void {
-    if (!force && root.popupAutoSizeResetRef.current.owner !== item.value) {
-      return;
-    }
-
-    root.popupAutoSizeResetRef.current.abortController?.abort();
-    root.popupAutoSizeResetRef.current.abortController = null;
-    root.popupAutoSizeResetRef.current.owner = null;
-  }
-
-  $effect.pre(() => {
-    if (isActiveItem) {
-      return;
-    }
-
-    mutationFrame.cancel();
-    sizeFrame.cancel();
-    cancelAutoSizeReset();
-  });
-
-  function setAutoSizes(element: HTMLElement): void {
-    element.style.setProperty(POPUP_WIDTH, 'auto');
-    element.style.setProperty(POPUP_HEIGHT, 'auto');
-  }
-
-  function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement): void {
-    popup.style.removeProperty(POPUP_WIDTH);
-    popup.style.removeProperty(POPUP_HEIGHT);
-    positioner.style.removeProperty(POSITIONER_WIDTH);
-    positioner.style.removeProperty(POSITIONER_HEIGHT);
-  }
-
-  function scheduleAutoSizeReset(popup: HTMLElement): void {
-    cancelAutoSizeReset(true);
-
-    const abortController = new AbortController();
-    root.popupAutoSizeResetRef.current.abortController = abortController;
-    root.popupAutoSizeResetRef.current.owner = item.value;
-
-    runOnceAnimationsFinish(() => {
-      root.popupAutoSizeResetRef.current.abortController = null;
-      root.popupAutoSizeResetRef.current.owner = null;
-      setAutoSizes(popup);
-    }, abortController.signal);
-  }
-
-  function handleValueChange(
-    popup: HTMLElement,
-    positioner: HTMLElement,
-    currentWidth: number,
-    currentHeight: number,
-  ): void {
-    cancelAutoSizeReset(true);
-
-    clearFixedSizes(popup, positioner);
-
-    const { width, height } = getCssDimensions(popup);
-    const measuredWidth = width || prevSize.width;
-    const measuredHeight = height || prevSize.height;
-
-    if (currentHeight === 0 || currentWidth === 0) {
-      currentWidth = measuredWidth;
-      currentHeight = measuredHeight;
-    }
-
-    popup.style.setProperty(POPUP_WIDTH, `${currentWidth}px`);
-    popup.style.setProperty(POPUP_HEIGHT, `${currentHeight}px`);
-    positioner.style.setProperty(POSITIONER_WIDTH, `${measuredWidth}px`);
-    positioner.style.setProperty(POSITIONER_HEIGHT, `${measuredHeight}px`);
-
-    sizeFrame.request(() => {
-      if (!isActiveItem) {
-        return;
-      }
-
-      popup.style.setProperty(POPUP_WIDTH, `${measuredWidth}px`);
-      popup.style.setProperty(POPUP_HEIGHT, `${measuredHeight}px`);
-
-      scheduleAutoSizeReset(popup);
-    });
-  }
-
-  function handleInterruptedMutationResize(
-    popup: HTMLElement,
-    positioner: HTMLElement,
-    currentWidth: number,
-    currentHeight: number,
-  ): void {
-    sizeFrame.cancel();
-    mutationFrame.cancel();
-    cancelAutoSizeReset(true);
-
-    if (currentWidth === 0 || currentHeight === 0) {
-      return;
-    }
-
-    setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-    mutationFrame.request(() => {
-      mutationFrame.request(() => {
-        clearFixedSizes(popup, positioner);
-
-        const { width, height } = getCssDimensions(popup);
-        const measuredWidth = width || currentWidth;
-        const measuredHeight = height || currentHeight;
-
-        setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-        sizeFrame.request(() => {
-          if (!isActiveItem) {
-            return;
-          }
-
-          setSharedFixedSize(popup, positioner, measuredWidth, measuredHeight);
-          scheduleAutoSizeReset(popup);
-        });
-      });
-    });
-  }
-
-  function syncCurrentSize(popup: HTMLElement, positioner: HTMLElement): void {
-    sizeFrame.cancel();
-    cancelAutoSizeReset(true);
-
-    clearFixedSizes(popup, positioner);
-
-    const { width, height } = getCssDimensions(popup);
-
-    if (width === 0 || height === 0) {
-      return;
-    }
-
-    prevSize = { width, height };
-    setAutoSizes(popup);
-    positioner.style.setProperty(POSITIONER_WIDTH, `${width}px`);
-    positioner.style.setProperty(POSITIONER_HEIGHT, `${height}px`);
-  }
-
-  function getMutationBaseline(popup: HTMLElement) {
-    const popupWidth = popup.style.getPropertyValue(POPUP_WIDTH);
-    const popupHeight = popup.style.getPropertyValue(POPUP_HEIGHT);
-    const isResizing =
-      popupWidth !== '' && popupWidth !== 'auto' && popupHeight !== '' && popupHeight !== 'auto';
-
-    if (!isResizing) {
-      return { size: prevSize, syncPositioner: false };
-    }
-
-    return {
-      size: {
-        width: popup.offsetWidth || prevSize.width,
-        height: popup.offsetHeight || prevSize.height,
-      },
-      syncPositioner: true,
-    };
-  }
-
   $effect(() => {
     if (!root.open) {
       stickIfOpenTimeout.clear();
-      mutationFrame.cancel();
-      resizeFrame.cancel();
-      sizeFrame.cancel();
-      cancelAutoSizeReset(true);
-      skipAutoSizeSync = false;
       pointerType = '';
-    }
-  });
-
-  $effect(() => {
-    if (!root.mounted) {
-      prevSize = DEFAULT_SIZE;
-    }
-  });
-
-  $effect.pre(() => {
-    const popup = root.popupElement;
-    if (!popup || typeof ResizeObserver !== 'function') {
-      return undefined;
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      prevSize = {
-        width: popup.offsetWidth,
-        height: popup.offsetHeight,
-      };
-    });
-
-    resizeObserver.observe(popup);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  });
-
-  $effect(() => {
-    const popup = root.popupElement;
-    const positioner = root.positionerElement;
-    if (!root.open || !isActiveItem || !popup || !positioner) {
-      return undefined;
-    }
-
-    const win = ownerWindow(positioner);
-    function handleResize(): void {
-      resizeFrame.cancel();
-      resizeFrame.request(() => syncCurrentSize(popup!, positioner!));
-    }
-
-    const unsubscribe = addEventListener(win, 'resize', handleResize);
-
-    return () => {
-      resizeFrame.cancel();
-      unsubscribe();
-    };
-  });
-
-  $effect(() => {
-    const observedElement = root.currentContentRef.current;
-    const popup = root.popupElement;
-    const positioner = root.positionerElement;
-    const transitionStatus = root.transitionStatus;
-
-    if (
-      !observedElement ||
-      !popup ||
-      !positioner ||
-      !isActiveItem ||
-      typeof MutationObserver !== 'function'
-    ) {
-      return undefined;
-    }
-
-    const mutationObserver = new MutationObserver(() => {
-      if (
-        transitionStatus === 'starting' ||
-        popup.hasAttribute(TransitionStatusDataAttributes.startingStyle)
-      ) {
-        syncCurrentSize(popup, positioner);
-        return;
-      }
-
-      const { size, syncPositioner } = getMutationBaseline(popup);
-
-      if (syncPositioner) {
-        handleInterruptedMutationResize(popup, positioner, size.width, size.height);
-        return;
-      }
-
-      handleValueChange(popup, positioner, size.width, size.height);
-    });
-
-    mutationObserver.observe(observedElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['hidden'],
-    });
-
-    return () => {
-      mutationObserver.disconnect();
-    };
-  });
-
-  const hasContent = $derived(Boolean(root.currentContentRef.current));
-
-  $effect(() => {
-    const popup = root.popupElement;
-    const positioner = root.positionerElement;
-    const isOpen = root.open;
-    const contentMounted = hasContent;
-    void root.transitionStatus;
-
-    if (untrack(() => isActiveItem) && isOpen && popup && positioner && contentMounted) {
-      if (skipAutoSizeSync) {
-        skipAutoSizeSync = false;
-        return;
-      }
-
-      const { width, height } = getCssDimensions(popup);
-      handleValueChange(popup, positioner, width, height);
     }
   });
 
@@ -545,7 +246,11 @@
     }
   });
 
-  function handleActivation(event: MouseEvent | KeyboardEvent): void {
+  function handleOpenEvent(event: MouseEvent | KeyboardEvent): void {
+    if (disabled) {
+      return;
+    }
+
     flushSync(() => {
       const currentTarget = event.currentTarget as HTMLElement;
       const prevTriggerRect = root.prevTriggerElementRef.current?.getBoundingClientRect();
@@ -622,34 +327,6 @@
     });
   }
 
-  function handleOpenEvent(event: MouseEvent | KeyboardEvent): void {
-    if (disabled) {
-      return;
-    }
-
-    const popup = root.popupElement;
-    const positioner = root.positionerElement;
-
-    if (!popup || !positioner) {
-      handleActivation(event);
-      return;
-    }
-
-    const { width, height } = getCssDimensions(popup);
-    const shouldSkipAutoSizeSync =
-      root.value != null &&
-      root.value !== item.value &&
-      (event.type === 'click' || pointerType !== 'touch');
-
-    handleActivation(event);
-
-    if (shouldSkipAutoSizeSync) {
-      skipAutoSizeSync = true;
-    }
-
-    handleValueChange(popup, positioner, width, height);
-  }
-
   function handleSetPointerType(event: PointerEvent): void {
     pointerType = event.pointerType as 'mouse' | 'touch' | 'pen' | '';
   }
@@ -674,10 +351,6 @@
     const cleanupButton = button.buttonAttachment(node);
     return () => {
       stickIfOpenTimeout.clear();
-      mutationFrame.cancel();
-      resizeFrame.cancel();
-      sizeFrame.cancel();
-      cancelAutoSizeReset();
       clearSafePolygonPointerEventsMutation(hoverInteractionState);
       cleanupButton?.();
       untrack(() => {

@@ -992,7 +992,8 @@ describe('<Combobox.Root /> — selection behavior', () => {
       const chipA = screen.getByTestId('chip-a');
       const removeA = screen.getByTestId('remove-a');
 
-      expect(chipA).toHaveAttribute('aria-readonly', 'true');
+      expect(chipA).toHaveAttribute('data-readonly');
+      expect(chipA).not.toHaveAttribute('aria-readonly');
 
       await user.click(removeA);
       expect(screen.getByTestId('chip-a')).not.toBe(null);

@@ -18,9 +18,10 @@ import { platform } from '../../utils/platform/index.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
 import {
   attachPreventUnmountOnClose,
+  getPressPopupInstantType,
   PATIENT_CLICK_THRESHOLD,
 } from '../../utils/popups/popupOpenState.js';
-import { isKeyboardClick, isKeyboardOpen } from '../utils/isKeyboardOpen.js';
+import { isKeyboardOpen } from '../../utils/isKeyboardOpen.js';
 import type {
   MenuInstantType,
   MenuRootChangeEventDetails,
@@ -114,6 +115,7 @@ export class MenuStore<Payload = unknown> {
   #closeDelay = $state(0);
   #allowMouseEnter = false;
   #preventUnmountingOnClose = $state(false);
+  #requestedOpen = false;
   #floatingInteractionProps = $state.raw<Record<string, any>>({});
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
   #submenus = new Set<MenuStore<any>>();
@@ -845,6 +847,10 @@ export class MenuStore<Payload = unknown> {
     });
   }
 
+  clearRequestedOpen(): void {
+    this.#requestedOpen = false;
+  }
+
   clearAfterUnmount(): void {
     this.setHighlightedElement(null, false, false, REASONS.none);
     this.#isTyping = false;
@@ -854,16 +860,22 @@ export class MenuStore<Payload = unknown> {
     }
     untrack(() => {
       this.context.stickIfOpen = false;
-      this.#openChangeReason = null;
       this.#preventUnmountingOnClose = false;
-      this.#activeTriggerId = null;
-      if (this.context.triggerElements.size === 1) {
-        const only = this.context.triggerElements.entries().next();
-        if (!only.done) {
-          this.#activeTriggerElement = only.value[1];
+      // A trigger press during the exit writes the pressed trigger and `#requestedOpen = true`,
+      // but a controlled `open` prop may not have committed yet. Keep that trigger instead of
+      // clearing it when the exit animation completes.
+      if (!this.#requestedOpen) {
+        this.#openChangeReason = null;
+        this.#activeTriggerId = null;
+        this.#options.onActiveTriggerChange?.(null);
+        if (this.context.triggerElements.size === 1) {
+          const only = this.context.triggerElements.entries().next();
+          if (!only.done) {
+            this.#activeTriggerElement = only.value[1];
+          }
+        } else {
+          this.#activeTriggerElement = null;
         }
-      } else {
-        this.#activeTriggerElement = null;
       }
     });
   }
@@ -877,7 +889,27 @@ export class MenuStore<Payload = unknown> {
     if (nextOpen && this.disabled) {
       return;
     }
-    if (!nextOpen && !this.open) {
+
+    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
+    const details = eventDetails as MenuRootChangeEventDetails;
+    const nativeEvent = details.event as Event | undefined;
+
+    // Some mobile browsers fire `focus` and then a delayed `click` for one tap. Without this guard,
+    // a menu that opened on focus would close on the click right away.
+    if (
+      !nextOpen &&
+      details.reason !== REASONS.itemPress &&
+      nativeEvent?.type === 'click' &&
+      (nativeEvent as PointerEvent).pointerType === 'touch' &&
+      !this.#allowTouchToClose
+    ) {
+      return;
+    }
+
+    if (!nextOpen && !this.open && !this.#requestedOpen) {
+      if (details.reason === REASONS.imperativeAction) {
+        this.floatingRootContext.dispatchOpenChange(false, details);
+      }
       return;
     }
 
@@ -889,9 +921,6 @@ export class MenuStore<Payload = unknown> {
       return;
     }
 
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
-    const details = eventDetails as MenuRootChangeEventDetails;
-
     if (!nextOpen && details.trigger == null) {
       details.trigger = this.#activeTriggerElement ?? undefined;
     }
@@ -901,18 +930,8 @@ export class MenuStore<Payload = unknown> {
       return;
     }
 
+    this.#requestedOpen = nextOpen;
     this.floatingRootContext.dispatchOpenChange(nextOpen, details);
-
-    const nativeEvent = details.event as Event | undefined;
-    if (
-      !nextOpen &&
-      details.reason !== REASONS.itemPress &&
-      nativeEvent?.type === 'click' &&
-      (nativeEvent as PointerEvent).pointerType === 'touch' &&
-      !this.#allowTouchToClose
-    ) {
-      return;
-    }
 
     if (nextOpen && details.reason === REASONS.triggerFocus) {
       this.#allowTouchToClose = false;
@@ -954,8 +973,6 @@ export class MenuStore<Payload = unknown> {
       }
     }
 
-    const isDismissClose =
-      !nextOpen && (details.reason === REASONS.escapeKey || details.reason == null);
     let nextInstantType: MenuInstantType;
     if (
       this.#menubar &&
@@ -967,12 +984,8 @@ export class MenuStore<Payload = unknown> {
         details.reason === REASONS.siblingOpen)
     ) {
       nextInstantType = 'group';
-    } else if (isKeyboardClick(details.reason, nativeEvent)) {
-      nextInstantType = 'click';
-    } else if (isDismissClose) {
-      nextInstantType = 'dismiss';
     } else {
-      nextInstantType = undefined;
+      nextInstantType = getPressPopupInstantType(nextOpen, details.reason, nativeEvent);
     }
 
     const changeState = () => {

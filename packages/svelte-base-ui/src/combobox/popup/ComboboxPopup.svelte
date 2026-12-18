@@ -166,6 +166,7 @@
     anchorHidden: positioner.anchorHidden,
     transitionStatus: store.transitionStatus,
     empty: store.isEmpty,
+    instant: store.instantType,
   });
 
   const renderProps = $derived([
@@ -194,12 +195,19 @@
   openInteractionType={store.openMethod}
   initialFocus={resolvedInitialFocus}
   returnFocus={resolvedFinalFocus}
-  getInsideElements={() => [
-    store.startDismissElement,
-    store.endDismissElement,
-    store.chipsElement,
-    store.clearElement,
-  ]}
+  getInsideElements={() => {
+    const inputLabels =
+      !store.inputInsidePopup && store.inputElement?.labels
+        ? Array.from(store.inputElement.labels)
+        : [];
+    return [
+      store.startDismissElement,
+      store.endDismissElement,
+      store.chipsElement,
+      store.clearElement,
+      ...inputLabels,
+    ];
+  }}
 >
   <Render
     defaultTagName="div"

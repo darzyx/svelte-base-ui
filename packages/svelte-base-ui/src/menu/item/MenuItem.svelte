@@ -6,12 +6,11 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
-  import { platform } from '../../utils/platform/index.js';
-  import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
   import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
   import { useMenuRootContext } from '../MenuContext.svelte.js';
   import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
   import { createFilterItem } from '../filter/createFilterItem.svelte.js';
+  import { handleMenuItemMouseUp } from '../utils/handleMenuItemMouseUp.js';
   import type { MenuItemProps, MenuItemState } from '../types.js';
 
   let {
@@ -69,36 +68,15 @@
   function onmousedown(event: MouseEvent): void {
     if (store.virtualFocus) {
       event.preventDefault();
+      return;
+    }
+    if (!disabled && event.button === 0 && !event.defaultPrevented && itemElement) {
+      itemElement.focus({ preventScroll: true });
     }
   }
 
   function onmouseup(event: MouseEvent): void {
-    if (disabled) return;
-    const isContextMenu = contextMenuCtx !== null || store.isContextMenu;
-    if (contextMenuCtx) {
-      const initialCursorPoint = contextMenuCtx.initialCursorPoint;
-      contextMenuCtx.setInitialCursorPoint(null);
-      if (
-        isContextMenu &&
-        initialCursorPoint &&
-        Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
-        Math.abs(event.clientY - initialCursorPoint.y) <= 1
-      ) {
-        return;
-      }
-
-      if (isContextMenu && !platform.os.mac && event.button === 2) {
-        return;
-      }
-    }
-
-    if (itemElement && store.allowMouseUpTrigger && (!isContextMenu || event.button === 2)) {
-      store.allowMouseUpTrigger = false;
-      dispatchClickWithModifiers(itemElement, event, {
-        detail: 1,
-        pointerType: 'mouse',
-      });
-    }
+    handleMenuItemMouseUp(event, itemElement, store, contextMenuCtx);
   }
 
   function onmousemove(event: MouseEvent): void {

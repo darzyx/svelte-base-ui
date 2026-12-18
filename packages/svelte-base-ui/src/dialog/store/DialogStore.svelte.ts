@@ -7,7 +7,6 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons.js';
 import { Timeout } from '../../utils/timeout.svelte.js';
 import { PopupTriggerMap } from '../../utils/popups/popupTriggerMap.js';
-import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
 import type { DialogRootChangeEventDetails } from '../types.js';
 
 export interface DialogStoreOptions<Payload = unknown> {
@@ -61,6 +60,8 @@ export class DialogStore<Payload = unknown> {
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
   #customPopupId = $state<string | undefined>(undefined);
   #clearInsideTreeTimeout = new Timeout();
+  #openSession: object = {};
+  #lastRequestedOpen = false;
 
   constructor(options: DialogStoreOptions<Payload>) {
     this.#options = options;
@@ -129,6 +130,10 @@ export class DialogStore<Payload = unknown> {
 
   markAncestorsInsideTree(): void {
     this.#options.parentStore?.markInsideTree();
+  }
+
+  get defaultPopupId(): string {
+    return this.#options.floatingId();
   }
 
   get floatingId(): string {
@@ -455,13 +460,36 @@ export class DialogStore<Payload = unknown> {
     });
   }
 
+  notifyOpenSessionStart(): void {
+    this.#openSession = {};
+  }
+
+  resetLastRequestedOpen(): void {
+    this.#lastRequestedOpen = false;
+  }
+
   clearAfterUnmount(): void {
     untrack(() => {
       this.#preventUnmountingOnClose = false;
-      this.#activeTriggerId = null;
-      this.#activeTriggerElement = null;
-      this.floatingRootContext.setDomReferenceElement(null);
+      // A trigger press during the exit writes the pressed trigger and `lastRequestedOpen = true`,
+      // but a controlled `open` prop may not have committed yet when the exit completes. Keep its
+      // trigger instead of clearing it.
+      if (!this.#lastRequestedOpen) {
+        this.#activeTriggerId = null;
+        this.#activeTriggerElement = null;
+        this.floatingRootContext.setDomReferenceElement(null);
+      }
     });
+  }
+
+  #getCloseTrigger(): Element | null | undefined {
+    if (this.#activeTriggerId == null) {
+      return undefined;
+    }
+    return (
+      this.context.triggerElements.getById(this.#activeTriggerId) ??
+      (this.mounted ? this.#activeTriggerElement : null)
+    );
   }
 
   setOpen = (
@@ -474,14 +502,33 @@ export class DialogStore<Payload = unknown> {
       hasExplicitPayload?: boolean;
     },
   ): void => {
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(eventDetails);
+    const wasOpen = this.open;
 
-    if (!nextOpen && eventDetails.trigger == null && this.#activeTriggerId != null) {
-      eventDetails.trigger =
-        this.#activeTriggerElement ??
-        this.context.triggerElements.getById(this.#activeTriggerId) ??
-        undefined;
+    // Drop a close request when the popup is already closed (both the live open state and any
+    // pending open request that a controlled parent hasn't caught up with yet).
+    if (!nextOpen && !this.#lastRequestedOpen && !wasOpen) {
+      return;
     }
+
+    if (!nextOpen && eventDetails.trigger == null) {
+      const closeTrigger = this.#getCloseTrigger();
+      // A trigger that has left the document, such as one whose unmount closes the popup, isn't
+      // reported.
+      eventDetails.trigger = closeTrigger?.isConnected ? closeTrigger : undefined;
+    }
+
+    let preventUnmountOnClose = false;
+    // The open session this close committed in. Unset until the close commits, and never set for
+    // an open or a canceled close.
+    let closeSession: object | undefined;
+    (eventDetails as DialogRootChangeEventDetails).preventUnmountOnClose = () => {
+      preventUnmountOnClose = true;
+      // A call made once the close is committed, such as after an `await` in `onOpenChange`, still
+      // applies until the popup opens again, even if more closes commit in the meantime.
+      if (closeSession === this.#openSession) {
+        this.setPreventUnmountingOnClose(true);
+      }
+    };
 
     const details = eventDetails as DialogRootChangeEventDetails;
     this.#options.onOpenChange(nextOpen, details);
@@ -501,6 +548,8 @@ export class DialogStore<Payload = unknown> {
         }
       }
     }
+
+    this.#lastRequestedOpen = nextOpen;
 
     if (nextOpen) {
       this.#preventUnmountingOnClose = false;
@@ -527,11 +576,25 @@ export class DialogStore<Payload = unknown> {
         this.#payload = undefined;
         this.#options.onActiveTriggerChange?.(null);
       }
-    } else if (shouldPreventUnmountOnClose()) {
-      this.#preventUnmountingOnClose = true;
+    } else {
+      closeSession = this.#openSession;
+      // A request to stay mounted lasts until the popup opens again, so a later close can't drop it.
+      if (preventUnmountOnClose) {
+        this.#preventUnmountingOnClose = true;
+      }
+      if (resolvedTriggerId && triggerEl && triggerEl !== this.#activeTriggerElement) {
+        this.#activeTriggerId = resolvedTriggerId;
+        this.#activeTriggerElement = triggerEl;
+        this.floatingRootContext.setDomReferenceElement(triggerEl);
+        this.#options.onActiveTriggerChange?.(resolvedTriggerId);
+      }
     }
 
     this.#options.commitOpen(nextOpen);
+
+    if (!wasOpen && this.open) {
+      this.#openSession = {};
+    }
   };
 
   forceUnmount(): void {

@@ -9,11 +9,14 @@
   import { REASONS } from '../../internals/reasons.js';
   import {
     createRegisterFieldControl,
+    DEFAULT_FIELD_ROOT_CONTEXT,
     useFieldRootContext,
   } from '../../internals/field-root-context/index.js';
+  import { getHiddenInputType } from '../../internals/getHiddenInputType.js';
+  import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';
   import { useFormContext } from '../../internals/form-context/index.js';
   import { createLabelableId } from '../../internals/labelable-provider/index.js';
-  import { visuallyHidden, visuallyHiddenInput } from '../../utils/visuallyHidden.js';
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../utils/visuallyHidden.js';
   import { serializeStyle } from '../../utils/style.js';
   import {
     contains,
@@ -97,6 +100,8 @@
 
   const generatedId = $props.id();
   const fieldCtx = useFieldRootContext();
+  const inField = fieldCtx !== DEFAULT_FIELD_ROOT_CONTEXT;
+  const hasInputRef = untrack(() => inputRef !== undefined);
   const formCtx = useFormContext();
   const existingTree = useFloatingTree();
 
@@ -201,6 +206,7 @@
   });
 
   let unmountLifecycle: ReturnType<typeof createUnmountAfterClose>;
+  let openChangeFromStore = false;
 
   const store = new ComboboxStore({
     items: () => items,
@@ -272,6 +278,7 @@
       }
     },
     commitOpen(nextOpen: boolean) {
+      openChangeFromStore = true;
       openState.set(nextOpen);
     },
     onOpenChangeComplete(next) {
@@ -475,6 +482,38 @@
     }
   });
 
+  // Clear instantType when controlled `open` changes externally (not via store.setOpen)
+  let prevTrackedOpen = untrack(() => openState.current);
+  $effect.pre(() => {
+    const isOpen = openState.current;
+    if (isOpen !== prevTrackedOpen) {
+      prevTrackedOpen = isOpen;
+      if (openChangeFromStore) {
+        openChangeFromStore = false;
+      } else {
+        store.setInstantType(undefined);
+      }
+    } else if (openChangeFromStore) {
+      openChangeFromStore = false;
+    }
+  });
+
+  // Preserve keyboard/pointer highlights (or refresh autoHighlight) when filtered results update
+  $effect(() => {
+    const active = isListActive;
+    void store.flatFilteredValues;
+    void store.mountedItemCount;
+    void store.itemsVersion;
+    void store.listQuery;
+    void itemToStringLabel;
+    void itemToStringValue;
+    void isItemEqualToValue;
+    void autoHighlight;
+    untrack(() => {
+      store.syncHighlightOnRefresh(active);
+    });
+  });
+
   // Highlight and scroll the selected item (or first item for autoHighlight) when opening / inline
   const initialOpenOnMount = untrack(() => openState.current);
   let didInlineInitialHighlight = false;
@@ -488,7 +527,12 @@
       didInlineInitialHighlight = true;
     }
     queueMicrotask(() => {
-      if (!isListActive || store.highlightedElement || store.pendingQueryHighlight) {
+      if (
+        !isListActive ||
+        store.highlightedElement ||
+        store.pendingQueryHighlight ||
+        store.hasPreservedHighlightChoice
+      ) {
         return;
       }
       const enabled = store.getEnabledItems();
@@ -637,12 +681,16 @@
 
   const hiddenInputAttachment: Attachment<HTMLInputElement> = (node) => {
     fieldCtx.validation.inputRef.current = node;
+    store.setHiddenInputElement(node);
     untrack(() => {
       inputRef = node;
     });
     return () => {
       if (fieldCtx.validation.inputRef.current === node) {
         fieldCtx.validation.inputRef.current = null;
+      }
+      if (store.hiddenInputElement === node) {
+        store.setHiddenInputElement(null);
       }
       untrack(() => {
         if (inputRef === node) {
@@ -655,12 +703,16 @@
   setComboboxRootContext(store);
 
   const hiddenInputStyle = serializeStyle(visuallyHiddenInput);
-  const hiddenOnlyStyle = serializeStyle(visuallyHidden);
+  const hiddenOnlyStyle = serializeStyle(visuallyHiddenInputPinned);
   const hasMultipleSelection = $derived(
     multiple && Array.isArray(valueState.current) && valueState.current.length > 0,
   );
-  const hiddenInputName = $derived(
-    multiple || (freeSolo && store.inputOwnsFormValue) ? undefined : name,
+  // `multiple` submits through `hiddenInputs`, and the visible input owns the form value when
+  // it's outside the popup in `freeSolo` (Autocomplete) mode.
+  const hiddenInputOwnsValue = $derived(!multiple && !(freeSolo && store.inputOwnsFormValue));
+  const hiddenInputName = $derived(hiddenInputOwnsValue ? name : undefined);
+  const hiddenInputType = $derived(
+    getHiddenInputType(inField, name, autoComplete, required, hasInputRef),
   );
   const hiddenInputId = $derived(
     labelableId() && hiddenInputName == null ? `${labelableId()}-hidden-input` : undefined,
@@ -694,16 +746,15 @@
   }
 
   function handleHiddenInputChange(e: Event, expectedSerialized: string): void {
+    if (!hiddenInputOwnsValue) {
+      return;
+    }
     const target = e.currentTarget as HTMLInputElement;
     if (e.defaultPrevented || disabled || readOnly) {
       target.value = expectedSerialized;
       return;
     }
     const rawText = target.value;
-    if (multiple) {
-      target.value = '';
-      return;
-    }
     if (freeSolo) {
       store.setInputValue(rawText, REASONS.none, e);
       return;
@@ -740,7 +791,7 @@
 <input
   {@attach hiddenInputAttachment}
   id={hiddenInputId}
-  type="text"
+  type={hiddenInputType}
   name={hiddenInputName}
   {form}
   autocomplete={autoComplete as any}
@@ -751,6 +802,7 @@
   tabindex={-1}
   aria-hidden="true"
   onfocus={handleHiddenInputFocus}
+  oninvalid={handleHiddenInputInvalid}
   onchange={(e) => handleHiddenInputChange(e, singleSerializedValue)}
   oninput={(e) => handleHiddenInputChange(e, singleSerializedValue)}
   style={hiddenInputName ? hiddenInputStyle : hiddenOnlyStyle}

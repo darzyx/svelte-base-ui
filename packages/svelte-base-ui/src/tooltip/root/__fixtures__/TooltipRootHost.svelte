@@ -243,7 +243,7 @@
   <div style="padding: 80px; display: flex; gap: 40px;">
     <Tooltip.Provider timeout={30000}>
       {#each ['First', 'Second'] as name, index (name)}
-        <Tooltip.Root>
+        <Tooltip.Root onOpenChange={index === 0 ? rootProps.onOpenChange : undefined}>
           <Tooltip.Trigger data-testid={`trigger-${index + 1}`} delay={0}>{name}</Tooltip.Trigger>
           <Tooltip.Portal>
             <Tooltip.Positioner>

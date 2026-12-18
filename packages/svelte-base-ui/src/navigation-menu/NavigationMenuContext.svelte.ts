@@ -16,11 +16,6 @@ const NAV_POSITIONER_KEY = Symbol('BaseUINavigationMenuPositionerContext');
 const NAV_PORTAL_KEY = Symbol('BaseUINavigationMenuPortalContext');
 const NAV_DISMISS_KEY = Symbol('BaseUINavigationMenuDismissContext');
 
-export interface NavigationMenuPopupAutoSizeResetState {
-  abortController: AbortController | null;
-  owner: any;
-}
-
 export interface NavigationMenuRootContextValue {
   readonly open: boolean;
   readonly value: any;
@@ -50,7 +45,6 @@ export interface NavigationMenuRootContextValue {
   readonly beforeOutsideRef: { current: HTMLSpanElement | null };
   readonly afterOutsideRef: { current: HTMLSpanElement | null };
   readonly prevTriggerElementRef: { current: Element | null | undefined };
-  readonly popupAutoSizeResetRef: { current: NavigationMenuPopupAutoSizeResetState };
   readonly delay: number;
   readonly closeDelay: number;
   readonly orientation: Orientation;
@@ -116,6 +110,7 @@ export interface NavigationMenuPositionerContextValue {
   readonly arrowStyles: StyleProperties;
   readonly arrowUncentered: boolean;
   setArrowElement(el: Element | null): void;
+  setPopupSizeElement(el: HTMLElement | null): void;
 }
 
 export function setNavigationMenuPositionerContext(

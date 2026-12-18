@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
+import { resetAnimationFrameScheduler } from '../../utils/animationFrame.svelte.js';
 import PopoverRootScenarios from './__fixtures__/PopoverRootScenarios.svelte';
+import PopoverRootV110Scenarios from './__fixtures__/PopoverRootV110Scenarios.svelte';
 
 type PopoverVariantMode = 'contained' | 'detached' | 'multiple-detached';
 
@@ -476,6 +479,110 @@ describe('<Popover.Root /> (browser)', () => {
         expect(document.querySelector('[data-testid="popover-popup"]')).not.toBeNull();
         expect(document.querySelector('[data-testid="combobox-popup"]')).not.toBeNull();
       });
+    });
+  });
+
+  describe('deferred focus restore (#6015)', () => {
+    function holdAnimationFrames() {
+      resetAnimationFrameScheduler();
+      const frames: FrameRequestCallback[] = [];
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      return () => {
+        frames.splice(0).forEach((callback) => callback(performance.now()));
+      };
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      resetAnimationFrameScheduler();
+    });
+
+    it('keeps focus that moved elsewhere before the deferred re-focus', async () => {
+      const screen = await render(PopoverRootV110Scenarios, {
+        scenario: 'deferred-restore-focus',
+      });
+
+      await userEvent.click(screen.getByTestId('reference'));
+      const two = screen.getByRole('button', { name: 'two' }).element() as HTMLElement;
+      const three = screen.getByRole('button', { name: 'three' }).element() as HTMLElement;
+
+      await vi.waitFor(() => {
+        expect(two).toHaveFocus();
+      });
+
+      const runAnimationFrames = holdAnimationFrames();
+      (screen.getByRole('button', { name: 'remove' }).element() as HTMLElement).click();
+      await tick();
+      await Promise.resolve();
+      expect(screen.getByTestId('floating').element()).toHaveFocus();
+
+      three.focus();
+      runAnimationFrames();
+
+      expect(three).toHaveFocus();
+    });
+
+    it('re-focuses the popup when focus is still lost on the next frame', async () => {
+      const screen = await render(PopoverRootV110Scenarios, {
+        scenario: 'deferred-restore-focus',
+      });
+
+      await userEvent.click(screen.getByTestId('reference'));
+      await vi.waitFor(() => {
+        expect(screen.getByRole('button', { name: 'two' }).element()).toHaveFocus();
+      });
+
+      const runAnimationFrames = holdAnimationFrames();
+      (screen.getByRole('button', { name: 'remove' }).element() as HTMLElement).click();
+      await tick();
+      await Promise.resolve();
+      const floating = screen.getByTestId('floating').element() as HTMLElement;
+      expect(floating).toHaveFocus();
+
+      floating.blur();
+      expect(document.body).toHaveFocus();
+      runAnimationFrames();
+
+      expect(floating).toHaveFocus();
+    });
+  });
+
+  describe('tabbing out during exit animation (#6337)', () => {
+    it('moves focus after the trigger when tabbing forward from the popup during its exit animation', async () => {
+      (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = false;
+      styleEl = injectStyle(`
+        .exit-anim-popup[data-ending-style] { animation: popover-fade-out 200ms forwards; }
+        @keyframes popover-fade-out { to { opacity: 0; } }
+      `);
+
+      const screen = await render(PopoverRootV110Scenarios, {
+        scenario: 'exit-animation-tab-out',
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+      const inside = screen.getByTestId('inside').element() as HTMLElement;
+      await vi.waitFor(() => {
+        expect(inside).toBeVisible();
+      });
+      inside.focus();
+      await userEvent.keyboard('{Escape}');
+
+      await vi.waitFor(() => {
+        expect(screen.getByTestId('popup').element()).toHaveAttribute('data-ending-style');
+      });
+      expect(inside).toHaveFocus();
+
+      await userEvent.tab();
+
+      const after = screen.getByTestId('after').element() as HTMLElement;
+      expect(after).toHaveFocus();
+      await vi.waitFor(() => {
+        expect(document.querySelector('[data-testid="popup"]')).toBeNull();
+      });
+      expect(after).toHaveFocus();
     });
   });
 });

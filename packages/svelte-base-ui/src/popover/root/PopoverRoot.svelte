@@ -99,6 +99,10 @@
   });
 
   $effect.pre(() => {
+    store.applyOpenProp(openState.isControlled ? open : undefined);
+  });
+
+  $effect.pre(() => {
     if (!openState.current) {
       store.context.stickIfOpenTimeout.clear();
       if (store.openMethod !== null) {

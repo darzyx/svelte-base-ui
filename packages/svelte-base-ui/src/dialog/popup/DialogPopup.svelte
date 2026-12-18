@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
-  import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import { FloatingFocusManager } from '../../floating/index.js';
@@ -14,6 +13,7 @@
   } from '../../utils/popups/popupHelpers.js';
   import { useDialogPortalContext } from '../portal/DialogPortalContext.svelte.js';
   import { useDialogRootContext } from '../root/DialogRootContext.svelte.js';
+  import { createDialogPopupKeyDown } from './createDialogPopupKeyDown.js';
   import type { DialogPopupProps, DialogPopupState } from '../types.js';
 
   const popupMapping: StateAttributesMapping<DialogPopupState> = {
@@ -24,6 +24,7 @@
   };
 
   let {
+    id: idProp,
     initialFocus,
     finalFocus = true,
     class: classProp,
@@ -35,6 +36,7 @@
   }: DialogPopupProps = $props();
 
   const store = useDialogRootContext();
+  const onkeydown = createDialogPopupKeyDown();
   useDialogPortalContext();
 
   let popupElement = $state.raw<HTMLElement | null>(null);
@@ -70,7 +72,7 @@
   };
 
   $effect.pre(() => {
-    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
+    const customId = typeof idProp === 'string' ? idProp : undefined;
     store.setPopupId(customId);
     return () => {
       store.setPopupId(undefined);
@@ -87,17 +89,13 @@
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      id: store.floatingId,
+      id: idProp ?? store.defaultPopupId,
       role: store.role,
       'aria-modal': store.modal === true ? 'true' : undefined,
       'aria-labelledby': store.titleElementId,
       'aria-describedby': store.descriptionElementId,
       hidden: !store.mounted,
-      onkeydown(event: KeyboardEvent) {
-        if (COMPOSITE_KEYS.has(event.key)) {
-          event.stopPropagation();
-        }
-      },
+      onkeydown,
       onclickcapture() {
         store.markAncestorsInsideTree();
       },

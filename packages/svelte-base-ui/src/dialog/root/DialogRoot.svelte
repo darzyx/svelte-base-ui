@@ -1,5 +1,6 @@
 <script lang="ts" generics="Payload = unknown">
   import { untrack } from 'svelte';
+  import { isElement } from '@floating-ui/utils/dom';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
@@ -105,6 +106,21 @@
     },
   });
 
+  let prevOpen = untrack(() => openState.current);
+  $effect.pre(() => {
+    const currentOpen = openState.current;
+    if (!prevOpen && currentOpen) {
+      store.notifyOpenSessionStart();
+    }
+    prevOpen = currentOpen;
+  });
+
+  $effect.pre(() => {
+    if (open === false) {
+      store.resetLastRequestedOpen();
+    }
+  });
+
   $effect.pre(() => {
     if (!openState.current && store.openMethod !== null) {
       store.openMethod = null;
@@ -120,20 +136,18 @@
 
   // Propagate open nested dialog/drawer counts to parent dialog (including multi-level nesting)
   $effect.pre(() => {
+    if (!openState.current) {
+      return undefined;
+    }
     const parentCallback = parentDialog?.context.onNestedDialogOpen;
     if (!parentCallback) {
       return undefined;
     }
-    const isOpen = openState.current;
     const ownDialogs = store.nestedOpenDialogCount;
     const ownDrawers = store.nestedOpenDrawerCount;
-    if (isOpen) {
-      parentCallback(ownDialogs + 1, ownDrawers + (isDrawer ? 1 : 0));
-    }
+    parentCallback(ownDialogs + 1, ownDrawers + (isDrawer ? 1 : 0));
     return () => {
-      if (isOpen) {
-        parentCallback(0, 0);
-      }
+      parentCallback(0, 0);
     };
   });
 
@@ -205,8 +219,9 @@
           return internalBackdrop || backdrop
             ? internalBackdrop === target ||
                 backdrop === target ||
+                // `target` can be the document, which contains the popup but isn't an element.
                 (contains(target, store.popupElement) &&
-                  !target?.hasAttribute('data-base-ui-portal'))
+                  !(isElement(target) && target.hasAttribute('data-base-ui-portal')))
             : true;
         }
         return true;

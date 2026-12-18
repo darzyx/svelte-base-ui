@@ -8,7 +8,6 @@
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { createUnmountAfterClose } from '../../internals/createUnmountAfterClose.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
-  import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
   import { REASONS } from '../../internals/reasons.js';
   import {
     activeElement,
@@ -25,13 +24,7 @@
     setNavigationMenuRootContext,
     setNavigationMenuTreeContext,
     useNavigationMenuRootContext,
-    type NavigationMenuPopupAutoSizeResetState,
   } from '../NavigationMenuContext.svelte.js';
-  import {
-    POSITIONER_HEIGHT,
-    POSITIONER_WIDTH,
-    setSharedFixedSize,
-  } from '../utils/setSharedFixedSize.js';
   import type {
     NavigationMenuActivationDirection,
     NavigationMenuRootChangeEventDetails,
@@ -45,17 +38,6 @@
     REASONS.outsidePress,
     REASONS.focusOut,
   ]);
-
-  function getPositionerFixedSize(
-    positionerElement: HTMLElement,
-  ): { width: number; height: number } | null {
-    const width = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_WIDTH)) || 0;
-    const height = parseFloat(positionerElement.style.getPropertyValue(POSITIONER_HEIGHT)) || 0;
-    if (width <= 0 || height <= 0) {
-      return null;
-    }
-    return { width, height };
-  }
 
   let {
     value = $bindable<Value | null | undefined>(),
@@ -77,7 +59,7 @@
   const parentNodeId = useFloatingParentNodeId();
   const parentRootContext = useNavigationMenuRootContext(true);
   const existingTree = useFloatingTree();
-  const nested = parentNodeId != null || parentRootContext !== null;
+  const nested = parentRootContext !== null;
 
   const valueState = createControllableState<Value | null>({
     prop: () => value,
@@ -107,12 +89,6 @@
   const beforeOutsideRef: { current: HTMLSpanElement | null } = { current: null };
   const afterOutsideRef: { current: HTMLSpanElement | null } = { current: null };
   const prevTriggerElementRef: { current: Element | null | undefined } = { current: null };
-  const popupAutoSizeResetRef: { current: NavigationMenuPopupAutoSizeResetState } = {
-    current: {
-      abortController: null,
-      owner: null,
-    },
-  };
 
   let positionerElement = $state.raw<HTMLElement | null>(null);
   let popupElement = $state.raw<HTMLElement | null>(null);
@@ -169,24 +145,6 @@
     },
   });
 
-  $effect.pre(() => {
-    if (open || !positionerElement || !popupElement) {
-      return;
-    }
-
-    const closeTransitionSize = getPositionerFixedSize(positionerElement);
-    if (!closeTransitionSize) {
-      return;
-    }
-
-    setSharedFixedSize(
-      popupElement,
-      positionerElement,
-      closeTransitionSize.width,
-      closeTransitionSize.height,
-    );
-  });
-
   $effect(() => {
     void valueState.current;
     viewportInert = false;
@@ -201,7 +159,11 @@
     }
 
     const changeEventDetails = eventDetails as NavigationMenuRootChangeEventDetails;
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(changeEventDetails);
+    // Navigation Menu only takes the request from `onValueChange` itself, not after an `await`.
+    let unmountPrevented = false;
+    changeEventDetails.preventUnmountOnClose = () => {
+      unmountPrevented = true;
+    };
 
     const currentVal = untrack(() => valueState.current);
     if (nextValue !== currentVal) {
@@ -216,7 +178,7 @@
       // A redundant close (for example the trigger's blur after an imperative close) skips
       // `onValueChange`, so it can't opt out again and must not discard the recorded opt-out.
       if (currentVal != null) {
-        preventUnmountOnClose = shouldPreventUnmountOnClose();
+        preventUnmountOnClose = unmountPrevented;
       }
       activationDirection = null;
       floatingRootContext = undefined;
@@ -224,12 +186,7 @@
 
     valueState.set(nextValue);
 
-    if (
-      nested &&
-      nextValue == null &&
-      eventDetails.reason === REASONS.linkPress &&
-      parentRootContext
-    ) {
+    if (parentRootContext && nextValue == null && eventDetails.reason === REASONS.linkPress) {
       parentRootContext.setValue(null, eventDetails);
     }
   }
@@ -315,7 +272,6 @@
     beforeOutsideRef,
     afterOutsideRef,
     prevTriggerElementRef,
-    popupAutoSizeResetRef,
     get delay() {
       return delay;
     },
@@ -363,7 +319,7 @@
   const renderProps = $derived([restProps]);
 </script>
 
-{#if existingTree}
+{#if existingTree || parentNodeId != null}
   <FloatingNode id={nodeId}>
     <Render
       defaultTagName={nested ? 'div' : 'nav'}

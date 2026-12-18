@@ -4,7 +4,6 @@
   import { Render } from '../../use-render/index.js';
   import { createAnchorPositioning } from '../../internals/createAnchorPositioning.svelte.js';
   import { useFloatingParentNodeId } from '../../floating/index.js';
-  import { inertValue } from '../../utils/inertValue.js';
   import { getDisabledMountTransitionStyles } from '../../utils/popups/popupHelpers.js';
   import { POPUP_COLLISION_AVOIDANCE } from '../../utils/popups/popupOpenState.js';
   import { usePopupPortalContext } from '../../utils/popups/popupPortalContext.svelte.js';
@@ -111,7 +110,6 @@
     {
       role: 'presentation',
       hidden: !store.mounted,
-      inert: inertValue(!store.open),
       style: {
         ...positioning.positionerStyles,
         pointerEvents:

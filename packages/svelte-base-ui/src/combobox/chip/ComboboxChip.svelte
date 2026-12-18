@@ -133,13 +133,13 @@
 
   const componentState = $derived<ComboboxChipState>({
     disabled: store.disabled,
+    readOnly: store.readOnly,
   });
 
   const renderProps = $derived([
     {
       tabindex: store.disabled ? undefined : -1,
       'aria-disabled': store.disabled ? 'true' : undefined,
-      'aria-readonly': store.readOnly ? 'true' : undefined,
       onfocus,
       onmousedown,
       onkeydown,

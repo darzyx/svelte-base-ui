@@ -19,6 +19,7 @@
   import type { PopoverPopupProps, PopoverPopupState } from '../types.js';
 
   let {
+    id: idProp,
     initialFocus,
     finalFocus = true,
     class: classProp,
@@ -69,12 +70,28 @@
     store.setFocusManagerModal(focusManagerModal);
   });
 
+  const resolvedId = $derived(idProp ?? store.defaultFloatingId);
+
   const popupAttachment: Attachment<HTMLElement> = (node) => {
+    const syncRenderedId = () => {
+      if (!render) {
+        return;
+      }
+      const attr = node.getAttribute('id');
+      store.setPopupId(attr ?? '');
+    };
     untrack(() => {
       popupElement = node;
       store.setPopupElement(node);
+      syncRenderedId();
     });
+    let observer: MutationObserver | undefined;
+    if (render && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(syncRenderedId);
+      observer.observe(node, { attributes: true, attributeFilter: ['id'] });
+    }
     return () => {
+      observer?.disconnect();
       untrack(() => {
         if (popupElement === node) {
           popupElement = null;
@@ -85,8 +102,10 @@
   };
 
   $effect.pre(() => {
-    const customId = typeof restProps.id === 'string' ? restProps.id : undefined;
-    store.setPopupId(customId);
+    const customId = typeof idProp === 'string' ? idProp : undefined;
+    if (!render || customId !== undefined) {
+      store.setPopupId(customId);
+    }
     return () => {
       store.setPopupId(undefined);
     };
@@ -103,7 +122,7 @@
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      id: store.floatingId,
+      id: resolvedId,
       role: 'dialog',
       ...FOCUSABLE_POPUP_PROPS,
       'aria-labelledby': store.titleElementId,

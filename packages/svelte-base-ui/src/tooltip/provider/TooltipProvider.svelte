@@ -1,17 +1,43 @@
 <script lang="ts">
-  import FloatingDelayGroup from '../../floating/FloatingDelayGroup.svelte';
-  import { setTooltipProviderContext } from './TooltipProviderContext.svelte.js';
+  import { untrack } from 'svelte';
+  import { Timeout } from '../../utils/timeout.svelte.js';
+  import {
+    scheduleTooltipDelayGroupReset,
+    setTooltipProviderContext,
+    type TooltipDelayGroup,
+  } from './TooltipProviderContext.svelte.js';
   import type { TooltipProviderProps } from '../types.js';
 
   let { delay, closeDelay, timeout = 400, children }: TooltipProviderProps = $props();
 
-  setTooltipProviderContext({
-    get delay() {
-      return delay;
-    },
+  const group: TooltipDelayGroup = untrack(() => ({
+    delay,
+    closeDelay,
+    timeout,
+    timer: new Timeout(),
+    current: null,
+  }));
+
+  $effect(() => {
+    return () => {
+      group.timer.clear();
+      group.current = null;
+    };
   });
+
+  $effect.pre(() => {
+    group.delay = delay;
+    group.closeDelay = closeDelay;
+
+    if (group.timeout !== timeout) {
+      group.timeout = timeout;
+      if (group.timer.isStarted()) {
+        scheduleTooltipDelayGroupReset(group);
+      }
+    }
+  });
+
+  setTooltipProviderContext(group);
 </script>
 
-<FloatingDelayGroup delay={{ open: delay, close: closeDelay }} timeoutMs={timeout}>
-  {@render children?.()}
-</FloatingDelayGroup>
+{@render children?.()}

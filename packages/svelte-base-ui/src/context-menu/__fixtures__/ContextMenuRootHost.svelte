@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DirectionProvider } from '../../direction-provider/index.js';
   import { ContextMenu } from '../index.js';
   import type { ContextMenuPositionerProps, ContextMenuRootChangeEventDetails } from '../types.js';
 
@@ -9,8 +10,10 @@
       | 'basic'
       | 'disabled'
       | 'shift-tab'
+      | 'submenu-close-key'
       | 'collision-flip';
     open?: boolean;
+    direction?: 'ltr' | 'rtl';
     alignOffset?: number;
     anchor?: ContextMenuPositionerProps['anchor'];
     collisionAvoidance?: ContextMenuPositionerProps['collisionAvoidance'];
@@ -22,6 +25,7 @@
   let {
     scenario,
     open = undefined,
+    direction = 'ltr',
     alignOffset = undefined,
     anchor = undefined,
     collisionAvoidance = undefined,
@@ -114,6 +118,29 @@
       </ContextMenu.Positioner>
     </ContextMenu.Portal>
   </ContextMenu.Root>
+{:else if scenario === 'submenu-close-key'}
+  <DirectionProvider {direction}>
+    <ContextMenu.Root {onOpenChange}>
+      <ContextMenu.Trigger data-testid="context-trigger">Surface</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner>
+          <ContextMenu.Popup data-testid="context-popup">
+            <ContextMenu.Item>Top item</ContextMenu.Item>
+            <ContextMenu.SubmenuRoot>
+              <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Positioner>
+                  <ContextMenu.Popup data-testid="submenu-popup">
+                    <ContextMenu.Item>Sub item</ContextMenu.Item>
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.SubmenuRoot>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  </DirectionProvider>
 {:else if scenario === 'collision-flip'}
   <div style="position: fixed; bottom: 0; left: 0; right: 0; height: 50px;">
     <ContextMenu.Root {open}>

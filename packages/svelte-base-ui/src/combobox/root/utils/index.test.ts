@@ -4,10 +4,21 @@ import {
   createCollatorItemFilter,
   createSingleSelectionCollatorFilter,
   getComboboxPopupId,
+  matchesSelectedLabel,
 } from './index.js';
 
 describe('Combobox root utilities', () => {
   const filter = getFilter({ locale: 'en' });
+
+  describe('matchesSelectedLabel', () => {
+    it('matches labels ignoring surrounding whitespace on either side', () => {
+      expect(matchesSelectedLabel(filter, 'Apple ', 'Apple')).toBe(true);
+      expect(matchesSelectedLabel(filter, ' Apple', 'apple')).toBe(true);
+      expect(matchesSelectedLabel(filter, ' Apple ', '  Apple  ')).toBe(true);
+      expect(matchesSelectedLabel(filter, '   ', '   ')).toBe(false);
+      expect(matchesSelectedLabel(filter, 'Apple', 'App')).toBe(false);
+    });
+  });
 
   describe('getComboboxPopupId', () => {
     it('derives an id only when the root has an id', () => {

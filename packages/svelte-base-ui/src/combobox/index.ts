@@ -25,6 +25,7 @@ export type {
   ComboboxInputGroupProps,
   ComboboxInputProps,
   ComboboxInputState,
+  ComboboxInstantType,
   ComboboxItemIndicatorProps,
   ComboboxItemIndicatorState,
   ComboboxItemProps,

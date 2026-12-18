@@ -11,9 +11,8 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 function getHiddenControl(): HTMLInputElement {
-  return screen
-    .getAllByRole<HTMLInputElement>('textbox', { hidden: true })
-    .find((element) => element.getAttribute('aria-hidden') === 'true')!;
+  // Outside of forms it's `type="hidden"`, which has no role.
+  return document.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!;
 }
 
 describe('<Combobox.Root /> (Form, Field, isItemEqualToValue, hover, loopFocus, coverage, Composite)', () => {

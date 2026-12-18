@@ -9,9 +9,11 @@
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { isStationaryWebKitPointer, useFloatingTree } from '../../floating/index.js';
+  import { useContextMenuRootContext } from '../../context-menu/ContextMenuContext.svelte.js';
   import { setMenuCheckboxItemContext, useMenuRootContext } from '../MenuContext.svelte.js';
   import { useMenuFilterRuntime } from '../filter/MenuFilterState.svelte.js';
   import { createFilterItem } from '../filter/createFilterItem.svelte.js';
+  import { handleMenuItemMouseUp } from '../utils/handleMenuItemMouseUp.js';
   import type { MenuCheckboxItemProps, MenuCheckboxItemState } from '../types.js';
 
   let {
@@ -34,6 +36,7 @@
   const generatedId = $props.id();
   const id = $derived(idProp ?? generatedId);
   const store = useMenuRootContext();
+  const contextMenuCtx = useContextMenuRootContext(true);
   const floatingTree = useFloatingTree();
 
   const runtime = useMenuFilterRuntime(true);
@@ -104,7 +107,15 @@
   function onmousedown(event: MouseEvent): void {
     if (store.virtualFocus) {
       event.preventDefault();
+      return;
     }
+    if (!disabled && event.button === 0 && !event.defaultPrevented && itemElement) {
+      itemElement.focus({ preventScroll: true });
+    }
+  }
+
+  function onmouseup(event: MouseEvent): void {
+    handleMenuItemMouseUp(event, itemElement, store, contextMenuCtx);
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -200,6 +211,7 @@
       tabindex: !store.virtualFocus && store.open && highlighted ? 0 : -1,
       onclick,
       onmousedown,
+      onmouseup,
       onkeydown,
       onkeyup,
       onmousemove,

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { resolveRenderedId } from '../../internals/resolveRenderedId.svelte.js';
   import { Render } from '../../use-render/index.js';
   import { useMenuGroupContext } from '../MenuContext.svelte.js';
   import type { MenuGroupLabelProps } from '../types.js';
@@ -16,13 +19,43 @@
 
   const generatedId = $props.id();
   const group = useMenuGroupContext();
-  const id = $derived(idProp ?? generatedId);
+  const resolvedId = $derived(resolveRenderedId({ id: idProp, render }, generatedId));
+  let renderedId = $state<string | null | undefined>(undefined);
+
+  const labelId = $derived(
+    (render ? (renderedId !== undefined ? renderedId : resolvedId) : resolvedId) || undefined,
+  );
+
+  const idObserverAttachment: Attachment<HTMLElement> = (node) => {
+    const sync = () => {
+      const next = node.getAttribute('id');
+      untrack(() => {
+        renderedId = next;
+      });
+    };
+    sync();
+    if (typeof MutationObserver === 'undefined') {
+      return () => {
+        untrack(() => {
+          renderedId = undefined;
+        });
+      };
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(node, { attributes: true, attributeFilter: ['id'] });
+    return () => {
+      observer.disconnect();
+      untrack(() => {
+        renderedId = undefined;
+      });
+    };
+  };
 
   $effect.pre(() => {
-    const currentId = id;
+    const currentId = labelId;
     group.setLabelId(currentId);
     return () => {
-      if (group.clearLabelId) {
+      if (group.clearLabelId && currentId !== undefined) {
         group.clearLabelId(currentId);
       } else {
         group.setLabelId(undefined);
@@ -34,7 +67,7 @@
 
   const renderProps = $derived([
     {
-      id,
+      id: resolvedId,
       'aria-hidden': ariaHidden,
     },
     restProps,
@@ -48,6 +81,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={render ? idObserverAttachment : undefined}
   props={renderProps}
 >
   {@render children?.()}

@@ -56,6 +56,7 @@
   }
 
   let {
+    id: idProp,
     disabled = false,
     swipeDirection: swipeDirectionProp,
     class: classProp,
@@ -71,9 +72,7 @@
   const providerContext = useDrawerProviderContext();
 
   const generatedId = $props.id();
-  const swipeAreaId = $derived(
-    typeof restProps.id === 'string' && restProps.id.length > 0 ? restProps.id : generatedId,
-  );
+  const swipeAreaId = $derived(idProp ?? generatedId);
 
   let swipeActive = $state(false);
   let swipeAreaElement = $state.raw<HTMLDivElement | null>(null);

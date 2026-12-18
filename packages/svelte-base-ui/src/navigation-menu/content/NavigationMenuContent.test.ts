@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { renderAndHydrate } from '../../test/hydrate.js';
 import NavMenuPartsHost from '../__fixtures__/NavMenuPartsHost.svelte';
+import NavMenuContentKeysHost from './__fixtures__/NavMenuContentKeysHost.svelte';
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
@@ -109,5 +110,23 @@ describe('<NavigationMenu.Content />', () => {
     });
 
     expect(viewport.contains(screen.getByTestId('content-1'))).toBe(true);
+  });
+
+  // Content is portaled into the viewport; arrow keys pressed inside it must not move focus
+  // to the next trigger in the List (#6070).
+  it('does not move focus to the next trigger with arrow keys pressed inside the content', async () => {
+    const user = userEvent.setup();
+    render(NavMenuContentKeysHost);
+
+    await user.click(screen.getByRole('button', { name: 'Item 1' }));
+    const link = await screen.findByRole('link', { name: 'Link 1' });
+    link.focus();
+    expect(link).toHaveFocus();
+
+    await user.keyboard('[ArrowRight]');
+    await flushMicrotasks();
+
+    expect(link).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Item 2' })).not.toHaveFocus();
   });
 });

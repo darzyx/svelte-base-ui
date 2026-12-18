@@ -46,6 +46,7 @@
       | 'keyboard-tab'
       | 'input-inside-popup'
       | 'field-autofill'
+      | 'popup-autofill'
       | 'static-basic'
       | 'readonly-input-only'
       | 'autocomplete-attr'
@@ -147,6 +148,29 @@
             {#snippet item(entry: string)}
               <Autocomplete.Item value={entry}>{entry}</Autocomplete.Item>
             {/snippet}
+          </Autocomplete.List>
+        </Autocomplete.Popup>
+      </Autocomplete.Positioner>
+    </Autocomplete.Portal>
+  </Autocomplete.Root>
+{:else if scenario === 'popup-autofill'}
+  <Autocomplete.Root
+    name={name ?? 'search'}
+    {defaultValue}
+    {readOnly}
+    {disabled}
+    {onValueChange}
+  >
+    <Autocomplete.Trigger>
+      <Autocomplete.Value />
+    </Autocomplete.Trigger>
+    <Autocomplete.Portal>
+      <Autocomplete.Positioner>
+        <Autocomplete.Popup>
+          <Autocomplete.Input />
+          <Autocomplete.List>
+            <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+            <Autocomplete.Item value="beta">beta</Autocomplete.Item>
           </Autocomplete.List>
         </Autocomplete.Popup>
       </Autocomplete.Positioner>

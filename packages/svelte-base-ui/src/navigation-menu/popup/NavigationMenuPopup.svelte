@@ -34,12 +34,14 @@
     untrack(() => {
       popupElement = node;
       root.setPopupElement(node);
+      positioning.setPopupSizeElement(node);
     });
     return () => {
       untrack(() => {
         if (popupElement === node) {
           popupElement = null;
           root.setPopupElement(null);
+          positioning.setPopupSizeElement(null);
         }
       });
     };

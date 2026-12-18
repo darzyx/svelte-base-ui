@@ -6,6 +6,8 @@ import { REASONS } from '../../internals/reasons.js';
 import { SCROLL_LOCKER } from '../../utils/scrollLock.svelte.js';
 import type { DialogRootChangeEventDetails } from '../index.js';
 import DialogRootUpstreamHost from './__fixtures__/DialogRootUpstreamHost.svelte';
+import DialogOpenChangeRulesHost from './__fixtures__/DialogOpenChangeRulesHost.svelte';
+import TestDialogVariant from './__fixtures__/TestDialogVariant.svelte';
 
 type TriggerVariant = 'contained' | 'detached' | 'multiple-detached';
 
@@ -713,6 +715,212 @@ describe('<Dialog.Root />', () => {
       await waitFor(() => {
         expect(hasOwnScrollLock(document)).toBe(false);
       });
+    });
+  });
+
+  describe('outside press targeting document', () => {
+    it('closes when the outside press targets the document', async () => {
+      const handleOpenChange = vi.fn();
+
+      render(TestDialogVariant, {
+        variant: 'contained',
+        rootProps: { defaultOpen: true, onOpenChange: handleOpenChange, modal: true },
+      });
+
+      fireEvent.click(document);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      expect(handleOpenChange).toHaveBeenCalledTimes(1);
+      expect(handleOpenChange.mock.calls[0][1].reason).toBe(REASONS.outsidePress);
+    });
+
+    it('suppresses only the click of a press that starts inside and ends on the document', async () => {
+      const handleOpenChange = vi.fn();
+
+      render(TestDialogVariant, {
+        variant: 'contained',
+        rootProps: { defaultOpen: true, onOpenChange: handleOpenChange, modal: true },
+      });
+
+      const popup = screen.getByTestId('dialog-popup');
+
+      fireEvent.pointerDown(popup, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseDown(popup, { button: 0 });
+      fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseUp(document, { button: 0 });
+      fireEvent.click(document);
+      await Promise.resolve();
+
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+      expect(handleOpenChange).not.toHaveBeenCalled();
+
+      fireEvent.pointerDown(document, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseDown(document, { button: 0 });
+      fireEvent.pointerUp(document, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseUp(document, { button: 0 });
+      fireEvent.click(document);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      expect(handleOpenChange.mock.calls[0][1].reason).toBe(REASONS.outsidePress);
+    });
+  });
+
+  describe('unified open-change rules', () => {
+    it.each([
+      { name: 'one close', closes: 1, synchronous: false },
+      { name: 'a second close during the wait', closes: 2, synchronous: false },
+      {
+        name: 'a synchronous request and a second close during the wait',
+        closes: 2,
+        synchronous: true,
+      },
+    ])(
+      'keeps a controlled dialog mounted when preventing unmount after an await ($name)',
+      async ({ closes, synchronous }) => {
+        const user = userEvent.setup();
+        const handleOpenChange = vi.fn();
+        const handleOpenChangeComplete = vi.fn();
+        let resolveClose!: () => void;
+        const closeGate = new Promise<void>((resolve) => {
+          resolveClose = resolve;
+        });
+
+        const { component } = render(DialogOpenChangeRulesHost, {
+          scenario: 'async-prevent-unmount',
+          synchronous,
+          closeGate,
+          onOpenChange: handleOpenChange,
+          onOpenChangeComplete: handleOpenChangeComplete,
+        });
+
+        expect(screen.getByTestId('popup')).toBeVisible();
+
+        await user.keyboard('[Escape]');
+        if (closes === 2) {
+          await user.keyboard('[Escape]');
+        }
+
+        expect(handleOpenChange).toHaveBeenCalledTimes(closes);
+
+        resolveClose();
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.getByRole('button', { name: 'Open' })).not.toHaveAttribute(
+            'data-popup-open',
+          );
+        });
+
+        expect(handleOpenChangeComplete).not.toHaveBeenCalledWith(false);
+        expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+        component.unmountDialog();
+        await waitFor(() => {
+          expect(handleOpenChangeComplete).toHaveBeenCalledWith(false);
+        });
+      },
+    );
+
+    it('drops close requests when already closed', () => {
+      const handleOpenChange = vi.fn();
+
+      const { component } = render(DialogOpenChangeRulesHost, {
+        scenario: 'reopen-during-exit',
+        controlledOpen: false,
+        onOpenChange: handleOpenChange,
+      });
+
+      component.close();
+      expect(handleOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not report a disconnected trigger on close', async () => {
+      const user = userEvent.setup();
+      const handleOpenChange = vi.fn();
+
+      const { rerender } = render(DialogOpenChangeRulesHost, {
+        scenario: 'disconnected-close-trigger',
+        showTrigger: true,
+        onOpenChange: handleOpenChange,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      expect(await screen.findByTestId('popup')).toBeInTheDocument();
+
+      await rerender({
+        scenario: 'disconnected-close-trigger',
+        showTrigger: false,
+        onOpenChange: handleOpenChange,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+
+      const closeCall = handleOpenChange.mock.calls.find(([nextOpen]) => nextOpen === false);
+      expect(closeCall).toBeDefined();
+      expect(closeCall?.[1].trigger).toBeUndefined();
+    });
+
+    it('keeps the trigger that reopens a controlled dialog during its exit', async () => {
+      const user = userEvent.setup();
+      const handleOpenChange = vi.fn();
+
+      const onOpenChange = (nextOpen: boolean, details: DialogRootChangeEventDetails) => {
+        handleOpenChange(nextOpen, details);
+        if (!nextOpen) {
+          details.preventUnmountOnClose();
+        }
+      };
+
+      const { component, rerender } = render(DialogOpenChangeRulesHost, {
+        scenario: 'reopen-during-exit',
+        controlledOpen: false,
+        onOpenChange,
+      });
+
+      // Open from trigger A
+      await user.click(screen.getByRole('button', { name: 'Trigger A' }));
+      await rerender({
+        scenario: 'reopen-during-exit',
+        controlledOpen: true,
+        onOpenChange,
+      });
+      expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+      // Close, keeping mounted as if exiting
+      component.close();
+      await rerender({
+        scenario: 'reopen-during-exit',
+        controlledOpen: false,
+        onOpenChange,
+      });
+      expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+      // Press trigger B during exit before unmount completes
+      await user.click(screen.getByRole('button', { name: 'Trigger B' }));
+
+      // Exit completes before controlled open=true commits
+      component.unmountDialog();
+
+      // Controlled open=true commits — trigger B must still be active
+      await rerender({
+        scenario: 'reopen-during-exit',
+        controlledOpen: true,
+        onOpenChange,
+      });
+
+      expect(screen.getByRole('button', { name: 'Trigger B', hidden: true })).toHaveAttribute(
+        'data-popup-open',
+      );
+      expect(screen.getByRole('button', { name: 'Trigger A', hidden: true })).not.toHaveAttribute(
+        'data-popup-open',
+      );
     });
   });
 });

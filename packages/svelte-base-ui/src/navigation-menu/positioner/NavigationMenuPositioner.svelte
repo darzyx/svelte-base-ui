@@ -22,6 +22,7 @@
   } from '../NavigationMenuContext.svelte.js';
   import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../utils/constants.js';
   import { createNavigationMenuAnchorPositioning } from '../utils/createNavigationMenuAnchorPositioning.svelte.js';
+  import { createNavigationMenuPopupSize } from '../popup/createNavigationMenuPopupSize.svelte.js';
   import type { NavigationMenuPositionerProps, NavigationMenuPositionerState } from '../types.js';
 
   let {
@@ -95,6 +96,15 @@
     shift: () => ({ rootBoundary: 'layoutViewport' }),
     nodeId: () => nodeId,
     adaptiveOrigin: () => adaptiveOrigin,
+  });
+
+  // Owns the size variables of the positioner and the popup inside it.
+  const popupSize = createNavigationMenuPopupSize({
+    open: () => root.open,
+    value: () => root.value,
+    mounted: () => root.mounted,
+    transitionStatus: () => root.transitionStatus,
+    contentRef: root.currentContentRef,
   });
 
   // Sync floating context metadata back to active trigger's FloatingRootStore
@@ -178,12 +188,16 @@
     setArrowElement(el) {
       positioning.setArrowElement(el);
     },
+    setPopupSizeElement(el) {
+      popupSize.setPopupElement(el);
+    },
   });
 
   const positionerAttachment: Attachment<HTMLElement> = (node) => {
     untrack(() => {
       root.setPositionerElement(node);
       positionerStore.setFloatingElement(node);
+      popupSize.setPositionerElement(node);
     });
     return () => {
       untrack(() => {
@@ -193,6 +207,7 @@
         if (positionerStore.floatingElement === node) {
           positionerStore.setFloatingElement(null);
         }
+        popupSize.setPositionerElement(null);
       });
     };
   };

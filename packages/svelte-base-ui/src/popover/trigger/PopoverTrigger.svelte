@@ -62,7 +62,10 @@
     store.open &&
       (store.activeTriggerId === id ||
         (store.activeTriggerElement != null && store.activeTriggerElement === triggerElement) ||
-        (!handle && store.activeTriggerId == null && store.activeTriggerElement == null)),
+        (!handle &&
+          store.activeTriggerId == null &&
+          store.activeTriggerElement == null &&
+          store.triggerCount <= 1)),
   );
 
   const isPressOpenedByThisTrigger = $derived(
@@ -73,7 +76,11 @@
     openOnHover && store.openMethod === 'touch' && store.openChangeReason === REASONS.triggerPress,
   );
 
-  const hasFocusGuards = $derived(isActiveTrigger && !store.focusManagerModal);
+  // A hover-opened popover disables its focus manager, so there's nothing for the guards to
+  // forward focus to; native tab order applies instead.
+  const hasFocusGuards = $derived(
+    isActiveTrigger && !store.focusManagerModal && store.openChangeReason !== REASONS.triggerHover,
+  );
 
   // Register trigger element + payload with the active store (migrates automatically when handle attaches)
   let registeredEntry: {

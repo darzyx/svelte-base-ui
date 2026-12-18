@@ -204,9 +204,9 @@
       return;
     }
 
-    if (event.key === 'Tab' && event.shiftKey) {
-      const target = event.target as Element | null;
-      if (target && popupElement && !popupElement.contains(target)) {
+    if (event.key === 'Tab' && (event.shiftKey || (store.isContextMenu && !store.nested))) {
+      const target = getTarget(event) as Element | null;
+      if (target && popupElement && !contains(popupElement, target)) {
         return;
       }
       event.preventDefault();

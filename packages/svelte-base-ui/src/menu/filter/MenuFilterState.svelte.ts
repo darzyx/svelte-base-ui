@@ -59,6 +59,7 @@ export class MenuFilterRuntime {
   private registryVersion = $state(0);
   private lastFilterQuery: string | null = null;
   private previousOpen: boolean;
+  private pendingReset = false;
 
   closeQuery = $state<string | null>(null);
   renderedListId = $state<string | undefined>(undefined);
@@ -89,21 +90,32 @@ export class MenuFilterRuntime {
       state: 'value',
     });
 
-    // Sync inputFocusVisible and keyboardModality when keyboardOpen changes
+    // Sync inputFocusVisible and keyboardModality when keyboardOpen changes, and reset
+    // keyboardModality on every open transition (two pointer opens can have keyboard interaction
+    // in between).
     let prevKeyboardOpen = store.keyboardOpen;
+    let prevOpenForModality = store.open;
     this.inputFocusVisible = prevKeyboardOpen;
     this.keyboardModality = prevKeyboardOpen;
 
     $effect.pre(() => {
       const kb = this.store.keyboardOpen;
+      const open = this.store.open;
       if (kb !== prevKeyboardOpen) {
         prevKeyboardOpen = kb;
         this.inputFocusVisible = kb;
         this.keyboardModality = kb;
       }
+      if (open !== prevOpenForModality) {
+        prevOpenForModality = open;
+        if (open) {
+          this.keyboardModality = kb;
+        }
+      }
     });
 
-    // Close-query retention: keep displayed query and filtered items during exit transition
+    // Close-query retention: retain displayed query and filtered items while the popup closes,
+    // and clear the committed value once it has unmounted (or when a reopen interrupts the exit).
     $effect.pre(() => {
       const open = this.store.open;
       const mounted = this.store.mounted;
@@ -112,10 +124,18 @@ export class MenuFilterRuntime {
       this.previousOpen = open;
 
       if (wasOpen && !open && currentValue !== '') {
+        this.pendingReset = true;
         this.closeQuery = currentValue;
-        this.setValue('', createChangeEventDetails(REASONS.popupClose));
       } else if ((open || !mounted) && this.closeQuery !== null) {
+        // A reopen that interrupts the exit never unmounts, so it settles the pending reset too.
         this.closeQuery = null;
+        this.settlePendingReset();
+      }
+    });
+
+    $effect.pre(() => () => {
+      if (this.pendingReset) {
+        this.settlePendingReset();
       }
     });
 
@@ -148,7 +168,10 @@ export class MenuFilterRuntime {
         if (matchItem === null) {
           this.visibleItemIds = null;
           if (autoHighlightEnabled && itemCount > 0) {
-            if (queryChanged || this.store.highlightedElement == null) {
+            if (
+              (queryChanged || this.store.highlightedElement == null) &&
+              (queryChanged || this.store.peekOpenHighlightTarget() == null)
+            ) {
               this.highlightFirstVisible();
             }
           } else if (filterQuery === '' && queryChanged) {
@@ -205,7 +228,11 @@ export class MenuFilterRuntime {
               this.store.setHighlightedElement(first, false, false, REASONS.none);
             }
           }
-        } else if (autoEnabled && this.store.highlightedElement == null) {
+        } else if (
+          autoEnabled &&
+          this.store.highlightedElement == null &&
+          this.store.peekOpenHighlightTarget() == null
+        ) {
           const items = this.getMatchingFocusableItems();
           if (items.length > 0) {
             this.store.setHighlightedElement(items[0]!, false, false, REASONS.none);
@@ -382,6 +409,13 @@ export class MenuFilterRuntime {
       this.store.setHighlightedElement(nextItems[0]!, false, false, REASONS.none);
     } else if (activeEl != null) {
       this.store.setHighlightedElement(null, false, false, REASONS.none);
+    }
+  }
+
+  private settlePendingReset(): void {
+    this.pendingReset = false;
+    if (this.valueState.current !== '') {
+      this.setValue('', createChangeEventDetails(REASONS.popupClose));
     }
   }
 

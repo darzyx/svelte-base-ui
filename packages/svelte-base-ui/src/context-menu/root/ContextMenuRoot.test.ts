@@ -223,4 +223,64 @@ describe('<ContextMenu.Root />', () => {
     });
     expect(surface).toHaveFocus();
   });
+
+  it('returns focus to the focused surface when closing with Tab', async () => {
+    const user = userEvent.setup();
+    render(ContextMenuRootHost, { props: { scenario: 'shift-tab' } });
+
+    const surface = screen.getByRole('button', { name: 'Surface' });
+    await user.tab();
+    expect(surface).toHaveFocus();
+    await fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+
+    await user.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+    expect(surface).toHaveFocus();
+  });
+
+  it.each([
+    { direction: 'ltr' as const, closeKey: 'ArrowLeft', openKey: 'ArrowRight' },
+    { direction: 'rtl' as const, closeKey: 'ArrowRight', openKey: 'ArrowLeft' },
+  ])(
+    'keeps the menu open when pressing $closeKey on a top-level item in $direction while still closing a submenu',
+    async ({ direction, closeKey, openKey }) => {
+      const user = userEvent.setup();
+      render(ContextMenuRootHost, { props: { scenario: 'submenu-close-key', direction } });
+
+      const trigger = screen.getByTestId('context-trigger');
+      await fireEvent.contextMenu(trigger, { clientX: 20, clientY: 20, button: 2 });
+      const popup = await screen.findByTestId('context-popup');
+
+      await user.keyboard('{ArrowDown}');
+      const topItem = screen.getByRole('menuitem', { name: 'Top item' });
+      expect(topItem).toHaveFocus();
+
+      await user.keyboard(`{${closeKey}}`);
+      expect(popup).toBeInTheDocument();
+      expect(topItem).toHaveFocus();
+
+      // Open submenu and confirm the submenu close key still closes the submenu.
+      await user.keyboard('{ArrowDown}');
+      const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+      expect(submenuTrigger).toHaveFocus();
+
+      await user.keyboard(`{${openKey}}`);
+      const subItem = await screen.findByRole('menuitem', { name: 'Sub item' });
+      await waitFor(() => {
+        expect(subItem).toHaveFocus();
+      });
+
+      await user.keyboard(`{${closeKey}}`);
+      await waitFor(() => {
+        expect(screen.queryByTestId('submenu-popup')).toBe(null);
+      });
+      expect(popup).toBeInTheDocument();
+      expect(submenuTrigger).toHaveFocus();
+    },
+  );
 });

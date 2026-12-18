@@ -294,7 +294,8 @@ describe('<Combobox />', () => {
         readOnly: true,
       });
       const roChip = ro.getByTestId('cb-chip-Apple');
-      expect(roChip).toHaveAttribute('aria-readonly', 'true');
+      expect(roChip).toHaveAttribute('data-readonly');
+      expect(roChip).not.toHaveAttribute('aria-readonly');
       roChip.focus();
       await fireEvent.keyDown(roChip, { key: 'Delete' });
       expect(ro.getByTestId('cb-chip-Apple')).toBeTruthy();

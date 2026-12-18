@@ -457,15 +457,48 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
-  it('should handle browser autofill', async () => {
-    render(AutocompleteRootHost, { scenario: 'field-autofill', defaultValue: '' });
+  it('applies hidden-input autofill to the popup input value', async () => {
+    const onValueChange = vi.fn();
+    render(AutocompleteRootHost, { scenario: 'popup-autofill', onValueChange });
 
-    const hidden = screen.getByRole('textbox', { hidden: true });
+    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+    expect(hidden).toHaveAttribute('name', 'search');
+
     await fireEvent.change(hidden, { target: { value: 'beta' } });
     await flushMicrotasks();
 
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange.mock.calls[0]?.[0]).toBe('beta');
+    expect(onValueChange.mock.calls[0]?.[1].reason).toBe('none');
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
+  });
+
+  it('ignores hidden-input autofill when the visible input owns the form value', async () => {
+    const onValueChange = vi.fn();
+    render(AutocompleteRootHost, {
+      scenario: 'field-autofill',
+      fieldName: 'addressLine1',
+      defaultValue: '',
+      onValueChange,
+    });
+
     const input = screen.getByTestId<HTMLInputElement>('input');
-    expect(input.value).toBe('beta');
+    expect(input).toHaveAttribute('name', 'addressLine1');
+
+    await fireEvent.input(input, { target: { value: '1 Test St' } });
+    expect(input).toHaveValue('1 Test St');
+
+    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+    expect(hidden).not.toHaveAttribute('name');
+    await fireEvent.change(hidden, { target: { value: 'Apt 4B' } });
+    await flushMicrotasks();
+
+    expect(input).toHaveValue('1 Test St');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange).toHaveBeenCalledWith(
+      '1 Test St',
+      expect.objectContaining({ reason: 'input-change' }),
+    );
   });
 
   it('ignores hidden-input autofill when readOnly', async () => {

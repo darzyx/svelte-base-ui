@@ -8,11 +8,14 @@ export interface InlineRectCoords {
   element: Element;
 }
 
-interface RectLike {
+interface LineRect {
   left: number;
   top: number;
   right: number;
   bottom: number;
+}
+
+interface RectLike extends LineRect {
   width: number;
   height: number;
 }
@@ -39,52 +42,32 @@ function createRect(left: number, top: number, right: number, bottom: number): C
   };
 }
 
-function copyRect(rect: RectLike): RectLike {
-  return {
-    left: rect.left,
-    top: rect.top,
-    right: rect.right,
-    bottom: rect.bottom,
-    width: rect.width,
-    height: rect.height,
-  };
-}
-
-function getLineRects(rects: ArrayLike<RectLike>) {
-  const lines: RectLike[] = [];
+function getLineRects(rects: ArrayLike<RectLike>): LineRect[] {
+  const lines: LineRect[] = [];
   let previousRect: RectLike | undefined;
-  let left = Number.POSITIVE_INFINITY;
-  let top = Number.POSITIVE_INFINITY;
-  let right = Number.NEGATIVE_INFINITY;
-  let bottom = Number.NEGATIVE_INFINITY;
 
   for (const rect of Array.from(rects).sort((a, b) => a.top - b.top)) {
-    left = Math.min(left, rect.left);
-    top = Math.min(top, rect.top);
-    right = Math.max(right, rect.right);
-    bottom = Math.max(bottom, rect.bottom);
-
     if (!previousRect || rect.top - previousRect.top > previousRect.height / 2) {
-      lines.push(copyRect(rect));
+      lines.push({
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+      });
     } else {
       const line = lines[lines.length - 1]!;
       line.left = Math.min(line.left, rect.left);
       line.right = Math.max(line.right, rect.right);
       line.bottom = Math.max(line.bottom, rect.bottom);
-      line.width = line.right - line.left;
-      line.height = line.bottom - line.top;
     }
 
     previousRect = rect;
   }
 
-  return {
-    lines,
-    fallback: createRect(left, top, right, bottom),
-  };
+  return lines;
 }
 
-function findLineIndex(lines: RectLike[], x: number, y: number): number {
+function findLineIndex(lines: LineRect[], x: number, y: number): number {
   return lines.findIndex(
     (lineRect) =>
       x > lineRect.left - 2 &&
@@ -94,81 +77,53 @@ function findLineIndex(lines: RectLike[], x: number, y: number): number {
   );
 }
 
-function createClientRect(rect: RectLike): ClientRectLike {
-  return createRect(rect.left, rect.top, rect.right, rect.bottom);
-}
-
-function getInlineRectCoords(
-  element: Element,
-  clientX: number,
-  clientY: number,
-): InlineRectCoords | undefined {
-  const { lines } = getLineRects(element.getClientRects());
-
-  if (lines.length < 2) {
-    return undefined;
-  }
-
-  const lineIndex = findLineIndex(lines, clientX, clientY);
-
-  return {
-    x: clientX,
-    y: clientY,
-    lineIndex: lineIndex === -1 ? undefined : lineIndex,
-    element,
-  };
-}
-
 function getInlineReferenceRect(
   reference: ClientRectsReference,
   placement: string,
   coords: InlineRectCoords | undefined,
 ): ClientRectLike | null {
-  const { lines, fallback } = getLineRects(reference.getClientRects());
+  const lines = getLineRects(reference.getClientRects());
 
   if (lines.length < 2) {
     return null;
   }
 
-  const x = coords?.x;
-  const y = coords?.y;
+  const line =
+    coords && (lines[coords.lineIndex ?? -1] || lines[findLineIndex(lines, coords.x, coords.y)]);
+
+  if (line) {
+    return createRect(line.left, line.top, line.right, line.bottom);
+  }
+
+  const firstRect = lines[0]!;
+  const lastRect = lines[lines.length - 1]!;
+
+  if (coords && lines.length === 2 && firstRect.left > lastRect.right) {
+    return createRect(
+      lastRect.left,
+      firstRect.top,
+      firstRect.right,
+      Math.max(firstRect.bottom, lastRect.bottom),
+    );
+  }
+
   const side = placement[0];
 
-  if (coords?.lineIndex != null && lines[coords.lineIndex]) {
-    return createClientRect(lines[coords.lineIndex]!);
-  }
-
-  if (x != null && y != null) {
-    const lineIndex = findLineIndex(lines, x, y);
-
-    if (lineIndex !== -1) {
-      return createClientRect(lines[lineIndex]!);
-    }
-  }
-
-  if (lines.length === 2 && lines[0]!.left > lines[1]!.right && x != null && y != null) {
-    return fallback;
-  }
-
   if (side === 't' || side === 'b') {
-    const firstRect = lines[0]!;
-    const lastRect = lines[lines.length - 1]!;
     const targetRect = side === 't' ? firstRect : lastRect;
-
     return createRect(targetRect.left, firstRect.top, targetRect.right, lastRect.bottom);
   }
 
   const isLeft = side === 'l';
-  let left = lines[0]!.left;
-  let right = lines[0]!.right;
+  let left = firstRect.left;
+  let right = firstRect.right;
   let edge = isLeft ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-  let targetFirstRect = lines[0]!;
-  let targetLastRect = lines[0]!;
+  let targetFirstRect = firstRect;
+  let targetLastRect = firstRect;
 
   for (const rect of lines) {
     left = Math.min(left, rect.left);
     right = Math.max(right, rect.right);
-
     const nextEdge = isLeft ? rect.left : rect.right;
 
     if ((isLeft && nextEdge < edge) || (!isLeft && nextEdge > edge)) {
@@ -197,9 +152,19 @@ export function updateInlineRectCoords(
   clientX: number,
   clientY: number,
 ): InlineRectCoords | undefined {
-  const nextCoords = getInlineRectCoords(element, clientX, clientY);
-  coordsRef.current = nextCoords;
-  return nextCoords;
+  const lines = getLineRects(element.getClientRects());
+  const lineIndex = findLineIndex(lines, clientX, clientY);
+
+  coordsRef.current =
+    lines.length < 2
+      ? undefined
+      : {
+          x: clientX,
+          y: clientY,
+          lineIndex: lineIndex === -1 ? undefined : lineIndex,
+          element,
+        };
+  return coordsRef.current;
 }
 
 export function getInlineRectTriggerProps(

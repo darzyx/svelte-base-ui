@@ -81,6 +81,10 @@
   });
 
   $effect.pre(() => {
+    store.applyOpenProp(openState.isControlled ? open : undefined);
+  });
+
+  $effect.pre(() => {
     if (!unmountLifecycle.mounted) {
       return;
     }

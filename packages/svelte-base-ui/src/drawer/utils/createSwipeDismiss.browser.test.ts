@@ -120,4 +120,46 @@ describe('createSwipeDismiss (browser)', () => {
       html.style.cssText = previousHtmlStyle;
     }
   });
+
+  describe('touch arbitration over scroll containers', () => {
+    it('starts a vertical swipe over a horizontal scroller once the swipe axis passes the slop', async () => {
+      const onSwipeStart = vi.fn();
+      render(SwipeDismissHost, {
+        testId: 'el',
+        mode: 'touch',
+        directions: ['down'],
+        extraStyle: { position: 'fixed', top: '0', left: '0', width: '200px', height: '200px' },
+        childVariant: 'scrollable-cross-axis',
+        onSwipeStart,
+      });
+      await tick();
+
+      const scroll = byTestId('scroll');
+      dispatchTouch(scroll, 'touchstart', { clientX: 100, clientY: 100 });
+      dispatchTouch(scroll, 'touchmove', { clientX: 101, clientY: 103 });
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      dispatchTouch(scroll, 'touchmove', { clientX: 101, clientY: 120 });
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start a vertical swipe when a horizontal drag over a horizontal scroller wins the gesture', async () => {
+      const onSwipeStart = vi.fn();
+      render(SwipeDismissHost, {
+        testId: 'el',
+        mode: 'touch',
+        directions: ['down'],
+        extraStyle: { position: 'fixed', top: '0', left: '0', width: '200px', height: '200px' },
+        childVariant: 'scrollable-cross-axis',
+        onSwipeStart,
+      });
+      await tick();
+
+      const scroll = byTestId('scroll');
+      dispatchTouch(scroll, 'touchstart', { clientX: 100, clientY: 100 });
+      dispatchTouch(scroll, 'touchmove', { clientX: 120, clientY: 102 });
+      dispatchTouch(scroll, 'touchmove', { clientX: 120, clientY: 150 });
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+  });
 });

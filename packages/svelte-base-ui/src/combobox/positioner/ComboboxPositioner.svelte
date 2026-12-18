@@ -114,6 +114,7 @@
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
     empty: store.isEmpty,
+    instant: store.instantType,
   });
 
   const showInternalBackdrop = $derived(store.mounted && store.modal);

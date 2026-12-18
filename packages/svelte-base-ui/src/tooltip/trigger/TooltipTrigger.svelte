@@ -6,10 +6,8 @@
   import {
     closest,
     contains,
-    createDelayGroup,
     createFocus,
     createHoverReferenceInteraction,
-    getDelay,
     getTarget,
     type HoverInteraction,
     isMouseLikePointerType,
@@ -21,7 +19,10 @@
   import { REASONS } from '../../internals/reasons.js';
   import type { BaseUIEvent } from '../../types/index.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
-  import { useTooltipProviderContext } from '../provider/TooltipProviderContext.svelte.js';
+  import {
+    createTooltipDelayGroup,
+    DEFAULT_DELAY_GROUP,
+  } from '../provider/TooltipProviderContext.svelte.js';
   import { useTooltipRootContext } from '../root/TooltipContext.svelte.js';
   import type { TooltipStore } from '../store/TooltipStore.svelte.js';
   import type { TooltipTriggerProps, TooltipTriggerState } from '../types.js';
@@ -60,7 +61,6 @@
   const id = $derived(idProp ?? generatedId);
 
   const contextStore = useTooltipRootContext<Payload>(true);
-  const providerContext = useTooltipProviderContext();
 
   const store = $derived.by<TooltipStore<Payload>>(() => {
     if (handle) {
@@ -75,7 +75,7 @@
   });
 
   let triggerElement = $state.raw<HTMLElement | null>(null);
-  const disabled = $derived(disabledProp ?? store.disabled);
+  const disabled = $derived(Boolean(disabledProp || store.disabled));
 
   const isTriggerActive = $derived(
     store.activeTriggerId != null
@@ -85,19 +85,10 @@
   const isOpenedByThisTrigger = $derived(store.open && isTriggerActive);
   const isMountedByThisTrigger = $derived(store.mounted && isTriggerActive);
 
-  const delayGroup = createDelayGroup(() => store.floatingRootContext, {
-    open: () => isOpenedByThisTrigger,
-  });
-
-  $effect.pre(() => {
-    if (
-      isOpenedByThisTrigger ||
-      isMountedByThisTrigger ||
-      store.context.triggerElements.size <= 1
-    ) {
-      store.setIsInstantPhase(delayGroup.isInstantPhase);
-    }
-  });
+  const group = createTooltipDelayGroup(
+    () => store,
+    () => isOpenedByThisTrigger,
+  );
 
   let isNestedTriggerHovered = false;
   const nestedTriggerOpenTimeout = Timeout.create();
@@ -122,22 +113,20 @@
   $effect.pre(() => {
     if (isMountedByThisTrigger) {
       store.setCloseOnClick(closeOnClick);
-      store.setCloseDelay(closeDelayProp ?? 0);
+      store.setCloseDelay(() => closeDelayProp ?? group.closeDelay ?? 0);
     }
   });
 
   function getOpenDelay(): number {
-    if (delayGroup.hasProvider && delayGroup.activeIdRef.current != null) {
+    // Adjacent tooltips open instantly while the group is active.
+    if (group !== DEFAULT_DELAY_GROUP && group.current) {
       return 0;
     }
-    return delayProp ?? providerContext?.delay ?? OPEN_DELAY;
+    return delayProp ?? group.delay ?? OPEN_DELAY;
   }
 
   function getCloseDelay(): number {
-    if (closeDelayProp == null && delayGroup.hasProvider) {
-      return getDelay(delayGroup.delayRef.current, 'close') ?? 0;
-    }
-    return closeDelayProp ?? 0;
+    return closeDelayProp ?? group.closeDelay ?? 0;
   }
 
   function isEnabledNestedTriggerTarget(target: Element | null): boolean {

@@ -8,6 +8,7 @@ import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants.js';
 import { OPEN_DELAY } from '../utils/constants.js';
 import type { TextDirection } from '../../direction-provider/index.js';
 import NavMenuRootHost from '../__fixtures__/NavMenuRootHost.svelte';
+import NavMenuInsidePopupHost from './__fixtures__/NavMenuInsidePopupHost.svelte';
 
 type FalsyNavigationMenuValue = 0 | '' | false;
 
@@ -3069,5 +3070,33 @@ describe('initial open', () => {
     await vi.advanceTimersByTimeAsync(0);
     await flushMicrotasks();
     expect(positioner).not.toHaveAttribute('data-instant');
+  });
+});
+
+describe('inside another popup (#6424)', () => {
+  it.each([
+    { name: 'Popover', container: 'popover' as const },
+    { name: 'PreviewCard', container: 'preview-card' as const },
+  ])(
+    'renders a navigation landmark with working links inside $name',
+    async ({ container }) => {
+      const onLinkClick = vi.fn((event: MouseEvent) => event.preventDefault());
+      const user = userEvent.setup();
+      render(NavMenuInsidePopupHost, { container, onLinkClick });
+
+      const nav = screen.getByRole('navigation');
+      expect(nav.tagName).toBe('NAV');
+      const link = within(nav).getByRole('link', { name: 'Destination' });
+      expect(link).toHaveAttribute('href', '#destination');
+      await user.click(link);
+      expect(onLinkClick).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('still renders a nested NavigationMenu as a div', async () => {
+    render(NavMenuInsidePopupHost, { container: 'nested-nav-menu' });
+
+    const popup1 = screen.getByTestId('popup-1');
+    expect(within(popup1).getByTestId('nested-root').tagName).toBe('DIV');
   });
 });

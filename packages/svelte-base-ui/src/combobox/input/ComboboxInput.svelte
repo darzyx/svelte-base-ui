@@ -13,6 +13,7 @@
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
   import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import { useDirection } from '../../direction-provider/index.js';
+  import { stopEvent } from '../../floating/index.js';
   import { platform } from '../../utils/platform/index.js';
   import type { StateAttributesMapping } from '../../internals/getStateAttributesProps.js';
   import {
@@ -282,6 +283,15 @@
         store.moveGridHighlight('up', direction.current === 'rtl', event);
       } else {
         store.moveHighlight(-1, event);
+      }
+      return;
+    }
+
+    // Space types into a non-empty input, and otherwise selects the highlighted item.
+    if (!isImeEvent && event.key === ' ' && store.open && target.value === '') {
+      stopEvent(event);
+      if (store.highlightedElement && !store.readOnly) {
+        store.selectHighlighted(event);
       }
       return;
     }

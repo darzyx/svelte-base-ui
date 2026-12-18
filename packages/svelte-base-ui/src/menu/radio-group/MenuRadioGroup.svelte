@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="Value = any">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
@@ -13,7 +13,7 @@
   import type { MenuRadioGroupProps } from '../types.js';
 
   let {
-    value = $bindable<any>(),
+    value = $bindable<Value | undefined>(),
     defaultValue,
     onValueChange,
     disabled: disabledProp = false,
@@ -24,12 +24,12 @@
     ref = $bindable<HTMLElement | null | undefined>(),
     children,
     ...restProps
-  }: MenuRadioGroupProps = $props();
+  }: MenuRadioGroupProps<Value> = $props();
 
   const store = useMenuRootContext(true);
   const filterGroup = createFilterGroup(store);
 
-  const valueState = createControllableState<any>({
+  const valueState = createControllableState<Value | undefined>({
     prop: () => value,
     onPropWrite: (next) => {
       value = next;
