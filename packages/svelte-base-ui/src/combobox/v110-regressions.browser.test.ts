@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
-import { userEvent } from 'vitest/browser';
+import userEvent from '@testing-library/user-event';
 import ComboboxV110Host from './__fixtures__/ComboboxV110Host.svelte';
 
 describe('Combobox v1.10.0 browser regressions', () => {
@@ -70,24 +70,25 @@ describe('Combobox v1.10.0 browser regressions', () => {
       const style = document.createElement('style');
       style.textContent = `
         @keyframes cbExitTest { from { opacity: 1; } to { opacity: 0; } }
-        .animation-test-popup[data-ending-style] { animation: cbExitTest 200ms linear; }
+        .animation-test-popup[data-ending-style] { animation: cbExitTest 400ms linear; }
       `;
       document.head.appendChild(style);
 
       try {
+        const user = userEvent.setup();
         render(ComboboxV110Host, {
           props: { scenario: 'cb-arrow-reopen-exit', disableFirstItem: false },
         });
 
         const input = screen.getByTestId('input');
         const popup = screen.getByTestId('popup');
-        await userEvent.click(input);
-        await userEvent.keyboard('{Escape}');
+        await user.click(input);
+        await user.keyboard('{Escape}');
 
         await waitFor(() => expect(popup).toHaveAttribute('data-ending-style'));
         expect(input).not.toHaveAttribute('aria-activedescendant');
 
-        await userEvent.keyboard('{ArrowDown}');
+        await user.keyboard('{ArrowDown}');
         await waitFor(() => expect(popup).not.toHaveAttribute('data-ending-style'));
 
         const apple = screen.getByRole('option', { name: 'apple' });
