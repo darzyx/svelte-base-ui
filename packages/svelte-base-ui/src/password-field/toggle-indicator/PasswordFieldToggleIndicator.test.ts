@@ -48,20 +48,17 @@ describe('<PasswordField.ToggleIndicator />', () => {
     { name: 'its toggle is disabled', rootDisabled: false, toggleDisabled: true, disabled: true },
     { name: 'the root is disabled', rootDisabled: true, toggleDisabled: false, disabled: true },
     { name: 'neither is disabled', rootDisabled: false, toggleDisabled: false, disabled: false },
-  ])(
-    'reflects the disabled state when $name',
-    ({ rootDisabled, toggleDisabled, disabled }) => {
-      render(PasswordFieldToggleIndicatorHost, {
-        scenario: 'inside-toggle-disabled',
-        rootDisabled,
-        toggleDisabled,
-      });
+  ])('reflects the disabled state when $name', ({ rootDisabled, toggleDisabled, disabled }) => {
+    render(PasswordFieldToggleIndicatorHost, {
+      scenario: 'inside-toggle-disabled',
+      rootDisabled,
+      toggleDisabled,
+    });
 
-      const indicator = screen.getByTestId('indicator');
-      expect(indicator.hasAttribute('data-disabled')).toBe(disabled);
-      expect(indicator).toHaveClass(disabled ? 'disabled' : 'enabled');
-    },
-  );
+    const indicator = screen.getByTestId('indicator');
+    expect(indicator.hasAttribute('data-disabled')).toBe(disabled);
+    expect(indicator).toHaveClass(disabled ? 'disabled' : 'enabled');
+  });
 
   it.each([
     { name: 'disabled', rootDisabled: true },

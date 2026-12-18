@@ -56,9 +56,9 @@ describe('v1.10.0 core utilities & internals', () => {
       expect(formatRangeValue(null, 50, 'en-US', undefined)).toBe('');
       expect(formatRangeValue(50, null, 'en-US', undefined)).toBe('');
       expect(formatRangeValue(50, 50, 'en-US', undefined)).toBe('50%');
-      expect(
-        formatRangeValue(50, 50, 'en-US', { style: 'unit', unit: 'kilogram' }),
-      ).toContain('50');
+      expect(formatRangeValue(50, 50, 'en-US', { style: 'unit', unit: 'kilogram' })).toContain(
+        '50',
+      );
     });
   });
 

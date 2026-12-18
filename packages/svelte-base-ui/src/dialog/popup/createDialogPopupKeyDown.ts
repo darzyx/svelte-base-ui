@@ -48,8 +48,7 @@ export function createDialogPopupKeyDown() {
     // Menus handle keys from portaled children. Composite roots only handle keys from their DOM.
     if (
       COMPOSITE_KEYS.has(event.key) &&
-      (insideMenu ||
-        isInsideCompositeRootDom(event.currentTarget as Element | null, compositeRoot))
+      (insideMenu || isInsideCompositeRootDom(event.currentTarget as Element | null, compositeRoot))
     ) {
       event.stopPropagation();
     }

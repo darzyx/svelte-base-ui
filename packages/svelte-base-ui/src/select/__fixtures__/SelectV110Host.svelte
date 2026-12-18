@@ -126,14 +126,24 @@
   let rootDisabled = $state(true);
   let triggerRef6465 = $state<HTMLElement | null>(null);
   $effect.pre(() => {
-    if (scenario === 'enable-trigger-same-flush' && usePreEffectForDisabled && !rootDisabled && triggerRef6465) {
+    if (
+      scenario === 'enable-trigger-same-flush' &&
+      usePreEffectForDisabled &&
+      !rootDisabled &&
+      triggerRef6465
+    ) {
       const btn = triggerRef6465 as HTMLButtonElement;
       onDisabledCheck?.({ disabled: btn.disabled, tabIndex: btn.tabIndex });
       btn.focus();
     }
   });
   $effect(() => {
-    if (scenario === 'enable-trigger-same-flush' && !usePreEffectForDisabled && !rootDisabled && triggerRef6465) {
+    if (
+      scenario === 'enable-trigger-same-flush' &&
+      !usePreEffectForDisabled &&
+      !rootDisabled &&
+      triggerRef6465
+    ) {
       const btn = triggerRef6465 as HTMLButtonElement;
       onDisabledCheck?.({ disabled: btn.disabled, tabIndex: btn.tabIndex });
       btn.focus();

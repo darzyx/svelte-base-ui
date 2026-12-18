@@ -252,7 +252,7 @@ export function createNavigationMenuPopupSize(
     };
   });
 
-  $effect.pre(() => {
+  $effect(() => {
     const isOpen = open();
     void value();
     const observedElement = contentRef.current;

@@ -11,12 +11,7 @@
     injectOptInStyle = false,
     children,
   }: {
-    mode?:
-      | 'wrapper'
-      | 'outside-viewport'
-      | 'resize'
-      | 'no-ref-renderer'
-      | 'webkit-reset';
+    mode?: 'wrapper' | 'outside-viewport' | 'resize' | 'no-ref-renderer' | 'webkit-reset';
     contentHeight?: number;
     contentClass?: string;
     contentStyle?: string | Record<string, string | number | undefined>;

@@ -5,6 +5,24 @@ All notable changes to `svelte-base-ui` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Updated to full parity with [`mui/base-ui@v1.10.0`](https://github.com/mui/base-ui/releases/tag/v1.10.0) (`37df60d928737a60a7068da7adf8e7513147ee25`).
+
+### Added
+
+- **New `Listbox` component** (`svelte-base-ui/listbox`): `Root`, `Label`, `List`, `Group`, `GroupLabel`, `Item`, and `ItemIndicator` with single, multiple, and opt-in selection, O(1) highlight tracking, roving focus, keyboard navigation, and typeahead.
+- **New `PasswordField` component** (`svelte-base-ui/password-field`): `Root`, `Group`, `Input`, `Toggle`, and `ToggleIndicator` with SSR-safe masking, focus/selection preservation, native reveal suppression, form submit/reset masking, and full `Field` integration.
+- **Filterable `Select`**: Added `Select.FilterProvider`, `Select.Input`, `Select.Clear`, `Select.Empty`, `Select.useFilter`, and `onItemHighlighted`.
+- **Generic `Menu.RadioGroup`**: Typed `Menu.RadioGroup` generically over `Value`.
+- **New internal export**: `./internals/resolveRenderedId`.
+
+### Fixed & Improved
+
+- **Core runtime & popups**: Batched `getAnimations()` lookups across simultaneously closing elements, SVG element support in animation/open-change hooks, device-pixel rounding for Viewport popup positions, late-mounting arrow centering and capped flip recalculation, topmost Escape/press layer tracking, dropped IME composition handling, shadow-DOM-safe containment, boundary-scoped interactive checks, `aria-live="off"` hiding outside modal popups, synchronous modal focus-guard trapping, portal container ref waiting, and unified popup open-change rules.
+- **Form & display controls**: Hydration-safe runtime locale formatting (`Meter`, `Progress`, `Slider`), zero-size pinned hidden inputs with `invalid`-event expansion (`Checkbox`, `Switch`, `Radio`, `NumberField`, `OTPField`, `Combobox`, `Select`), `aria-label` precedence over associated labels, `CheckboxGroup` parent cycle fixes, `RadioGroup` disabled tab-stop fixes, `Slider` edge-aligned thumb resize and hidden input alignment, `NumberField` locale/negative/unit/non-Latin/decimal stepping and native form ownership, `OTPField` external shrink focus redirect and form submission, `ScrollArea` Safari large-content scroll performance and `content-visibility: hidden` handling, `Tabs` static list mount scrolling, `Toolbar` mount focus tab stop and portaled key isolation, and `Toast` timer suspend/resume, focus restoration, and pointer collapse.
+- **Overlays, menus & combobox**: `Dialog` document-target outside press and portaled key propagation, `Drawer` iOS 27 and Android virtual keyboard fixes plus single-owner swipe touch arbitration and fractional/reversed scroll-edge swiping, `Popover` hover-trigger Tab and exit-animation focus retention, `Tooltip` & `PreviewCard` disabled root and simplified delay group/inline rect, `NavigationMenu` top-level popup nesting and popup-owned size transitions, `Menu` / `Menubar` / `ContextMenu` drag-release focus, filter query retention, Tab/Escape/shadow-DOM fixes, and `Combobox` / `Autocomplete` highlight preservation, whitespace matching, autofill isolation, and `data-instant` support.
+
 ## [1.0.0-rc.2] - 2026-12-15
 
 ### Changed

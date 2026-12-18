@@ -1,8 +1,5 @@
 import { createContext } from 'svelte';
-import type {
-  PasswordFieldRootChangeEventReason,
-  PasswordFieldRootState,
-} from '../types.js';
+import type { PasswordFieldRootChangeEventReason, PasswordFieldRootState } from '../types.js';
 
 export interface PasswordFieldRootContextValue {
   /**

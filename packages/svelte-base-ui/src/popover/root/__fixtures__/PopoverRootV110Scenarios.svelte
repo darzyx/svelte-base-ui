@@ -28,13 +28,7 @@
     }) => void;
   }
 
-  let {
-    scenario,
-    delay = 0,
-    onOpenChange,
-    onOpenChangeComplete,
-    onExpose,
-  }: Props = $props();
+  let { scenario, delay = 0, onOpenChange, onOpenChangeComplete, onExpose }: Props = $props();
 
   let controlledOpen = $state(
     untrack(

@@ -253,7 +253,13 @@ describe('<Drawer.SwipeArea /> (browser)', () => {
       expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
 
       await dispatchTimedTouch(swipeArea, 'touchstart', { clientX: 10, clientY: 120 }, 1);
-      await dispatchTimedTouch(swipeArea, 'touchmove', { clientX: 10, clientY: 40 }, 17, cancelable);
+      await dispatchTimedTouch(
+        swipeArea,
+        'touchmove',
+        { clientX: 10, clientY: 40 },
+        17,
+        cancelable,
+      );
       await dispatchTimedTouch(swipeArea, 'touchend', { clientX: 10, clientY: 40 }, 33);
 
       expect(swipeArea.getAttribute('data-open')).toBe('');

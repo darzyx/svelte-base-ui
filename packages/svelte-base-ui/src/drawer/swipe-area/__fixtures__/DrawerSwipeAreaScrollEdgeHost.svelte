@@ -55,7 +55,7 @@
       style:overflow-x="auto"
       style:display={reverse ? 'flex' : 'block'}
       style:flex-direction="row-reverse"
-      style:zoom={zoom}
+      style:zoom
     >
       <div style:width={`${contentWidth}px`} style:flex-shrink="0">
         <Drawer.SwipeArea data-testid="swipe-area" style={{ height: '200px' }} />

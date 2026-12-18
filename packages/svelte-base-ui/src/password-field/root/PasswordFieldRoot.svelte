@@ -39,7 +39,9 @@
 
   // An id on the input or its render element wins, so the Input publishes it once mounted.
   let renderedInputId = $state<string | undefined>(undefined);
-  const inputId = $derived((renderedInputId ?? labelable.controlId ?? fallbackInputId) || undefined);
+  const inputId = $derived(
+    (renderedInputId ?? labelable.controlId ?? fallbackInputId) || undefined,
+  );
 
   const revealedState = createControllableState<boolean>({
     prop: () => revealed,

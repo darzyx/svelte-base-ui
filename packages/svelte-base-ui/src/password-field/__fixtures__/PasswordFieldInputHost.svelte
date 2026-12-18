@@ -186,7 +186,12 @@
       }}
     >
       {#snippet render(props)}
-        <input {...props} {@attach (_node) => { void controlledVal; }} />
+        <input
+          {...props}
+          {@attach (_node) => {
+            void controlledVal;
+          }}
+        />
       {/snippet}
     </PasswordField.Input>
   </PasswordField.Root>
@@ -341,10 +346,7 @@
     <PasswordField.Root>
       <PasswordField.Input>
         {#snippet render(props)}
-          <Input
-            {...props}
-            class={(state) => (state.valid === false ? 'invalid' : 'valid')}
-          />
+          <Input {...props} class={(state) => (state.valid === false ? 'invalid' : 'valid')} />
         {/snippet}
       </PasswordField.Input>
     </PasswordField.Root>

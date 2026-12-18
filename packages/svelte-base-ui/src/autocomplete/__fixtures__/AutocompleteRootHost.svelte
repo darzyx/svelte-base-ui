@@ -154,13 +154,7 @@
     </Autocomplete.Portal>
   </Autocomplete.Root>
 {:else if scenario === 'popup-autofill'}
-  <Autocomplete.Root
-    name={name ?? 'search'}
-    {defaultValue}
-    {readOnly}
-    {disabled}
-    {onValueChange}
-  >
+  <Autocomplete.Root name={name ?? 'search'} {defaultValue} {readOnly} {disabled} {onValueChange}>
     <Autocomplete.Trigger>
       <Autocomplete.Value />
     </Autocomplete.Trigger>

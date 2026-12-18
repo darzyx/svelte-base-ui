@@ -92,7 +92,9 @@
       // `handleFocus` pauses only on visible focus, which script focus doesn't get everywhere.
       (
         viewport as HTMLElement & {
-          focus: (options?: Parameters<HTMLElement['focus']>[0] & { focusVisible?: boolean }) => void;
+          focus: (
+            options?: Parameters<HTMLElement['focus']>[0] & { focusVisible?: boolean },
+          ) => void;
         }
       )?.focus({ preventScroll: true, focusVisible: true });
     }
@@ -155,8 +157,7 @@
     }
 
     if (
-      (isF6 ||
-        (event.key === 'Tab' && event.shiftKey && getTarget(event) === store.viewport)) &&
+      (isF6 || (event.key === 'Tab' && event.shiftKey && getTarget(event) === store.viewport)) &&
       store.prevFocusElement &&
       store.restoreFocusToPrevElement()
     ) {

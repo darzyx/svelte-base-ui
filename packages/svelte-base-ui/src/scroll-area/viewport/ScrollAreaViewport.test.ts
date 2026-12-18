@@ -207,12 +207,15 @@ describe('<ScrollArea.Viewport />', () => {
     });
 
     vi.resetModules();
-    const [{ render: freshRender, cleanup: freshCleanup }, { ScrollArea: FreshScrollArea }, hostMod] =
-      await Promise.all([
-        import('@testing-library/svelte'),
-        import('../index.js'),
-        import('./__fixtures__/ScrollAreaRegisterPropertyHost.svelte'),
-      ]);
+    const [
+      { render: freshRender, cleanup: freshCleanup },
+      { ScrollArea: FreshScrollArea },
+      hostMod,
+    ] = await Promise.all([
+      import('@testing-library/svelte'),
+      import('../index.js'),
+      import('./__fixtures__/ScrollAreaRegisterPropertyHost.svelte'),
+    ]);
     onTestFinished(() => {
       freshCleanup();
     });

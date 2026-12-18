@@ -533,8 +533,7 @@ export function createAnchorPositioning(
   const positionerStyles = $derived.by<StyleProperties>(() => {
     const adaptive = options.adaptiveOrigin?.();
     const adaptiveStyles = (floating.middlewareData as Record<string, any>).adaptiveOrigin as
-      | StyleProperties
-      | undefined;
+      StyleProperties | undefined;
     const resolvedPosition: 'absolute' | 'fixed' = floating.isPositioned ? positionMethod : 'fixed';
 
     let base: StyleProperties;

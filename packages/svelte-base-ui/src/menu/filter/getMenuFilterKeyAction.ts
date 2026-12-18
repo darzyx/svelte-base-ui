@@ -118,10 +118,7 @@ export function getMenuFilterKeyAction(
   }
 
   // A highlighted submenu trigger takes the cross-axis keys to open or close its submenu.
-  if (
-    activeItemOpensSubmenu &&
-    (isOpenKey || isCrossOrientationCloseKey(key, orientation, rtl))
-  ) {
+  if (activeItemOpensSubmenu && (isOpenKey || isCrossOrientationCloseKey(key, orientation, rtl))) {
     return 'submenu';
   }
   if (!hasActiveItem) {

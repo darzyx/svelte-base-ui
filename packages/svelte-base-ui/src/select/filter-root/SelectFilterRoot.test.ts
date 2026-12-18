@@ -158,9 +158,17 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
 
     it.each([
       { name: 'popup prop', props: { popupAriaLabel: 'Explicit' }, role: 'dialog' as const },
-      { name: 'popup render', props: { scenario: 'popup-render-label' as const }, role: 'dialog' as const },
+      {
+        name: 'popup render',
+        props: { scenario: 'popup-render-label' as const },
+        role: 'dialog' as const,
+      },
       { name: 'list prop', props: { listAriaLabel: 'Explicit' }, role: 'listbox' as const },
-      { name: 'list render', props: { scenario: 'list-render-label' as const }, role: 'listbox' as const },
+      {
+        name: 'list render',
+        props: { scenario: 'list-render-label' as const },
+        role: 'listbox' as const,
+      },
     ])('uses an explicit label from the $name', async ({ props, role }) => {
       const user = userEvent.setup();
       render(SelectFilterHost, props);
@@ -1132,21 +1140,24 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       { pointerType: 'mouse', focuses: true },
       { pointerType: 'touch', focuses: false },
       { pointerType: 'pen', focuses: false },
-    ])('focuses the input only for a mouse open: $pointerType', async ({ pointerType, focuses }) => {
-      const onInputFocus = vi.fn();
-      render(SelectFilterHost, { onInputFocus });
-      const trigger = screen.getByTestId('trigger');
-      trigger.focus();
+    ])(
+      'focuses the input only for a mouse open: $pointerType',
+      async ({ pointerType, focuses }) => {
+        const onInputFocus = vi.fn();
+        render(SelectFilterHost, { onInputFocus });
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
 
-      openWithPointer(trigger, { pointerType });
+        openWithPointer(trigger, { pointerType });
 
-      const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
-      await waitFor(() => {
-        expect(input.matches(':focus')).toBe(focuses);
-      });
-      expect(onInputFocus.mock.calls.length > 0).toBe(focuses);
-      expect(input).not.toHaveAttribute('aria-activedescendant');
-    });
+        const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
+        await waitFor(() => {
+          expect(input.matches(':focus')).toBe(focuses);
+        });
+        expect(onInputFocus.mock.calls.length > 0).toBe(focuses);
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      },
+    );
 
     it.each([
       { name: 'modal', modal: true },

@@ -790,16 +790,16 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      await fireEvent.touchStart(viewport, {
+      void fireEvent.touchStart(viewport, {
         touches: [createTouch(viewport, { clientX: 0, clientY: 0 })],
       });
-      await fireEvent.touchMove(viewport, {
+      void fireEvent.touchMove(viewport, {
         touches: [createTouch(viewport, { clientX: 0, clientY: 120 })],
       });
-      await fireEvent.touchMove(viewport, {
+      void fireEvent.touchMove(viewport, {
         touches: [createTouch(viewport, { clientX: 0, clientY: 170 })],
       });
-      await fireEvent.touchEnd(viewport, {
+      void fireEvent.touchEnd(viewport, {
         changedTouches: [createTouch(viewport, { clientX: 0, clientY: 170 })],
       });
       await flushMicrotasks();

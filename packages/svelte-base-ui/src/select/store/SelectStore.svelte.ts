@@ -83,10 +83,7 @@ export interface SelectStoreOptions {
   onOpenChange: (open: boolean, eventDetails: SelectRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
-  onItemHighlighted?: (
-    itemValue: any,
-    eventDetails: SelectRootHighlightEventDetails,
-  ) => void;
+  onItemHighlighted?: (itemValue: any, eventDetails: SelectRootHighlightEventDetails) => void;
   onForceUnmount: () => void;
   onCloseBlurField?: () => void;
 }
@@ -150,6 +147,7 @@ export class SelectStore {
   #items: SelectOptionEntry[] = [];
   #itemsDirty = false;
   #itemsVersion = $state(0);
+  #elementsVersion = $state(0);
   #prevElements: HTMLElement[] = [];
   #prevItemValues: unknown[] = [];
   #removedSinceReconcile = false;
@@ -702,6 +700,10 @@ export class SelectStore {
     return this.#itemsVersion;
   }
 
+  get elementsVersion(): number {
+    return this.#elementsVersion;
+  }
+
   notifyItemChanged(): void {
     this.#itemsDirty = true;
     untrack(() => {
@@ -831,6 +833,7 @@ export class SelectStore {
     this.#itemsDirty = true;
     untrack(() => {
       this.#itemsVersion += 1;
+      this.#elementsVersion += 1;
     });
     this.#scheduleReconcile();
 
@@ -846,6 +849,7 @@ export class SelectStore {
       }
       untrack(() => {
         this.#itemsVersion += 1;
+        this.#elementsVersion += 1;
       });
       this.#scheduleReconcile();
     };

@@ -3077,21 +3077,18 @@ describe('inside another popup (#6424)', () => {
   it.each([
     { name: 'Popover', container: 'popover' as const },
     { name: 'PreviewCard', container: 'preview-card' as const },
-  ])(
-    'renders a navigation landmark with working links inside $name',
-    async ({ container }) => {
-      const onLinkClick = vi.fn((event: MouseEvent) => event.preventDefault());
-      const user = userEvent.setup();
-      render(NavMenuInsidePopupHost, { container, onLinkClick });
+  ])('renders a navigation landmark with working links inside $name', async ({ container }) => {
+    const onLinkClick = vi.fn((event: MouseEvent) => event.preventDefault());
+    const user = userEvent.setup();
+    render(NavMenuInsidePopupHost, { container, onLinkClick });
 
-      const nav = screen.getByRole('navigation');
-      expect(nav.tagName).toBe('NAV');
-      const link = within(nav).getByRole('link', { name: 'Destination' });
-      expect(link).toHaveAttribute('href', '#destination');
-      await user.click(link);
-      expect(onLinkClick).toHaveBeenCalledTimes(1);
-    },
-  );
+    const nav = screen.getByRole('navigation');
+    expect(nav.tagName).toBe('NAV');
+    const link = within(nav).getByRole('link', { name: 'Destination' });
+    expect(link).toHaveAttribute('href', '#destination');
+    await user.click(link);
+    expect(onLinkClick).toHaveBeenCalledTimes(1);
+  });
 
   it('still renders a nested NavigationMenu as a div', async () => {
     render(NavMenuInsidePopupHost, { container: 'nested-nav-menu' });

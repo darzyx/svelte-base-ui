@@ -308,10 +308,16 @@
               closeOnClick={false}
               nativeButton={true}
               onmouseup={(event) => {
-                onMouseUpCheck?.(event.currentTarget.ownerDocument.activeElement, event.currentTarget);
+                onMouseUpCheck?.(
+                  event.currentTarget.ownerDocument.activeElement,
+                  event.currentTarget,
+                );
               }}
               onclick={(event) => {
-                onClickCheck?.(event.currentTarget.ownerDocument.activeElement, event.currentTarget);
+                onClickCheck?.(
+                  event.currentTarget.ownerDocument.activeElement,
+                  event.currentTarget,
+                );
               }}
             >
               {#snippet render(props)}
@@ -323,10 +329,16 @@
               closeOnClick={false}
               nativeButton={false}
               onmouseup={(event) => {
-                onMouseUpCheck?.(event.currentTarget.ownerDocument.activeElement, event.currentTarget);
+                onMouseUpCheck?.(
+                  event.currentTarget.ownerDocument.activeElement,
+                  event.currentTarget,
+                );
               }}
               onclick={(event) => {
-                onClickCheck?.(event.currentTarget.ownerDocument.activeElement, event.currentTarget);
+                onClickCheck?.(
+                  event.currentTarget.ownerDocument.activeElement,
+                  event.currentTarget,
+                );
               }}
             >
               Item

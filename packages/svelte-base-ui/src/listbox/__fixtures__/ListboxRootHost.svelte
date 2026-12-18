@@ -73,7 +73,11 @@
 
   let internalControlled = $state<any>(undefined);
   $effect.pre(() => {
-    if (useControlledState && internalControlled === undefined && initialControlledValue !== undefined) {
+    if (
+      useControlledState &&
+      internalControlled === undefined &&
+      initialControlledValue !== undefined
+    ) {
       internalControlled = initialControlledValue;
     }
   });
@@ -107,7 +111,11 @@
         disabled={item.disabled}
         onclick={item.onclick}
         onkeydown={item.onkeydown}
-      >{#if item.indicator}<Listbox.ItemIndicator>{item.indicator}</Listbox.ItemIndicator>{/if}{item.text ?? String(item.value)}</Listbox.Item>
+      >
+        {#if item.indicator}<Listbox.ItemIndicator>
+            {item.indicator}
+          </Listbox.ItemIndicator>{/if}{item.text ?? String(item.value)}
+      </Listbox.Item>
     {:else}
       <Listbox.Item
         value={item.value}
@@ -115,7 +123,11 @@
         disabled={item.disabled}
         onclick={item.onclick}
         onkeydown={item.onkeydown}
-      >{#if item.indicator}<Listbox.ItemIndicator>{item.indicator}</Listbox.ItemIndicator>{/if}{item.text ?? String(item.value)}</Listbox.Item>
+      >
+        {#if item.indicator}<Listbox.ItemIndicator>
+            {item.indicator}
+          </Listbox.ItemIndicator>{/if}{item.text ?? String(item.value)}
+      </Listbox.Item>
     {/if}
   {/each}
 {/snippet}

@@ -176,10 +176,7 @@
   function handleFormEvent(event: Event): void {
     const input = root.inputRef.current;
     if (input && event.target === input.form) {
-      root.requestRevealed(
-        event.type === 'submit' ? REASONS.formSubmit : REASONS.formReset,
-        event,
-      );
+      root.requestRevealed(event.type === 'submit' ? REASONS.formSubmit : REASONS.formReset, event);
     }
   }
 

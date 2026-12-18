@@ -40,7 +40,12 @@
       percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
       clampedValue = clamp(value, min, max);
       status = clampedValue === max ? 'complete' : 'progressing';
-      formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale.current, format);
+      formattedValue = formatRangeValue(
+        clampedValue,
+        percentageValue,
+        formatLocale.current,
+        format,
+      );
       defaultAriaValueText = formattedValue;
     }
 

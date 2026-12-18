@@ -26,7 +26,9 @@ describe('Select v1.10.0 regressions', () => {
         const user = userEvent.setup();
         render(SelectV110Host, { scenario, onValueChange });
 
-        expect(await screen.findByRole('option', { name: 'dave' })).toHaveAttribute('data-selected');
+        expect(await screen.findByRole('option', { name: 'dave' })).toHaveAttribute(
+          'data-selected',
+        );
         const alice = screen.getByRole('option', { name: 'alice' });
         alice.focus();
         expect(alice).toHaveFocus();
@@ -226,20 +228,20 @@ describe('Select v1.10.0 regressions', () => {
   });
 
   describe('#6048, #5951, #6064: trigger mouseup listener lifecycle & shadow DOM', () => {
-    async function pressTrigger(options: {
-      container?: ShadowRoot;
-      onOpenChange?: any;
-      release?: boolean;
-    } = {}) {
+    async function pressTrigger(
+      options: {
+        container?: ShadowRoot;
+        onOpenChange?: any;
+        release?: boolean;
+      } = {},
+    ) {
       const view = render(SelectV110Host, {
         scenario: 'trigger-release',
         portalContainer: options.container,
         onOpenChange: options.onOpenChange,
       });
       const trigger = screen.getByTestId('trigger');
-      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(100, 100, 100, 40),
-      );
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 100, 40));
       fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 });
       fireEvent.mouseDown(trigger, { button: 0 });
       if (options.release) {
@@ -622,7 +624,9 @@ describe('Select v1.10.0 regressions', () => {
       await waitFor(() => {
         expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
       });
-      expect(screen.getByRole('listbox', { hidden: true })).not.toHaveAttribute('data-ending-style');
+      expect(screen.getByRole('listbox', { hidden: true })).not.toHaveAttribute(
+        'data-ending-style',
+      );
     });
   });
 

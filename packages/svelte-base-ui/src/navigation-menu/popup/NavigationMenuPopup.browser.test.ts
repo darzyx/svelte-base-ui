@@ -28,8 +28,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
+        expect(popup.offsetWidth).toBe(700);
       });
-      expect(popup.offsetWidth).toBe(700);
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
@@ -52,8 +52,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
+        expect(popup.offsetWidth).toBe(700);
       });
-      expect(popup.offsetWidth).toBe(700);
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
@@ -79,8 +79,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
+        expect(popup.offsetWidth).toBe(700);
       });
-      expect(popup.offsetWidth).toBe(700);
 
       await screen.rerender({ value: null, keepMountedPortal: true });
 

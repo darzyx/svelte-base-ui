@@ -9,8 +9,6 @@ export interface ResolveRenderedAriaLabelProps {
  *
  * @internal
  */
-export function resolveRenderedAriaLabel(
-  props: ResolveRenderedAriaLabelProps,
-): string | undefined {
+export function resolveRenderedAriaLabel(props: ResolveRenderedAriaLabelProps): string | undefined {
   return props['aria-label'];
 }

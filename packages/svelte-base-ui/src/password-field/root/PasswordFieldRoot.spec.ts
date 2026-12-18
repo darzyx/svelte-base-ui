@@ -5,9 +5,7 @@ import type {
 } from '../types.js';
 import { REASONS } from '../../internals/reasons.js';
 
-type PasswordFieldRevealedChangeHandler = NonNullable<
-  PasswordFieldRootProps['onRevealedChange']
->;
+type PasswordFieldRevealedChangeHandler = NonNullable<PasswordFieldRootProps['onRevealedChange']>;
 
 const handleRevealedChange: PasswordFieldRevealedChangeHandler = (_revealed, details) => {
   if (details.reason === REASONS.formSubmit) {

@@ -40,9 +40,7 @@ export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails;
 export type SelectInstantType = 'click' | 'dismiss' | undefined;
 
 export type SelectRootHighlightEventReason =
-  | typeof REASONS.keyboard
-  | typeof REASONS.pointer
-  | typeof REASONS.none;
+  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
 
 export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
   SelectRootHighlightEventReason,
@@ -80,8 +78,7 @@ export interface SelectFilterProviderOptions {
   defaultValue?: string | undefined;
   value?: string | undefined;
   onValueChange?:
-    | ((value: string, eventDetails: SelectFilterProviderChangeEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: SelectFilterProviderChangeEventDetails) => void) | undefined;
 }
 
 export interface SelectFilterProviderProps extends SelectFilterProviderOptions {

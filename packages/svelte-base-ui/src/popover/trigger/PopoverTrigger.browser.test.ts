@@ -98,9 +98,7 @@ describe('<Popover.Trigger /> (browser)', () => {
 
       await userEvent.tab();
 
-      expect(
-        tabIndex === 0 ? trigger : screen.getByTestId('after').element(),
-      ).toHaveFocus();
+      expect(tabIndex === 0 ? trigger : screen.getByTestId('after').element()).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
   });

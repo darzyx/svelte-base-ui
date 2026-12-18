@@ -31,7 +31,12 @@
     const rawPercentage = valueToPercent(value, min, max);
     const percentageValue = clamp(Number.isNaN(rawPercentage) ? 0 : rawPercentage, 0, 100);
     const clampedValue = clamp(Number.isNaN(value) ? min : value, min, max);
-    const formattedValue = formatRangeValue(clampedValue, percentageValue, formatLocale.current, format);
+    const formattedValue = formatRangeValue(
+      clampedValue,
+      percentageValue,
+      formatLocale.current,
+      format,
+    );
     const ariaValueText = getAriaValueText
       ? getAriaValueText(formattedValue, value)
       : formattedValue;

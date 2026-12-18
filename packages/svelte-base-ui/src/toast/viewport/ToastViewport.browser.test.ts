@@ -26,6 +26,8 @@ describe('<Toast.Viewport /> browser', () => {
       await userEvent.click(addButton);
       await userEvent.click(addButton);
       await userEvent.click(addButton);
+      // macOS WebKit does not focus native buttons on pointer click.
+      (addButton.element() as HTMLElement).focus();
       expect(screen.getByTestId('root').all()).toHaveLength(3);
 
       for (let remaining = 3; remaining > 0; remaining -= 1) {
@@ -39,6 +41,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await userEvent.click(addButton);
+      (addButton.element() as HTMLElement).focus();
 
       // Pressing the toast text moves focus into the toast; the close button is pressed next.
       await userEvent.click(screen.getByTestId('title'));
@@ -64,6 +67,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const origin = screen.getByRole('button', { name: 'origin' });
       await userEvent.click(origin);
+      (origin.element() as HTMLElement).focus();
       await userEvent.click(screen.getByTestId('a-title'));
       await expect.element(screen.getByTestId('a')).toHaveFocus();
 
@@ -87,6 +91,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const origin = screen.getByRole('button', { name: 'origin' });
       await userEvent.click(origin);
+      (origin.element() as HTMLElement).focus();
       await userEvent.click(screen.getByTestId('a-title'));
       await expect.element(screen.getByTestId('a')).toHaveFocus();
 
@@ -99,6 +104,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await userEvent.click(addButton);
+      (addButton.element() as HTMLElement).focus();
 
       await userEvent.keyboard('{F6}{Tab}');
       await expect.element(screen.getByTestId('root')).toHaveFocus();
@@ -131,7 +137,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       await userEvent.keyboard('{Escape}');
       await expect.element(screen.getByTestId('replacement')).toBeInTheDocument();
-      expect(screen.getByTestId('first').query()).toBe(null);
+      await expect.element(screen.getByTestId('first')).not.toBeInTheDocument();
       await expect.element(origin).toHaveFocus();
     });
 

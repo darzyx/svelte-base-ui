@@ -83,20 +83,17 @@ describe('Select filter parts conformance', () => {
     { part: 'Input', scenario: 'input-missing' as const },
     { part: 'Clear', scenario: 'clear-missing' as const },
     { part: 'Empty', scenario: 'empty-missing' as const },
-  ])(
-    'throws when <Select.$part> is rendered without a filter provider',
-    ({ part, scenario }) => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  ])('throws when <Select.$part> is rendered without a filter provider', ({ part, scenario }) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      try {
-        expect(() => render(SelectFilterPartsErrorHost, { scenario })).toThrow(
-          `<Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>.`,
-        );
-      } finally {
-        errorSpy.mockRestore();
-      }
-    },
-  );
+    try {
+      expect(() => render(SelectFilterPartsErrorHost, { scenario })).toThrow(
+        `<Select.${part}> must be placed in a select wrapped in <Select.FilterProvider>.`,
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 
   it('throws when a filter part renders in a plain select', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

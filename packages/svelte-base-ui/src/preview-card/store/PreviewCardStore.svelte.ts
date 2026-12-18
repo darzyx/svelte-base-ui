@@ -439,8 +439,7 @@ export class PreviewCardStore<Payload = unknown> {
       const closeTrigger =
         (this.#activeTriggerId != null
           ? this.context.triggerElements.getById(this.#activeTriggerId)
-          : undefined) ??
-        (this.mounted ? this.#activeTriggerElement : null);
+          : undefined) ?? (this.mounted ? this.#activeTriggerElement : null);
       details.trigger = closeTrigger?.isConnected ? closeTrigger : undefined;
     }
 

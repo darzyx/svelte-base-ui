@@ -7,11 +7,15 @@ import type {
 import type { REASONS } from '../internals/reasons.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 
-export type ListboxInputValue<Value, Multiple extends boolean | 'opt-in' | undefined> =
-  Multiple extends true | 'opt-in' ? readonly Value[] : Value;
+export type ListboxInputValue<
+  Value,
+  Multiple extends boolean | 'opt-in' | undefined,
+> = Multiple extends true | 'opt-in' ? readonly Value[] : Value;
 
-export type ListboxOutputValue<Value, Multiple extends boolean | 'opt-in' | undefined> =
-  Multiple extends true | 'opt-in' ? Value[] : Value;
+export type ListboxOutputValue<
+  Value,
+  Multiple extends boolean | 'opt-in' | undefined,
+> = Multiple extends true | 'opt-in' ? Value[] : Value;
 
 export type ListboxItemValue<Value, Multiple> = Multiple extends true | 'opt-in'
   ? Value
@@ -83,8 +87,7 @@ export interface ListboxRootProps<
   onValueChange?:
     | ((
         value:
-          | ListboxOutputValue<Value, Multiple>
-          | (Multiple extends true | 'opt-in' ? never : null),
+          ListboxOutputValue<Value, Multiple> | (Multiple extends true | 'opt-in' ? never : null),
         eventDetails: ListboxRootChangeEventDetails,
       ) => void)
     | undefined;

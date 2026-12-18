@@ -1,8 +1,5 @@
 import type { Snippet } from 'svelte';
-import type {
-  BaseUIChangeEventDetails,
-  BaseUIComponentProps,
-} from '../types/index.js';
+import type { BaseUIChangeEventDetails, BaseUIComponentProps } from '../types/index.js';
 import type { REASONS } from '../internals/reasons.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { FieldRootState } from '../field/types.js';
@@ -21,9 +18,7 @@ export interface PasswordFieldRootState extends FieldRootState {
 }
 
 export type PasswordFieldRootChangeEventReason =
-  | typeof REASONS.none
-  | typeof REASONS.formSubmit
-  | typeof REASONS.formReset;
+  typeof REASONS.none | typeof REASONS.formSubmit | typeof REASONS.formReset;
 
 export type PasswordFieldRootChangeEventDetails =
   BaseUIChangeEventDetails<PasswordFieldRootChangeEventReason>;
@@ -57,8 +52,7 @@ export interface PasswordFieldRootProps {
    * the values.
    */
   onRevealedChange?:
-    | ((revealed: boolean, eventDetails: PasswordFieldRootChangeEventDetails) => void)
-    | undefined;
+    ((revealed: boolean, eventDetails: PasswordFieldRootChangeEventDetails) => void) | undefined;
   /**
    * Whether the component should ignore user interaction.
    * Applies to both the input and the toggle.
@@ -92,10 +86,7 @@ export type PasswordFieldInputChangeEventDetails = InputChangeEventDetails;
 export interface PasswordFieldInputProps<El extends HTMLElement = HTMLInputElement>
   extends
     Omit<InputProps<El>, 'type' | 'disabled' | 'class' | 'style' | 'render'>,
-    Pick<
-      BaseUIComponentProps<'input', PasswordFieldInputState, El>,
-      'class' | 'style' | 'render'
-    > {
+    Pick<BaseUIComponentProps<'input', PasswordFieldInputState, El>, 'class' | 'style' | 'render'> {
   /**
    * The id of the input element.
    * The toggle's `aria-controls` follows it once the input mounts. To point it at the input in

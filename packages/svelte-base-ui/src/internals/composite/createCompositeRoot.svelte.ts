@@ -142,7 +142,9 @@ export function createCompositeRoot<Metadata = any>(
 
     if (hasSetDefaultIndex) {
       const nextIdx = highlightedElement ? (indexMap.get(highlightedElement) ?? -1) : -1;
-      const focusedIndex = focusedElement ? (indexMap.get(focusedElement as HTMLElement) ?? -1) : -1;
+      const focusedIndex = focusedElement
+        ? (indexMap.get(focusedElement as HTMLElement) ?? -1)
+        : -1;
       if (nextIdx === -1 && focusedIndex !== -1) {
         highlightedElement = sorted[focusedIndex] ?? null;
         store.setHighlighted(focusedIndex, highlightedElement);

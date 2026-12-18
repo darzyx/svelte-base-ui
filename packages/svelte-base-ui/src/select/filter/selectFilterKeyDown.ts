@@ -25,19 +25,15 @@ export function isRefocusingOwner(): boolean {
 }
 
 /** Whether a key types a character, which belongs in the filter input. */
-export function isTypingKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+export function isTypingKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+): boolean {
   return (
     event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
   );
 }
 
-export type SelectFilterKeyAction =
-  | 'edit'
-  | 'navigate'
-  | 'activate'
-  | 'block'
-  | 'close'
-  | 'ignore';
+export type SelectFilterKeyAction = 'edit' | 'navigate' | 'activate' | 'block' | 'close' | 'ignore';
 
 export interface SelectFilterKeyContext {
   hasActiveItem: boolean;

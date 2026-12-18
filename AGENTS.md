@@ -19,7 +19,7 @@ Build a production-ready Svelte 5 library that users can adopt immediately—mat
 
 ### Tie-Breaker: Parity vs. Improvement
 
-- **Behavior** matches upstream `mui/base-ui@v1.9.0` by default.
+- **Behavior** matches upstream `mui/base-ui@v1.10.0` by default.
 - **API divergence** is allowed only for genuine Svelte 5 idioms (and must be documented in `docs/DIFFERENCES.md`).
 - **Behavior divergence** is allowed only when fixing a confirmed upstream bug—each accompanied by a regression test and an entry in `docs/DIFFERENCES.md`.
 
@@ -74,4 +74,4 @@ At every major architectural gate (core runtime + Popover spike, Floating UI/pop
 
 1. **Audit against all 8 Core Principles** and the **Svelte 5 Engineering Standards**—explicitly check for drift against the golden reference components (`Switch`, `Popover`), React-ism leaks, attachment re-creation bugs, weakened tests, or dropped Safari/WebKit/Firefox workarounds.
 2. **Challenge prior assumptions.** If an earlier design decision causes friction, TypeScript ugliness, or ergonomic awkwardness, pivot cleanly across the entire library rather than patching around it locally.
-3. **Verify against upstream `mui/base-ui@v1.9.0`** (`ad7ecda5296b0295b41a51ecb01fce6204acd099`) and confirm `docs/UPSTREAM.md` and `docs/DIFFERENCES.md` are completely accurate.
+3. **Verify against upstream `mui/base-ui@v1.10.0`** (`37df60d928737a60a7068da7adf8e7513147ee25`) and confirm `docs/UPSTREAM.md` and `docs/DIFFERENCES.md` are completely accurate.

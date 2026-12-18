@@ -113,13 +113,13 @@
     <Toolbar.Button>B2</Toolbar.Button>
   </Toolbar.Root>
 {:else if scenario === 'focus-mount-effect'}
-  <button type="button">Before</button>
+  <button type="button" tabindex={0}>Before</button>
   <Toolbar.Root>
     <Toolbar.Button>First</Toolbar.Button>
     <Toolbar.Button bind:ref={secondEl}>Second</Toolbar.Button>
   </Toolbar.Root>
 {:else if scenario === 'focus-autofocus'}
-  <button type="button">Before</button>
+  <button type="button" tabindex={0}>Before</button>
   <Toolbar.Root>
     <Toolbar.Button>First</Toolbar.Button>
     <Toolbar.Button>
@@ -130,7 +130,7 @@
     </Toolbar.Button>
   </Toolbar.Root>
 {:else if scenario === 'focus-late-autofocus'}
-  <button type="button">Before</button>
+  <button type="button" tabindex={0}>Before</button>
   <Toolbar.Root>
     <Toolbar.Button>First</Toolbar.Button>
     {#if showSecond}

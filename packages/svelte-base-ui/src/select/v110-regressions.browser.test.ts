@@ -98,11 +98,13 @@ describe('Select v1.10.0 browser regressions', () => {
     await waitFor(() => {
       expect(positioner.style.height).not.toBe('');
     });
-    const height = positioner.style.height;
     const option = screen.getByRole('option', { name: 'opt-30' });
     await waitFor(() => {
       expect(option).toHaveFocus();
     });
+    // Wait for the initial programmatic scroll event to settle on Firefox before snapshotting.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const height = positioner.style.height;
 
     await user.keyboard('{Enter}');
     await waitFor(() => {

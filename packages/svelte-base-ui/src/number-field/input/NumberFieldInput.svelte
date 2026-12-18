@@ -212,7 +212,9 @@
     // authoritative numeric value rather than re-parsing it: rounded text discards precision,
     // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
     // a programmatic change).
-    let committed = hadManualInput ? parseNumber(nf.inputValue, nf.locale, formatOptions) : nf.value;
+    let committed = hadManualInput
+      ? parseNumber(nf.inputValue, nf.locale, formatOptions)
+      : nf.value;
     if (hadManualInput && committed === null) {
       return;
     }

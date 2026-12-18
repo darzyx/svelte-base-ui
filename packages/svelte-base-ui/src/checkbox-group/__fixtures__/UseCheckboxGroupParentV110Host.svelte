@@ -164,10 +164,7 @@
     <button type="button" onclick={() => (indeterminate = !indeterminate)}>
       toggle indeterminate
     </button>
-    <button
-      type="button"
-      onclick={() => (value = otherOutsideValue ? [...otherOutsideValue] : [])}
-    >
+    <button type="button" onclick={() => (value = otherOutsideValue ? [...otherOutsideValue] : [])}>
       set other outside
     </button>
     <button type="button" onclick={() => (value = [])}>clear outside</button>

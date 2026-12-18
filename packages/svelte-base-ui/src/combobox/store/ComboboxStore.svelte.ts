@@ -1620,7 +1620,9 @@ export class ComboboxStore {
 
     // Preserve a keyboard or pointer navigation choice across results refresh for the same query.
     if (this.#lastHighlight.query !== null && this.#lastHighlight.value !== undefined) {
-      const targetEntry = connected.find((e) => this.isEqual(e.getValue(), this.#lastHighlight.value));
+      const targetEntry = connected.find((e) =>
+        this.isEqual(e.getValue(), this.#lastHighlight.value),
+      );
       if (targetEntry) {
         const newIdx = connected.indexOf(targetEntry);
         const targetVal = targetEntry.getValue();

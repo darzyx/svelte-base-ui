@@ -222,8 +222,13 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveFocus();
       await expect.element(second).toHaveAttribute('tabindex', '0');
 
-      (screen.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus();
-      await userEvent.keyboard('{Tab}');
+      // Let WebKit finish its native HTML autofocus flush before moving focus away.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      const before = screen.getByRole('button', { name: 'Before' });
+      (before.element() as HTMLElement).focus();
+      await expect.element(before).toHaveFocus();
+      await userEvent.tab();
       await expect.element(second).toHaveFocus();
     });
 
@@ -246,8 +251,13 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveAttribute('tabindex', '0');
       await expect.element(first).toHaveAttribute('tabindex', '-1');
 
-      (screen.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus();
-      await userEvent.keyboard('{Tab}');
+      // Let WebKit finish its native HTML autofocus flush before moving focus away.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      const before = screen.getByRole('button', { name: 'Before' });
+      (before.element() as HTMLElement).focus();
+      await expect.element(before).toHaveFocus();
+      await userEvent.tab();
       await expect.element(second).toHaveFocus();
     });
 

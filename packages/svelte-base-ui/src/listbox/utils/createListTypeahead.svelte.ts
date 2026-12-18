@@ -2,10 +2,7 @@ import { Timeout } from '../../utils/timeout.svelte.js';
 const EMPTY_ELEMENTS: Array<HTMLElement | null> = [];
 import { isElementVisible } from '../../floating/utils/element.js';
 import { stopEvent } from '../../floating/utils/event.js';
-import {
-  isListIndexDisabled,
-  type DisabledIndices,
-} from '../../internals/composite/composite.js';
+import { isListIndexDisabled, type DisabledIndices } from '../../internals/composite/composite.js';
 
 export interface CreateListTypeaheadOptions {
   /**

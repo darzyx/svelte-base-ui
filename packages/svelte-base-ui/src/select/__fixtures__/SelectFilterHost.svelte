@@ -88,9 +88,7 @@
   let formEl = $state<HTMLFormElement | null>(null);
 
   let extQuery = $state('');
-  const extResults = $derived(
-    DEFAULT_COUNTRIES.filter((c) => c.value.includes(extQuery)),
-  );
+  const extResults = $derived(DEFAULT_COUNTRIES.filter((c) => c.value.includes(extQuery)));
 
   const manyCountries = Array.from({ length: 60 }, (_, index) => ({
     value: `c${index}`,

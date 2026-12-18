@@ -127,23 +127,23 @@ describe('<Drawer.Popup />', () => {
     it.each([
       { name: 'outside', insideToolbar: false, expectedKeys: ['ArrowRight', 'a'] },
       { name: 'inside', insideToolbar: true, expectedKeys: ['a'] },
-    ])('keeps focus in a popup portaled $name the toolbar', async ({
-      insideToolbar,
-      expectedKeys,
-    }) => {
-      const user = userEvent.setup();
-      render(DrawerPopupKeyAndIdHost, { scenario: 'keys-toolbar', insideToolbar });
+    ])(
+      'keeps focus in a popup portaled $name the toolbar',
+      async ({ insideToolbar, expectedKeys }) => {
+        const user = userEvent.setup();
+        render(DrawerPopupKeyAndIdHost, { scenario: 'keys-toolbar', insideToolbar });
 
-      await user.click(screen.getByRole('button', { name: 'Open' }));
-      const editor = screen.getByRole('textbox', { name: 'Editor' });
-      await user.click(editor);
-      expect(editor).toHaveFocus();
-      expect(screen.getByRole('toolbar').contains(editor)).toBe(insideToolbar);
+        await user.click(screen.getByRole('button', { name: 'Open' }));
+        const editor = screen.getByRole('textbox', { name: 'Editor' });
+        await user.click(editor);
+        expect(editor).toHaveFocus();
+        expect(screen.getByRole('toolbar').contains(editor)).toBe(insideToolbar);
 
-      await user.keyboard('[ArrowRight]a');
-      expect(editor).toHaveFocus();
-      expect(receivedKeys).toEqual(expectedKeys);
-    });
+        await user.keyboard('[ArrowRight]a');
+        expect(editor).toHaveFocus();
+        expect(receivedKeys).toEqual(expectedKeys);
+      },
+    );
 
     it('keeps the parent submenu open when ArrowLeft is pressed in the popup', async () => {
       const user = userEvent.setup();

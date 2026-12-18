@@ -26,7 +26,9 @@
   function attachClosedShadow(host: HTMLDivElement) {
     const root = host.attachShadow({ mode: 'closed' });
     const container = root.appendChild(document.createElement('div'));
-    const instance = untrack(() => mount(ListboxBrowserHost, { target: container, props: shadowProps }));
+    const instance = untrack(() =>
+      mount(ListboxBrowserHost, { target: container, props: shadowProps }),
+    );
     untrack(() => onReady?.({ root, container }));
     return () => {
       unmount(instance);

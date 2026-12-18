@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { platform } from '../../utils/platform/index.js';
 import type { SelectFilterProviderChangeEventDetails } from '../index.js';
 import SelectFilterHost from '../__fixtures__/SelectFilterHost.svelte';
 
@@ -268,7 +269,14 @@ describe('<Select.FilterProvider /> browser', () => {
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
       });
-      expect(input).toHaveFocus();
+      if (platform.engine.webkit) {
+        // FloatingFocusManager intentionally blurs inputs inside closing popups on WebKit
+        // to avoid Safari's scroll-to-bottom jump on unmount.
+        expect(input).not.toHaveFocus();
+        input.focus();
+      } else {
+        expect(input).toHaveFocus();
+      }
 
       await user.keyboard('j');
       expect(onValueChange).not.toHaveBeenCalled();
@@ -308,32 +316,35 @@ describe('<Select.FilterProvider /> browser', () => {
     it.each([
       { name: 'an empty query', query: '', matches: 4 },
       { name: 'a query', query: 'au', matches: 1 },
-    ])('ignores text typed in the input while animating out with $name', async ({ query, matches }) => {
-      slowExitAnimation();
-      const onValueChange = vi.fn();
-      const user = userEvent.setup();
-      render(SelectFilterHost, { provider: { defaultValue: query, onValueChange } });
-      const trigger = screen.getByTestId('trigger');
-      trigger.focus();
-      await user.keyboard('[ArrowDown]');
-      const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
-      await waitFor(() => {
-        expect(input).toHaveFocus();
-      });
-      await user.keyboard('[Escape]');
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
-      });
-      expect(input).toHaveValue(query);
-      expect(screen.getAllByRole('option')).toHaveLength(matches);
-      const changesBefore = onValueChange.mock.calls.map(([v, d]) => [v, d.reason]);
+    ])(
+      'ignores text typed in the input while animating out with $name',
+      async ({ query, matches }) => {
+        slowExitAnimation();
+        const onValueChange = vi.fn();
+        const user = userEvent.setup();
+        render(SelectFilterHost, { provider: { defaultValue: query, onValueChange } });
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
+        await user.keyboard('[ArrowDown]');
+        const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
+        await waitFor(() => {
+          expect(input).toHaveFocus();
+        });
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toHaveAttribute('data-ending-style');
+        });
+        expect(input).toHaveValue(query);
+        expect(screen.getAllByRole('option')).toHaveLength(matches);
+        const changesBefore = onValueChange.mock.calls.map(([v, d]) => [v, d.reason]);
 
-      await user.keyboard('m');
+        await user.keyboard('m');
 
-      expect(onValueChange.mock.calls.map(([v, d]) => [v, d.reason])).toEqual(changesBefore);
-      expect(input).toHaveValue(query);
-      expect(screen.getAllByRole('option')).toHaveLength(matches);
-    });
+        expect(onValueChange.mock.calls.map(([v, d]) => [v, d.reason])).toEqual(changesBefore);
+        expect(input).toHaveValue(query);
+        expect(screen.getAllByRole('option')).toHaveLength(matches);
+      },
+    );
 
     it('keeps externally filtered options while the popup animates out', async () => {
       slowExitAnimation();

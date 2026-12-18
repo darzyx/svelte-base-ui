@@ -19,7 +19,9 @@ function pressWithScreenReader(element: Element) {
     cancelable: true,
   };
   element.dispatchEvent(new PointerEvent('pointerdown', { ...pointerInit, detail: 0, buttons: 0 }));
-  element.dispatchEvent(new MouseEvent('mousedown', { detail: 0, bubbles: true, cancelable: true }));
+  element.dispatchEvent(
+    new MouseEvent('mousedown', { detail: 0, bubbles: true, cancelable: true }),
+  );
   element.dispatchEvent(new PointerEvent('pointerup', pointerInit));
   element.dispatchEvent(new MouseEvent('mouseup', { detail: 0, bubbles: true, cancelable: true }));
   element.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true, cancelable: true }));

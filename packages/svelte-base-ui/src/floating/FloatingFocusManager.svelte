@@ -653,13 +653,6 @@
     });
   });
 
-  let latestReturnFocus = untrack(() => returnFocus);
-  let latestExplicitReturnFocus = untrack(() => explicitReturnFocus);
-  $effect.pre(() => {
-    latestReturnFocus = returnFocus;
-    latestExplicitReturnFocus = explicitReturnFocus;
-  });
-
   // Track return focus targets and restore focus on close/unmount
   let pendingReturnFocus: { cancelled: boolean } | null = null;
 
@@ -736,40 +729,20 @@
     const currentDataRef = dataRef;
     currentEvents.on('openchange', onOpenChangeLocal);
 
-    function getReturnElement(resolvedCloseType: InteractionType): Element | null {
-      const returnFocusValueOrFn = latestReturnFocus;
-      let resolvedReturnFocusValue =
-        typeof returnFocusValueOrFn === 'function'
-          ? returnFocusValueOrFn(resolvedCloseType)
-          : returnFocusValueOrFn;
-
-      if (resolvedReturnFocusValue === undefined || resolvedReturnFocusValue === false) {
-        return null;
-      }
-
-      if (resolvedReturnFocusValue === null) {
-        resolvedReturnFocusValue = true;
-      }
-
+    function getDefaultReturnElement(): Element | null {
       const referenceReturnElement = domRef?.isConnected ? domRef : null;
       const previousReturnElement =
         elementFocusedBeforeOpen?.isConnected && getNodeName(elementFocusedBeforeOpen) !== 'body'
           ? elementFocusedBeforeOpen
           : null;
 
-      let defaultReturnElement = preferPreviousFocus
-        ? previousReturnElement || referenceReturnElement
-        : referenceReturnElement || previousReturnElement;
-
-      if (!defaultReturnElement) {
-        defaultReturnElement = getPreviouslyFocusedElement() || null;
-      }
-
-      if (typeof resolvedReturnFocusValue === 'boolean') {
-        return defaultReturnElement;
-      }
-
-      return resolvedReturnFocusValue || defaultReturnElement || null;
+      return (
+        (preferPreviousFocus
+          ? previousReturnElement || referenceReturnElement
+          : referenceReturnElement || previousReturnElement) ||
+        getPreviouslyFocusedElement() ||
+        null
+      );
     }
 
     return () => {
@@ -786,10 +759,19 @@
             contains(node.context?.elements.floating, activeEl),
           ));
 
-      const returnFocusValueOrFn = latestReturnFocus;
+      // Read live reactive props directly in cleanup so updates committed right before unmount
+      // (e.g. `siblingOpen` clearing `defaultReturnFocus`) are observed without a stale cache.
+      const returnFocusValueOrFn = untrack(() => returnFocus);
       const capturedCloseType = closeType;
-      const returnElement = getReturnElement(capturedCloseType);
-      const capturedExplicit = latestExplicitReturnFocus;
+      const returnFocusValue =
+        typeof returnFocusValueOrFn === 'function'
+          ? returnFocusValueOrFn(capturedCloseType)
+          : returnFocusValueOrFn;
+      const explicitReturnElement = typeof returnFocusValue === 'object' ? returnFocusValue : null;
+      const defaultReturnElement = getDefaultReturnElement();
+      const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
+      const floatingPortal = closest(floatingEl, `[${createAttribute('portal')}]`);
+      const isFocusInsidePortal = contains(floatingPortal, activeEl);
 
       const job = { cancelled: false };
       pendingReturnFocus = job;
@@ -798,6 +780,16 @@
         if (pendingReturnFocus === job) {
           pendingReturnFocus = null;
         }
+        // `true`, and `null` in case of an empty ref, fall back to the default element. That is
+        // resolved again if it was removed with a popup's portal: a closing popup's elements are
+        // still connected while its effects clean up, and must not be candidates.
+        const returnElement =
+          returnFocusValue === undefined || returnFocusValue === false
+            ? null
+            : explicitReturnElement ||
+              (defaultReturnPortal?.isConnected === false
+                ? getDefaultReturnElement()
+                : defaultReturnElement);
         let tabbableReturnElement = getFirstTabbableElement(returnElement);
         // A hidden element, such as an item in a closed Select or `keepMounted` Menu, can't take
         // focus. Use the newest visible element focused before it instead, unless the closing
@@ -808,16 +800,18 @@
             : null;
         }
         const hasExplicitReturnFocus =
-          capturedExplicit ?? typeof returnFocusValueOrFn !== 'boolean';
+          untrack(() => explicitReturnFocus) ?? typeof returnFocusValueOrFn !== 'boolean';
 
         if (
           !job.cancelled &&
           returnFocusValueOrFn &&
           !preventReturnFocus &&
           isHTMLElement(tabbableReturnElement) &&
-          (!hasExplicitReturnFocus && tabbableReturnElement !== activeEl && activeEl !== doc.body
-            ? isFocusInsideFloatingTree
-            : true)
+          (hasExplicitReturnFocus ||
+            tabbableReturnElement === activeEl ||
+            activeEl === doc.body ||
+            (isFocusInsidePortal && !floatingPortal?.isConnected) ||
+            isFocusInsideFloatingTree)
         ) {
           const focusOptions: { preventScroll?: boolean; focusVisible?: boolean } = {
             preventScroll: true,

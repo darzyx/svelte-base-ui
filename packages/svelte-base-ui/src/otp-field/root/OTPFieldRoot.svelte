@@ -4,10 +4,7 @@
   import { Render } from '../../use-render/index.js';
   import { clamp } from '../../utils/clamp.js';
   import { serializeStyle } from '../../utils/style.js';
-  import {
-    visuallyHiddenInput,
-    visuallyHiddenInputPinned,
-  } from '../../utils/visuallyHidden.js';
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../utils/visuallyHidden.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { activeElement, contains } from '../../utils/shadowDom.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';

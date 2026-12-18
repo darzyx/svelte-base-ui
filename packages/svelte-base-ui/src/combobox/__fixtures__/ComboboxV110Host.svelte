@@ -2,10 +2,7 @@
   import { Combobox } from '../index.js';
   import { Autocomplete } from '../../autocomplete/index.js';
   import { Field } from '../../field/index.js';
-  import type {
-    ComboboxHighlightEventDetails,
-    ComboboxRootChangeEventDetails,
-  } from '../types.js';
+  import type { ComboboxHighlightEventDetails, ComboboxRootChangeEventDetails } from '../types.js';
 
   interface Props {
     scenario:

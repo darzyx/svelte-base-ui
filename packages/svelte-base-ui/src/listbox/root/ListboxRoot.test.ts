@@ -200,24 +200,42 @@ describe('<Listbox.Root />', () => {
     it('matches raw object items against $state-proxied bound values in single and multiple modes', async () => {
       const user = userEvent.setup();
       const r1 = render(ListboxSvelteHost, { mode: 'proxyObjectSingle' });
-      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
 
       await user.click(screen.getByRole('option', { name: 'Banana' }));
-      expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
       expect(screen.getByTestId('bound-value')).toHaveTextContent('Banana');
       r1.unmount();
 
       const r2 = render(ListboxSvelteHost, { mode: 'proxyObjectMultiple' });
-      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
 
       await user.click(screen.getByRole('option', { name: 'Cherry' }));
       expect(screen.getByTestId('bound-value')).toHaveTextContent('Apple,Cherry');
 
       // Deselecting Apple (raw object matching $state proxy in array) works cleanly
       await user.click(screen.getByRole('option', { name: 'Apple' }));
-      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
       expect(screen.getByTestId('bound-value')).toHaveTextContent('Cherry');
       r2.unmount();
     });
@@ -3209,16 +3227,13 @@ describe('<Listbox.Root />', () => {
       const container = root.appendChild(document.createElement('div'));
       onTestFinished(() => host.remove());
 
-      const { rerender } = render(
-        ListboxRootHost,
-        {
-          props: {
-            slottedHost: host,
-            items: simpleItems(['a', 'b', 'c', 'd']),
-          },
-          target: container,
+      const { rerender } = render(ListboxRootHost, {
+        props: {
+          slottedHost: host,
+          items: simpleItems(['a', 'b', 'c', 'd']),
         },
-      );
+        target: container,
+      });
       const [, itemB, itemC] = within(host).getAllByRole('option');
       flushSync(() => itemB.focus());
       expect(itemB).toHaveFocus();

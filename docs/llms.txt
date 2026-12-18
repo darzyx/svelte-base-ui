@@ -1,6 +1,6 @@
 # svelte-base-ui
 
-> Complete Svelte 5 port of Base UI v1.9.0. All 38 components and 6 utilities, unstyled and accessible.
+> Complete Svelte 5 port of Base UI v1.10.0. All 40 components and 6 utilities, unstyled and accessible.
 
 ## Overview
 - [Quick Start](./overview/quick-start.md)
@@ -10,7 +10,7 @@
 - [Differences from MUI Base UI](./DIFFERENCES.md)
 - [Upstream Parity Ledger](./UPSTREAM.md)
 
-## Components (38)
+## Components (40)
 - [Accordion](./components/accordion.md) (`svelte-base-ui/accordion`)
 - [Alert Dialog](./components/alert-dialog.md) (`svelte-base-ui/alert-dialog`)
 - [Autocomplete](./components/autocomplete.md) (`svelte-base-ui/autocomplete`)
@@ -27,12 +27,14 @@
 - [Fieldset](./components/fieldset.md) (`svelte-base-ui/fieldset`)
 - [Form](./components/form.md) (`svelte-base-ui/form`)
 - [Input](./components/input.md) (`svelte-base-ui/input`)
+- [Listbox](./components/listbox.md) (`svelte-base-ui/listbox`)
 - [Menu](./components/menu.md) (`svelte-base-ui/menu`)
 - [Menubar](./components/menubar.md) (`svelte-base-ui/menubar`)
 - [Meter](./components/meter.md) (`svelte-base-ui/meter`)
 - [Navigation Menu](./components/navigation-menu.md) (`svelte-base-ui/navigation-menu`)
 - [Number Field](./components/number-field.md) (`svelte-base-ui/number-field`)
 - [OTP Field](./components/otp-field.md) (`svelte-base-ui/otp-field`)
+- [Password Field](./components/password-field.md) (`svelte-base-ui/password-field`)
 - [Popover](./components/popover.md) (`svelte-base-ui/popover`)
 - [Preview Card](./components/preview-card.md) (`svelte-base-ui/preview-card`)
 - [Progress](./components/progress.md) (`svelte-base-ui/progress`)

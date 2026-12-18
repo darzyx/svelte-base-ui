@@ -19,8 +19,7 @@ export interface CreateCheckboxGroupParentParameters {
   getAllValues: () => string[] | undefined;
   getValue: () => string[];
   onValueChange?:
-    | ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void)
-    | undefined;
+    ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void) | undefined;
 }
 
 export interface CheckboxGroupParentController {

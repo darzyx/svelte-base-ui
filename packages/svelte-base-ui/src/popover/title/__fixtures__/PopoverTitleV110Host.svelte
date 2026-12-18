@@ -3,11 +3,7 @@
 
   interface Props {
     scenario:
-      | 'custom-id'
-      | 'undefined-id'
-      | 'render-custom-id'
-      | 'render-undefined-id'
-      | 'two-titles';
+      'custom-id' | 'undefined-id' | 'render-custom-id' | 'render-undefined-id' | 'two-titles';
     oldRenderWithoutId?: boolean;
     withOld?: boolean;
   }

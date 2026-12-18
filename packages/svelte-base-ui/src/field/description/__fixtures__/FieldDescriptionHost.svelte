@@ -6,11 +6,7 @@
     descriptionId,
   }: {
     scenario:
-      | 'auto-describedby'
-      | 'preserve-describedby'
-      | 'empty-id'
-      | 'custom-id'
-      | 'item-disabled';
+      'auto-describedby' | 'preserve-describedby' | 'empty-id' | 'custom-id' | 'item-disabled';
     descriptionId?: string | undefined;
   } = $props();
 </script>

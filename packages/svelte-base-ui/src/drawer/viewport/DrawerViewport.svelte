@@ -107,7 +107,8 @@
     }
 
     return (
-      selection.containsNode(rootElement, true) || hasSelectionEndpointWithin(selection, rootElement)
+      selection.containsNode(rootElement, true) ||
+      hasSelectionEndpointWithin(selection, rootElement)
     );
   }
 

@@ -4,10 +4,7 @@
   import { formatNumber } from '../../utils/formatNumber.js';
   import { platform } from '../../utils/platform/index.js';
   import { serializeStyle } from '../../utils/style.js';
-  import {
-    visuallyHiddenInput,
-    visuallyHiddenInputPinned,
-  } from '../../utils/visuallyHidden.js';
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../utils/visuallyHidden.js';
   import { createControllableState } from '../../internals/createControllableState.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid.js';

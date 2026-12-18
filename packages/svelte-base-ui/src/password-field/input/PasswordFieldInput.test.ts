@@ -76,7 +76,9 @@ function queryHideNativeRevealStyle() {
 }
 
 function removeHideNativeRevealStyles() {
-  for (const el of Array.from(document.querySelectorAll('style[data-base-ui-hide-native-reveal]'))) {
+  for (const el of Array.from(
+    document.querySelectorAll('style[data-base-ui-hide-native-reveal]'),
+  )) {
     el.remove();
   }
 }

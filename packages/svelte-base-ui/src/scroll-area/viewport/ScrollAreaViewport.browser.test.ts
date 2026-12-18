@@ -56,7 +56,9 @@ describe('<ScrollArea.Viewport /> (browser)', () => {
         ).length;
 
       expect(viewportReads()).toBe(0);
-      await expect.element(screen.getByTestId('viewport')).not.toHaveAttribute('data-has-overflow-y');
+      await expect
+        .element(screen.getByTestId('viewport'))
+        .not.toHaveAttribute('data-has-overflow-y');
       expect(screen.getByTestId('scrollbar').query()).toBe(null);
 
       (screen.getByTestId('container').element() as HTMLElement).style.contentVisibility =

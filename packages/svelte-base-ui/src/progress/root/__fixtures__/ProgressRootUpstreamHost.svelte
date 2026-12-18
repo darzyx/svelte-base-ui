@@ -3,12 +3,7 @@
 
   interface Props {
     scenario:
-      | 'aria-full'
-      | 'composed'
-      | 'value-and-indicator'
-      | 'value-only'
-      | 'track-only'
-      | 'root-only';
+      'aria-full' | 'composed' | 'value-and-indicator' | 'value-only' | 'track-only' | 'root-only';
     value: number | null;
     min?: number;
     max?: number;

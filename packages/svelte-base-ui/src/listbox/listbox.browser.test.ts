@@ -24,7 +24,9 @@ describe('Listbox (browser)', () => {
     expect(apple).toHaveAttribute('data-highlighted');
     expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
 
-    apple.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    apple.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    );
     flushSync();
     expect(banana).toHaveAttribute('data-highlighted');
   });
@@ -49,9 +51,15 @@ describe('Listbox (browser)', () => {
     const screen = await render(ListboxBrowserHost, { mode: 'scrollArrow' });
 
     const list = screen.getByRole('listbox').element() as HTMLElement;
-    const item0 = screen.getByRole('option', { name: 'item 0', exact: true }).element() as HTMLElement;
-    const item4 = screen.getByRole('option', { name: 'item 4', exact: true }).element() as HTMLElement;
-    const item5 = screen.getByRole('option', { name: 'item 5', exact: true }).element() as HTMLElement;
+    const item0 = screen
+      .getByRole('option', { name: 'item 0', exact: true })
+      .element() as HTMLElement;
+    const item4 = screen
+      .getByRole('option', { name: 'item 4', exact: true })
+      .element() as HTMLElement;
+    const item5 = screen
+      .getByRole('option', { name: 'item 5', exact: true })
+      .element() as HTMLElement;
     item0.focus();
     flushSync();
 
@@ -80,7 +88,9 @@ describe('Listbox (browser)', () => {
     list.focus();
     flushSync();
 
-    const item0 = screen.getByRole('option', { name: 'item 0', exact: true }).element() as HTMLElement;
+    const item0 = screen
+      .getByRole('option', { name: 'item 0', exact: true })
+      .element() as HTMLElement;
     expect(document.activeElement).toBe(item0);
     expect(list.scrollTop).toBe(400);
   });

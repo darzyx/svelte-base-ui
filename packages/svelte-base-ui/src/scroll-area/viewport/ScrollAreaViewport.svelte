@@ -1,11 +1,7 @@
 <script module lang="ts">
   import { clamp } from '../../utils/clamp.js';
   import { platform } from '../../utils/platform/index.js';
-  import {
-    DISABLE_SCROLLBAR_CLASS,
-    MIN_THUMB_SIZE,
-    SCROLL_AREA_STYLE_TEXT,
-  } from '../constants.js';
+  import { DISABLE_SCROLLBAR_CLASS, MIN_THUMB_SIZE, SCROLL_AREA_STYLE_TEXT } from '../constants.js';
   import { getOffset } from '../utils/getOffset.js';
   import { normalizeScrollOffset } from '../utils/scrollEdges.js';
   import type { ScrollAreaHiddenState } from '../ScrollAreaContext.svelte.js';

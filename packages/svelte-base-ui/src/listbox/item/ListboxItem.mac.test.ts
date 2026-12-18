@@ -130,9 +130,9 @@ describe('<Listbox.Item /> on macOS', () => {
     fireEvent.click(option('c'));
     flushSync(() => option('a').focus());
     // The non-breaking space Option+Space types on macOS, which `disabledKeys` doesn't block.
-    expect(await fireEvent.keyDown(option('a'), { key: '\u00a0', code: 'Space', altKey: true })).toBe(
-      false,
-    );
+    expect(
+      await fireEvent.keyDown(option('a'), { key: '\u00a0', code: 'Space', altKey: true }),
+    ).toBe(false);
     fireEvent.keyUp(option('a'), { key: '\u00a0', code: 'Space', altKey: true });
     await Promise.resolve();
     fireEvent.click(option('d'), { shiftKey: true });
