@@ -4,11 +4,17 @@ import { closest, getTarget } from '../../utils/shadowDom.js';
 import { useLabelableContext } from './LabelableContext.svelte.js';
 
 export interface CreateLabelParameters {
-  id: () => string;
+  id: () => string | undefined;
   fallbackControlId?: () => string | undefined;
   native?: () => boolean;
   setLabelId?: (id: string | undefined) => void;
   focusControl?: (event: MouseEvent, controlId: string | undefined) => void;
+  /**
+   * Whether the label also labels the control of an enclosing Field. Set to `false` for a
+   * component that isn't a Field control, so its label doesn't replace the Field's.
+   * @default true
+   */
+  labelsFieldControl?: () => boolean;
 }
 
 export function getControlById(label: Element, controlId: string): HTMLElement | null {
@@ -35,11 +41,17 @@ export function createLabel(params: CreateLabelParameters) {
   );
 
   $effect.pre(() => {
-    const id = params.id();
-    labelable.setLabelId(id);
+    const id = params.id() || undefined;
+    if (id === undefined) {
+      return undefined;
+    }
+    const labelsField = params.labelsFieldControl ? params.labelsFieldControl() : true;
+    if (labelsField) {
+      labelable.setLabelId(id);
+    }
     params.setLabelId?.(id);
     return () => {
-      if (labelable.labelId === id) {
+      if (labelsField && labelable.labelId === id) {
         labelable.setLabelId(undefined);
       }
       params.setLabelId?.(undefined);

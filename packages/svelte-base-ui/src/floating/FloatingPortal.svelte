@@ -1,3 +1,11 @@
+<script module lang="ts">
+  import { createFlushBeforePaint } from '../internals/createFlushBeforePaint.js';
+
+  // A separate queue: a shared batch could run an animation completion that removes the container
+  // before this read commits.
+  const flushContainerUpdates = createFlushBeforePaint();
+</script>
+
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
@@ -79,18 +87,61 @@
     mounted = true;
   });
 
+  let containerCheck = $state(0);
+
   function resolveContainer(): HTMLElement | ShadowRoot | null {
     if (containerProp === null) {
       return null;
     }
     if (typeof containerProp === 'function') {
-      return containerProp() ?? parentPortalContext?.portalNode ?? document.body;
+      return containerProp() ?? null;
     }
     if (containerProp && isNode(containerProp)) {
       return containerProp;
     }
     return parentPortalContext?.portalNode ?? document.body;
   }
+
+  let resolvedContainerReady = $state(false);
+  let hasRetriedContainer = false;
+
+  $effect.pre(() => {
+    const currentContainerProp = containerProp;
+    if (currentContainerProp === null) {
+      hasRetriedContainer = false;
+      resolvedContainerReady = false;
+      return undefined;
+    }
+    if (typeof currentContainerProp === 'function') {
+      const value = currentContainerProp();
+      if (value != null) {
+        hasRetriedContainer = false;
+        resolvedContainerReady = true;
+        return undefined;
+      }
+      if (hasRetriedContainer) {
+        resolvedContainerReady = true;
+        return undefined;
+      }
+      // Ancestor and later sibling refs attach after this effect. Retry before paint so the
+      // portal mounts directly into the resolved container instead of flashing in `document.body`.
+      resolvedContainerReady = false;
+      let cancelled = false;
+      flushContainerUpdates(() => {
+        if (!cancelled) {
+          hasRetriedContainer = true;
+          containerCheck += 1;
+          resolvedContainerReady = true;
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    hasRetriedContainer = false;
+    resolvedContainerReady = true;
+    return undefined;
+  });
 
   // Stable attachment that moves the portal element into the resolved container
   // and keeps Svelte context + reactive ownership intact.
@@ -112,7 +163,10 @@
     });
 
     $effect.pre(() => {
-      const target = resolveContainer();
+      void containerCheck;
+      const target =
+        resolveContainer() ??
+        (containerProp === null ? null : (parentPortalContext?.portalNode ?? document.body));
       if (!target) {
         if (node.parentNode) {
           node.parentNode.removeChild(node);
@@ -147,16 +201,20 @@
     }
 
     function onFocus(event: FocusEvent): void {
-      if (node && event.relatedTarget && isOutsideEvent(event)) {
-        if (event.type === 'focus' || event.type === 'focusin') {
-          if (focusInsideDisabled) {
-            enableFocusInside(node);
-            focusInsideDisabled = false;
-          }
-        } else {
-          disableFocusInside(node);
-          focusInsideDisabled = true;
+      if (!node || !isOutsideEvent(event)) {
+        return;
+      }
+
+      if (event.type === 'focus' || event.type === 'focusin') {
+        // Focus can also arrive without a related target, such as when a popup in a sibling
+        // portal returns focus after its focused element was removed.
+        if (focusInsideDisabled) {
+          enableFocusInside(node);
+          focusInsideDisabled = false;
         }
+      } else if (event.relatedTarget) {
+        disableFocusInside(node);
+        focusInsideDisabled = true;
       }
     }
 
@@ -208,7 +266,7 @@
   ]);
 </script>
 
-{#if mounted && containerProp !== null}
+{#if mounted && containerProp !== null && resolvedContainerReady}
   {#if shouldRenderGuards && portalNode}
     <FocusGuard
       data-type="outside"

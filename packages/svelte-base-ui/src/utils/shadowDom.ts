@@ -1,7 +1,20 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
+import { ownerDocument } from './owner.js';
 
-export function activeElement(doc: Document): Element | null {
-  let element = doc.activeElement;
+/**
+ * Finds the focused element through open shadow roots. Pass an element to start in its
+ * own root, which can be a closed shadow root that the document can't enter.
+ */
+export function activeElement(node: Document | Element): Element | null {
+  let root: Document | ShadowRoot;
+  if (isElement(node)) {
+    const rootNode = node.getRootNode();
+    root = isShadowRoot(rootNode) ? rootNode : ownerDocument(node);
+  } else {
+    root = node;
+  }
+
+  let element = root.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
     element = element.shadowRoot.activeElement;

@@ -677,12 +677,14 @@ export function createHoverFloatingInteraction(
 
     function handleInteractInside(event: PointerEvent): void {
       const target = getTarget(event) as Element | null;
-      if (!isInteractiveElement(target)) {
+      const boundary = event.currentTarget as Element | null;
+      if (!isInteractiveElement(target, boundary)) {
         instance.interactedInside = false;
         return;
       }
 
-      instance.interactedInside = closest(target, '[aria-haspopup]') != null;
+      const nestedTrigger = closest(target, '[aria-haspopup]');
+      instance.interactedInside = nestedTrigger !== boundary && contains(boundary, nestedTrigger);
     }
 
     function onNodeClosed(event: MouseEvent): void {

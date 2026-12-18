@@ -60,7 +60,14 @@ export function isEventTargetWithin(event: Event, node: Node | null | undefined)
   }
 
   const target = (event as Event).target;
-  return target != null && node.contains(target as Node);
+  return target != null && contains(node as Element, target as Element);
+}
+
+export function isEventFromCurrentTarget(event: Event): boolean {
+  return (
+    event.target === event.currentTarget ||
+    isEventTargetWithin(event, event.currentTarget as Node | null)
+  );
 }
 
 export function isRootElement(element: Element): boolean {
@@ -71,13 +78,21 @@ export function isTypeableElement(element: unknown): boolean {
   return isHTMLElement(element) && element.matches(TYPEABLE_SELECTOR);
 }
 
-export function isInteractiveElement(element: Element | null): boolean {
-  return (
-    closest(
-      element,
-      `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
-    ) != null
+export function isInteractiveElement(element: Element | null, boundary?: Element | null): boolean {
+  const interactiveElement = closest(
+    element,
+    `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
   );
+
+  if (!interactiveElement) {
+    return false;
+  }
+
+  if (!boundary) {
+    return true;
+  }
+
+  return interactiveElement !== boundary && contains(boundary, interactiveElement);
 }
 
 export function isTypeableCombobox(element: Element | null): boolean {

@@ -103,7 +103,7 @@ describe('createDismiss', () => {
 
         await fireEvent.input(textbox, { target: { value: 'あ' } });
         await fireEvent.compositionStart(textbox);
-        await fireEvent.keyDown(textbox, { key: 'Escape' });
+        await fireEvent.keyDown(textbox, { key: 'Escape', isComposing: true });
         await fireEvent.compositionEnd(textbox);
 
         // Advance past the compositionend timeout tick (0ms in jsdom)

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 
 async function flushMicrotasks(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+  }
 }
 import AnimationsFinishedHost from './__fixtures__/AnimationsFinishedHost.svelte';
 import AnimationsFinishedBatchHost from './__fixtures__/AnimationsFinishedBatchHost.svelte';

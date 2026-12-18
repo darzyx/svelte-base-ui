@@ -3,8 +3,9 @@ import { createAnimationsFinished } from './createAnimationsFinished.svelte.js';
 export interface CreateOpenChangeCompleteParameters {
   enabled?: () => boolean;
   open: () => boolean;
-  getElement: () => HTMLElement | null | undefined;
+  getElement: () => Element | null | undefined;
   batch?: boolean;
+  restartKey?: () => unknown;
   onComplete: () => void;
 }
 
@@ -12,7 +13,14 @@ export interface CreateOpenChangeCompleteParameters {
  * Invokes `onComplete` after any CSS open/close transition or animation completes.
  */
 export function createOpenChangeComplete(parameters: CreateOpenChangeCompleteParameters): void {
-  const { enabled = () => true, open, getElement, batch = false, onComplete } = parameters;
+  const {
+    enabled = () => true,
+    open,
+    getElement,
+    batch = false,
+    restartKey,
+    onComplete,
+  } = parameters;
 
   const runOnceAnimationsFinish = createAnimationsFinished(getElement, open, batch);
 
@@ -20,8 +28,9 @@ export function createOpenChangeComplete(parameters: CreateOpenChangeCompletePar
     if (!enabled()) {
       return undefined;
     }
-    // Track open changes explicitly
+    // Track open and restartKey changes explicitly
     void open();
+    void restartKey?.();
 
     const abortController = new AbortController();
     runOnceAnimationsFinish(onComplete, abortController.signal);

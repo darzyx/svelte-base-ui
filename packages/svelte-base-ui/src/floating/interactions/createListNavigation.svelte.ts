@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { isHTMLElement } from '@floating-ui/utils/dom';
+import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
 import { isDev } from '../../utils/env.js';
 import { ownerDocument } from '../../utils/owner.js';
@@ -816,15 +816,15 @@ export function createListNavigation(
 
       forceSyncFocusRef = true;
 
-      const relatedTarget = event.relatedTarget as HTMLElement | null;
-      const focusItemOnHover = options.focusItemOnHover?.() ?? true;
-      const list = options.listRef();
-
-      if (!focusItemOnHover || list.includes(relatedTarget)) {
+      if (!(options.resetOnPointerLeave?.() ?? true)) {
         return;
       }
 
-      if (!(options.resetOnPointerLeave?.() ?? true)) {
+      const relatedTarget = isElement(event.relatedTarget) ? event.relatedTarget : null;
+      const focusItemOnHover = options.focusItemOnHover?.() ?? true;
+      const list = options.listRef();
+
+      if (!focusItemOnHover || list.some((item) => contains(item, relatedTarget))) {
         return;
       }
 

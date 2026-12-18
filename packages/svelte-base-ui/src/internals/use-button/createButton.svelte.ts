@@ -4,6 +4,7 @@ import { error } from '../../utils/log.js';
 import { isDev } from '../../utils/env.js';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers.js';
 import { makeEventPreventable, mergeProps } from '../../merge-props/index.js';
+import { isEventFromCurrentTarget } from '../../floating/utils/element.js';
 import { useCompositeRootContext } from '../composite/index.js';
 import { getFocusableWhenDisabledProps } from './createFocusableWhenDisabled.js';
 import type { BaseUIEvent } from '../../types/index.js';
@@ -11,6 +12,7 @@ import type { BaseUIEvent } from '../../types/index.js';
 export interface CreateButtonParameters {
   disabled?: () => boolean;
   focusableWhenDisabled?: () => boolean | undefined;
+  disabledKeys?: () => 'all' | 'activation' | undefined;
   tabIndex?: () => number | undefined;
   native?: () => boolean;
   composite?: () => boolean | undefined;
@@ -40,6 +42,7 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
 
   const getDisabled = () => parameters.disabled?.() ?? false;
   const getFocusableWhenDisabled = () => parameters.focusableWhenDisabled?.();
+  const getDisabledKeys = () => parameters.disabledKeys?.();
   const getTabIndex = () => parameters.tabIndex?.() ?? 0;
   const getIsNative = () => parameters.native?.() ?? true;
   const getIsComposite = () => parameters.composite?.() ?? compositeRootContext !== undefined;
@@ -105,6 +108,7 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
     const isCompositeItem = getIsComposite();
     const focusableWhenDisabledProps = getFocusableWhenDisabledProps({
       focusableWhenDisabled: getFocusableWhenDisabled(),
+      disabledKeys: getDisabledKeys(),
       disabled,
       composite: isCompositeItem,
       tabIndex: getTabIndex(),
@@ -124,7 +128,9 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
       {
         onclick(event: BaseUIEvent<MouseEvent>) {
           if (disabled) {
-            event.preventDefault();
+            if (isEventFromCurrentTarget(event)) {
+              event.preventDefault();
+            }
             return;
           }
           externalOnClick?.(event);
@@ -149,7 +155,6 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
           const currentTarget = event.currentTarget as Element;
           const isButton = isButtonElement(currentTarget);
           const isLink = !isNativeButton && isValidLinkElement(currentTarget);
-          const shouldClick = isCurrentTarget && (isNativeButton ? isButton : !isLink);
           const isEnterKey = event.key === 'Enter';
           const isSpaceKey = event.key === ' ';
           const role = currentTarget.getAttribute('role');
@@ -168,7 +173,7 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
             return;
           }
 
-          if (!shouldClick || isNativeButton || (!isSpaceKey && !isEnterKey)) {
+          if (isNativeButton || !isCurrentTarget || isLink || (!isSpaceKey && !isEnterKey)) {
             if (isCurrentTarget && isLink && isSpaceKey) {
               event.preventDefault();
             }
@@ -222,7 +227,9 @@ export function createButton(parameters: CreateButtonParameters = {}): CreateBut
         },
         onpointerdown(event: BaseUIEvent<PointerEvent>) {
           if (disabled) {
-            event.preventDefault();
+            if (isEventFromCurrentTarget(event)) {
+              event.preventDefault();
+            }
             return;
           }
           externalOnPointerDown?.(event);

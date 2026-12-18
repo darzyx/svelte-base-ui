@@ -1,5 +1,9 @@
+import { isEventFromCurrentTarget } from '../../floating/utils/element.js';
+
 export interface FocusableWhenDisabledParameters {
   focusableWhenDisabled?: boolean | undefined;
+  /** Which keys to prevent by default when the disabled item has focus. */
+  disabledKeys?: 'all' | 'activation' | undefined;
   disabled: boolean;
   composite?: boolean | undefined;
   tabIndex?: number | undefined;
@@ -18,6 +22,7 @@ export function getFocusableWhenDisabledProps(
 ): FocusableWhenDisabledProps {
   const {
     focusableWhenDisabled,
+    disabledKeys = 'all',
     disabled,
     composite = false,
     tabIndex = 0,
@@ -29,7 +34,13 @@ export function getFocusableWhenDisabledProps(
 
   const additionalProps: FocusableWhenDisabledProps = {
     onkeydown(event: KeyboardEvent) {
-      if (disabled && focusableWhenDisabled && event.key !== 'Tab') {
+      if (
+        disabled &&
+        focusableWhenDisabled &&
+        event.key !== 'Tab' &&
+        (disabledKeys === 'all' || event.key === ' ' || event.key === 'Enter') &&
+        isEventFromCurrentTarget(event)
+      ) {
         event.preventDefault();
       }
     },

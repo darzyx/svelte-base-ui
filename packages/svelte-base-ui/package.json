@@ -333,6 +333,11 @@
       "types": "./dist/internals/RequestQueue.d.ts",
       "default": "./dist/internals/RequestQueue.js"
     },
+    "./internals/resolveRenderedId": {
+      "types": "./dist/internals/resolveRenderedId.svelte.d.ts",
+      "svelte": "./dist/internals/resolveRenderedId.svelte.js",
+      "default": "./dist/internals/resolveRenderedId.svelte.js"
+    },
     "./internals/serializeValue": {
       "types": "./dist/internals/serializeValue.d.ts",
       "default": "./dist/internals/serializeValue.js"

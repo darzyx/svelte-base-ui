@@ -1,6 +1,5 @@
 import { untrack } from 'svelte';
 import {
-  arrow as floatingArrow,
   autoUpdate,
   flip,
   limitShift,
@@ -17,12 +16,20 @@ import {
   type Side as PhysicalSide,
   type VirtualElement,
 } from '@floating-ui/dom';
-import { getAlignment, getSide, getSideAxis } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '../utils/owner.js';
+import {
+  clamp,
+  evaluate,
+  getAlignment,
+  getAlignmentAxis,
+  getAxisLength,
+  getPaddingObject,
+  getSide,
+  getSideAxis,
+} from '@floating-ui/utils';
+import { ownerWindow } from '../utils/owner.js';
 import type { StyleProperties } from '../types/index.js';
 import { useDirection } from '../direction-provider/index.js';
 import { hide } from '../utils/hideMiddleware.js';
-import { DEFAULT_SIDES } from '../utils/adaptiveOriginMiddleware.js';
 import * as CommonPositionerCssVars from '../utils/CommonPositionerCssVars.js';
 import { createFloating } from '../floating/createFloating.svelte.js';
 import type { FloatingContext, FloatingRootContext } from '../floating/types.js';
@@ -95,17 +102,72 @@ export interface CreateAnchorPositioningReturn {
 }
 
 function getLogicalSide(sideParam: Side, renderedSide: PhysicalSide, isRtl: boolean): Side {
-  const isLogicalSideParam = sideParam === 'inline-start' || sideParam === 'inline-end';
-  const logicalRight = isRtl ? 'inline-start' : 'inline-end';
-  const logicalLeft = isRtl ? 'inline-end' : 'inline-start';
-  return (
-    {
-      top: 'top',
-      right: isLogicalSideParam ? logicalRight : 'right',
-      bottom: 'bottom',
-      left: isLogicalSideParam ? logicalLeft : 'left',
-    } satisfies Record<PhysicalSide, Side>
-  )[renderedSide];
+  if (
+    (sideParam === 'inline-start' || sideParam === 'inline-end') &&
+    (renderedSide === 'right' || renderedSide === 'left')
+  ) {
+    return (renderedSide === 'right') === isRtl ? 'inline-start' : 'inline-end';
+  }
+  return renderedSide;
+}
+
+function getPhysicalSide(side: Side, isRtl: boolean): PhysicalSide {
+  if (side === 'inline-start') {
+    return isRtl ? 'right' : 'left';
+  }
+  if (side === 'inline-end') {
+    return isRtl ? 'left' : 'right';
+  }
+  return side;
+}
+
+function createArrowMiddleware(getElement: () => Element | null, padding: number): Middleware {
+  return {
+    name: 'arrow',
+    options: padding,
+    async fn(state) {
+      const { placement, rects, platform, elements, middlewareData } = state;
+      const element = getElement();
+      const axis = getAlignmentAxis(placement);
+      const length = getAxisLength(axis);
+
+      // Transform origin still needs the arrow position when no arrow is rendered.
+      // A zero-sized arrow without padding cannot displace a narrow anchor.
+      const dimensions = await (element && platform.getDimensions(element));
+      const arrowSize = dimensions?.[length] ?? 0;
+      const endDiff =
+        rects.reference[length] + rects.reference[axis] - state[axis] - rects.floating[length];
+      const startDiff = state[axis] - rects.reference[axis];
+      const clientSize =
+        elements.floating[axis === 'y' ? 'clientHeight' : 'clientWidth'] || rects.floating[length];
+      const centerToReference = endDiff / 2 - startDiff / 2;
+
+      // Limit the padding so the arrow can still be centered.
+      const half = clientSize / 2 - arrowSize / 2;
+      const min = Math.min(element ? padding : 0, half - 1);
+      const center = half + centerToReference;
+      const offsetValue = clamp(min, center, clientSize - arrowSize - min);
+
+      // On an aligned placement, shift the popup if the arrow would miss a
+      // narrow anchor. Reset once so shift() can still constrain the popup.
+      const shouldAddOffset =
+        !middlewareData.arrow &&
+        getAlignment(placement) != null &&
+        center !== offsetValue &&
+        rects.reference[length] / 2 - min - arrowSize / 2 < 0;
+      const alignmentOffset = shouldAddOffset ? center - offsetValue : 0;
+
+      return {
+        [axis]: state[axis] + alignmentOffset,
+        data: {
+          [axis]: offsetValue,
+          centerOffset: center - offsetValue - alignmentOffset,
+          alignmentOffset,
+        },
+        reset: shouldAddOffset,
+      };
+    },
+  };
 }
 
 function getOffsetData(state: MiddlewareState, sideParam: Side, isRtl: boolean) {
@@ -159,17 +221,7 @@ export function createAnchorPositioning(
   );
 
   const physicalPreferredSide = $derived<PhysicalSide>(
-    mountSide ??
-      (
-        {
-          top: 'top',
-          right: 'right',
-          bottom: 'bottom',
-          left: 'left',
-          'inline-end': isRtl ? 'left' : 'right',
-          'inline-start': isRtl ? 'right' : 'left',
-        } satisfies Record<Side, PhysicalSide>
-      )[sideParam],
+    mountSide ?? getPhysicalSide(sideParam, isRtl),
   );
 
   const placementAlign = $derived(mountAlign ?? alignParam);
@@ -207,21 +259,30 @@ export function createAnchorPositioning(
     const alignOffset = options.alignOffset?.() ?? 0;
     const inlineMiddleware = options.inline?.();
     const adaptiveOriginMiddleware = options.adaptiveOrigin?.();
-    const currentArrow = arrowElement;
 
-    const cp = resolvedCollisionPadding;
-    const bias = 1;
-    const biasTop = sideParam === 'bottom' ? bias : 0;
-    const biasBottom = sideParam === 'top' ? bias : 0;
-    const biasLeft = sideParam === 'right' ? bias : 0;
-    const biasRight = sideParam === 'left' ? bias : 0;
+    const collisionPadding = getPaddingObject(0);
+    const flipPadding = getPaddingObject(0);
+
+    // Keep the requested padding for shift and size. Give flip one extra pixel on every
+    // edge to let capped popups flip, and another on the opposite edge to favor the
+    // requested side when the iOS keyboard centers the input in the viewport.
+    function setPadding(edge: PhysicalSide, opposite: PhysicalSide): void {
+      const padding = resolvedCollisionPadding[edge];
+      collisionPadding[edge] = padding;
+      flipPadding[edge] = padding + 1 + (sideParam === opposite ? 1 : 0);
+    }
+
+    setPadding('top', 'bottom');
+    setPadding('right', 'left');
+    setPadding('bottom', 'top');
+    setPadding('left', 'right');
 
     const commonCollisionProps = {
       boundary:
         collisionBoundary === 'clipping-ancestors'
           ? ('clippingAncestors' as const)
           : collisionBoundary,
-      padding: cp,
+      padding: collisionPadding,
     };
 
     const list: Array<Middleware | null | undefined | false> = [];
@@ -232,13 +293,17 @@ export function createAnchorPositioning(
 
     list.push(
       offset((state) => {
-        const data = getOffsetData(state, sideParam, isRtl);
-        const sideAxis = typeof sideOffset === 'function' ? sideOffset(data) : sideOffset;
-        const alignAxis = typeof alignOffset === 'function' ? alignOffset(data) : alignOffset;
+        let mainAxis: number | OffsetFunction = sideOffset;
+        let crossAxis: number | OffsetFunction = alignOffset;
+        if (typeof mainAxis === 'function' || typeof crossAxis === 'function') {
+          const data = getOffsetData(state, sideParam, isRtl);
+          mainAxis = evaluate(mainAxis, data);
+          crossAxis = evaluate(crossAxis, data);
+        }
         return {
-          mainAxis: sideAxis,
-          crossAxis: alignAxis,
-          alignmentAxis: alignAxis,
+          mainAxis,
+          crossAxis,
+          alignmentAxis: crossAxis,
         };
       }),
     );
@@ -247,21 +312,20 @@ export function createAnchorPositioning(
     const crossAxisShiftEnabled =
       !shiftDisabled && (sticky || shiftCrossAxis || collisionAvoidanceSide === 'shift');
 
+    const flipOptions = {
+      ...commonCollisionProps,
+      padding: flipPadding,
+      mainAxis: !shiftCrossAxis && collisionAvoidanceSide === 'flip',
+      crossAxis: collisionAvoidanceAlign === 'flip' ? ('alignment' as const) : false,
+      fallbackAxisSideDirection: collisionAvoidanceFallbackAxisSide,
+    };
     const flipMiddleware =
       collisionAvoidanceSide === 'none'
         ? null
-        : flip({
-            ...commonCollisionProps,
-            padding: {
-              top: cp.top + bias + biasTop,
-              right: cp.right + bias + biasRight,
-              bottom: cp.bottom + bias + biasBottom,
-              left: cp.left + bias + biasLeft,
-            },
-            mainAxis: !shiftCrossAxis && collisionAvoidanceSide === 'flip',
-            crossAxis: collisionAvoidanceAlign === 'flip' ? 'alignment' : false,
-            fallbackAxisSideDirection: collisionAvoidanceFallbackAxisSide,
-          });
+        : flip(({ middlewareData }) =>
+            // Once size() has run in this pass (it may have raised the cap), accept its new cap.
+            middlewareData.size ? { ...flipOptions, padding: collisionPadding } : flipOptions,
+          );
 
     const shiftMiddleware = shiftDisabled
       ? null
@@ -274,13 +338,17 @@ export function createAnchorPositioning(
             sticky || shiftCrossAxis
               ? undefined
               : limitShift((limitData) => {
-                  if (!currentArrow) {
+                  const arrowEl = arrowElement;
+                  if (!arrowEl) {
                     return {};
                   }
-                  const { width, height } = currentArrow.getBoundingClientRect();
-                  const sideAxis = getSideAxis(getSide(limitData.placement));
+                  const { width, height } = arrowEl.getBoundingClientRect();
+                  const sideAxis = getSideAxis(limitData.placement);
                   const arrowSize = sideAxis === 'y' ? width : height;
-                  const offsetAmount = sideAxis === 'y' ? cp.left + cp.right : cp.top + cp.bottom;
+                  const offsetAmount =
+                    sideAxis === 'y'
+                      ? collisionPadding.left + collisionPadding.right
+                      : collisionPadding.top + collisionPadding.bottom;
                   return {
                     offset: arrowSize / 2 + offsetAmount / 2,
                   };
@@ -320,17 +388,7 @@ export function createAnchorPositioning(
           floatingStyle.setProperty(CommonPositionerCssVars.anchorHeight, `${anchorHeight}px`);
         },
       }),
-      {
-        name: 'arrow',
-        async fn(state) {
-          const el = currentArrow || ownerDocument(state.elements.floating).createElement('div');
-          const res = await floatingArrow({
-            element: el,
-            padding: currentArrow ? arrowPadding : 0,
-          }).fn(state);
-          return res;
-        },
-      },
+      createArrowMiddleware(() => arrowElement, arrowPadding),
       {
         name: 'transformOrigin',
         fn(state) {
@@ -345,7 +403,9 @@ export function createAnchorPositioning(
 
           const renderedSide = getSide(renderedPlacement);
           const renderedAlign = getAlignment(renderedPlacement);
-          const isVertical = getSideAxis(renderedSide) === 'y';
+          const crossAxis = getAlignmentAxis(renderedPlacement);
+          const isVertical = crossAxis === 'x';
+          const arrowEl = arrowElement;
 
           const sideOffsetValue =
             typeof sideOffset === 'function'
@@ -353,22 +413,14 @@ export function createAnchorPositioning(
               : sideOffset;
 
           let crossOrigin: string;
-          if (
-            !currentArrow &&
-            renderedAlign &&
-            Math.abs(isVertical ? middlewareData.shift?.x || 0 : middlewareData.shift?.y || 0) <= 1
-          ) {
+          if (!arrowEl && renderedAlign && Math.abs(middlewareData.shift?.[crossAxis] || 0) <= 1) {
             crossOrigin =
               (renderedAlign === 'start') === (isVertical && platform.isRTL?.(floating) === true)
                 ? '100%'
                 : '0%';
           } else {
-            const arrowOffset = isVertical
-              ? middlewareData.arrow?.x || 0
-              : middlewareData.arrow?.y || 0;
-            const arrowSize = isVertical
-              ? currentArrow?.clientWidth || 0
-              : currentArrow?.clientHeight || 0;
+            const arrowOffset = middlewareData.arrow?.[crossAxis] || 0;
+            const arrowSize = arrowEl?.[isVertical ? 'clientWidth' : 'clientHeight'] || 0;
             crossOrigin = `${arrowOffset + arrowSize / 2}px`;
           }
 
@@ -480,8 +532,9 @@ export function createAnchorPositioning(
 
   const positionerStyles = $derived.by<StyleProperties>(() => {
     const adaptive = options.adaptiveOrigin?.();
-    const adaptiveData =
-      (floating.middlewareData as Record<string, any>).adaptiveOrigin || DEFAULT_SIDES;
+    const adaptiveStyles = (floating.middlewareData as Record<string, any>).adaptiveOrigin as
+      | StyleProperties
+      | undefined;
     const resolvedPosition: 'absolute' | 'fixed' = floating.isPositioned ? positionMethod : 'fixed';
 
     let base: StyleProperties;
@@ -490,8 +543,7 @@ export function createAnchorPositioning(
     } else if (adaptive) {
       base = {
         position: resolvedPosition,
-        [adaptiveData.sideX]: `${floating.x}px`,
-        [adaptiveData.sideY]: `${floating.y}px`,
+        ...(adaptiveStyles ?? { left: `${floating.x}px`, top: `${floating.y}px` }),
       };
     } else {
       base = { ...floating.floatingStyles, position: resolvedPosition };
@@ -538,7 +590,16 @@ export function createAnchorPositioning(
     context: floating.context,
     setArrowElement(el: Element | null) {
       untrack(() => {
+        const changed = arrowElement !== el;
         arrowElement = el;
+        // An arrow that mounts or unmounts after the popup is positioned doesn't resize the
+        // positioner, so reposition explicitly. Deferred so an anchor that changed in the same
+        // commit is registered first.
+        if (changed && floating.isPositioned) {
+          queueMicrotask(() => {
+            floating.update();
+          });
+        }
       });
     },
     update: floating.update,

@@ -55,10 +55,21 @@ export function normalizeProp(
   };
 }
 
+// Floating elements number themselves when they open, which reaches parents before their
+// children. An Escape that reaches the document (focus is on `body` after a backdrop press,
+// for example) bypasses the floating elements' own `onkeydown` handlers, and `stopPropagation()`
+// can't stop the other document listeners. So each open floating element records its number for
+// the event in the capture phase, and the newest one that doesn't let Escape bubble handles it,
+// along with any newer ones that do.
+let openCount = 0;
+const escapeLayers = new WeakMap<Event, number>();
+// The same numbering decides who owns a press: a press inside a floating element opened after this
+// one (a modal Dialog that isn't nested in its tree, for example) belongs to that layer, so it
+// isn't an outside press here.
+const pressLayers = new WeakMap<Event, number>();
+
 // Tracks Escape keydown events already consumed by a nested popup whose `escapeKey`
-// does not bubble. Because multiple popups attach `keydown` listeners to the same
-// `document` target, `stopPropagation()` alone does not prevent sibling listeners
-// on `document` from firing when the inner popup's listener runs first.
+// does not bubble.
 const handledEscapeEvents = new WeakSet<KeyboardEvent>();
 
 /**
@@ -92,8 +103,24 @@ export function createDismiss(
   let pressStartPrevented = false;
   let suppressNextOutsideClick = false;
   let sawPressWhileOpen = false;
-  let isComposing = false;
+  let compositionEndPending = false;
   let currentPointerType: PointerEvent['pointerType'] = '';
+  let layer = 0;
+
+  // Assign layer top-down in `$effect.pre` so parent popups opened in the same commit
+  // receive lower layer numbers than their children (matching React's top-down render order).
+  $effect.pre(() => {
+    const store = getStore();
+    const enabled = options.enabled?.() ?? true;
+    if (store.open && enabled) {
+      if (layer === 0) {
+        openCount += 1;
+        layer = openCount;
+      }
+    } else if (!store.open) {
+      layer = 0;
+    }
+  });
 
   let touchState: {
     startTime: number;
@@ -147,7 +174,13 @@ export function createDismiss(
       return;
     }
 
-    if (isComposing || event.isComposing || handledEscapeEvents.has(event)) {
+    // Key code 229 indicates that an IME is processing the key event.
+    const isImeKey = event.keyCode === 229;
+
+    // Wait until IME is settled. Pressing `Escape` while composing should
+    // close the compose menu, but not the floating element. The flag covers Safari, which fires
+    // `compositionend` before `keydown`; the native event identifies an active composition.
+    if (compositionEndPending || event.isComposing || isImeKey || handledEscapeEvents.has(event)) {
       return;
     }
 
@@ -243,13 +276,16 @@ export function createDismiss(
 
     if (!open || !enabled) {
       if (!open) {
+        layer = 0;
         sawPressWhileOpen = false;
-        isComposing = false;
+        compositionEndPending = false;
         currentPointerType = '';
         touchState = null;
       }
       return clearInsideReactTree;
     }
+
+    const currentLayer = layer;
 
     dataRef.current.__escapeKeyBubbles = escapeKeyBubbles;
     dataRef.current.__outsidePressBubbles = outsidePressBubbles;
@@ -257,16 +293,14 @@ export function createDismiss(
     const preventedPressSuppressionTimeout = new Timeout();
     const doc = ownerDocument(floatingElement);
 
-    function handleCompositionStart(): void {
-      compositionTimeout.clear();
-      isComposing = true;
-    }
-
     function handleCompositionEnd(): void {
-      // Safari fires `compositionend` before `keydown` (WebKit bug #165004).
-      isComposing = true;
+      // Safari fires `compositionend` before `keydown`, so we need to wait
+      // until the next tick before dismissing. Open this bounded window on compositionend
+      // even when the composition began while the popup was closed.
+      // https://bugs.webkit.org/show_bug.cgi?id=165004
+      compositionEndPending = true;
       compositionTimeout.start(platform.engine.webkit ? 5 : 0, () => {
-        isComposing = false;
+        compositionEndPending = false;
       });
     }
 
@@ -330,6 +364,10 @@ export function createDismiss(
 
       if (dataRef.current.insideReactTree) {
         clearInsideReactTree();
+        return;
+      }
+
+      if ((pressLayers.get(event) ?? 0) > currentLayer) {
         return;
       }
 
@@ -506,9 +544,13 @@ export function createDismiss(
         return;
       }
 
-      const unsubscribe = addEventListener(target, event.type, () => {
-        listener(event);
+      // If propagation stops before the target, this runs on the next event of the type to reach
+      // it instead, which must not be handled as the stopped one.
+      const unsubscribe = addEventListener(target, event.type, (currentEvent) => {
         unsubscribe();
+        if (currentEvent === event) {
+          listener(event);
+        }
       });
     }
 
@@ -627,11 +669,37 @@ export function createDismiss(
       addTargetEventListenerOnce(event, handleTouchEnd);
     }
 
+    // Recorded in the capture phase, so every open floating element has claimed the press before
+    // the target-phase `closeOnPressOutside` checks run.
+    function recordPressLayer(event: Event): void {
+      if (isEventTargetWithin(event, store.floatingElement)) {
+        pressLayers.set(event, Math.max(pressLayers.get(event) ?? 0, currentLayer));
+      }
+    }
+
     const unsubscribe = mergeCleanups(
+      addEventListener(doc, 'pointerdown', recordPressLayer, true),
+      addEventListener(doc, 'mousedown', recordPressLayer, true),
+      addEventListener(doc, 'click', recordPressLayer, true),
+      addEventListener(doc, 'touchmove', recordPressLayer, { capture: true, passive: true }),
+      addEventListener(doc, 'touchend', recordPressLayer, { capture: true, passive: true }),
       escapeKey &&
         mergeCleanups(
-          addEventListener(doc, 'keydown', closeOnEscapeKeyDown),
-          addEventListener(doc, 'compositionstart', handleCompositionStart),
+          addEventListener(
+            doc,
+            'keydown',
+            (event) => {
+              if (!escapeKeyBubbles) {
+                escapeLayers.set(event, Math.max(escapeLayers.get(event) ?? 0, currentLayer));
+              }
+            },
+            true,
+          ),
+          addEventListener(doc, 'keydown', (event) => {
+            if (currentLayer >= (escapeLayers.get(event) ?? 0)) {
+              closeOnEscapeKeyDown(event);
+            }
+          }),
           addEventListener(doc, 'compositionend', handleCompositionEnd),
         ),
       outsidePressEnabled &&

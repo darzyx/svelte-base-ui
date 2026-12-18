@@ -19,7 +19,8 @@ import {
   type ModifierKey,
 } from './composite.js';
 import { isElementDisabled } from '../../utils/isElementDisabled.js';
-import { getTarget } from '../../utils/shadowDom.js';
+import { ownerDocument } from '../../utils/owner.js';
+import { activeElement, contains, getTarget } from '../../utils/shadowDom.js';
 import { ACTIVE_COMPOSITE_ITEM } from './constants.js';
 import {
   CompositeHighlightStore,
@@ -134,10 +135,19 @@ export function createCompositeRoot<Metadata = any>(
     const disabledIndices = untrack(() => options.disabledIndices?.());
     const controlled = untrack(() => options.highlightedIndex?.());
     const currentIdx = controlled ?? store.highlightedIndex;
+    const rootEl = untrack(() => options.getRootElement?.() ?? null);
+    // An item can take focus before it registers, for example with `autofocus`. Its focus handler
+    // reports index -1 then, so the tab stop moves to it here once the list resolves.
+    const focusedElement = activeElement(ownerDocument(rootEl ?? sorted[0] ?? null));
 
     if (hasSetDefaultIndex) {
       const nextIdx = highlightedElement ? (indexMap.get(highlightedElement) ?? -1) : -1;
-      if (nextIdx === -1) {
+      const focusedIndex = focusedElement ? (indexMap.get(focusedElement as HTMLElement) ?? -1) : -1;
+      if (nextIdx === -1 && focusedIndex !== -1) {
+        highlightedElement = sorted[focusedIndex] ?? null;
+        store.setHighlighted(focusedIndex, highlightedElement);
+        untrack(() => options.onHighlightedIndexChange?.(focusedIndex));
+      } else if (nextIdx === -1) {
         const replacement = sorted[currentIdx] ?? null;
         if (!replacement || isListIndexDisabled(sorted, currentIdx, disabledIndices)) {
           const fallback = getFallbackIndex(sorted, disabledIndices);
@@ -159,7 +169,10 @@ export function createCompositeRoot<Metadata = any>(
     }
 
     hasSetDefaultIndex = true;
-    const activeItem = sorted.find((el) => el.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ?? null;
+    const activeItem =
+      sorted.find((el) => el === focusedElement) ??
+      sorted.find((el) => el.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
+      null;
     const activeIdx = activeItem ? (indexMap.get(activeItem) ?? -1) : -1;
 
     if (activeIdx !== -1) {
@@ -289,15 +302,37 @@ export function createCompositeRoot<Metadata = any>(
     return false;
   }
 
+  function isFromOutsideRoot(event: Event): boolean {
+    const root = options.getRootElement?.() ?? null;
+    if (!root) {
+      return false;
+    }
+    return !contains(root, event.target as Element);
+  }
+
   function handleFocusIn(event: FocusEvent): void {
+    if (isFromOutsideRoot(event)) {
+      return;
+    }
     const target = getTarget(event);
+    // A focused item reports its own index, but until it updates with the index its list
+    // delivered, that index is -1, for example when the item is focused in a mount effect.
+    // The tab stop would then be on no item, so resolve the item from the list instead.
+    flushOrderIfDirty();
+    const focusedIndex = orderedElements.findIndex((item) => item === target);
+    if (focusedIndex !== -1) {
+      applyHighlight(focusedIndex);
+    }
     if (target == null || !isNativeInput(target)) {
       return;
     }
     target.setSelectionRange(0, target.value.length);
   }
 
-  function handleKeyDown(event: BaseUIEvent<KeyboardEvent>): void {
+  function handleKeyDown(event: BaseUIEvent<KeyboardEvent>, fromRelay = false): void {
+    if (!fromRelay && isFromOutsideRoot(event)) {
+      return;
+    }
     const enableHomeAndEndKeys = options.enableHomeAndEndKeys?.() ?? false;
     const isHomeOrEnd = event.key === HOME || event.key === END;
     if (!COMPOSITE_KEYS.has(event.key) || (!enableHomeAndEndKeys && isHomeOrEnd)) {
@@ -429,7 +464,7 @@ export function createCompositeRoot<Metadata = any>(
     get highlightItemOnHover() {
       return options.highlightItemOnHover?.() ?? false;
     },
-    relay: (event) => handleKeyDown(event as BaseUIEvent<KeyboardEvent>),
+    relay: (event) => handleKeyDown(event as BaseUIEvent<KeyboardEvent>, true),
     registerElement,
     updateMetadata,
     getIndex,

@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { getNodeName } from '@floating-ui/utils/dom';
+  import { closest } from './utils/element.js';
 
   const LIST_LIMIT = 20;
   let previouslyFocusedElements: WeakRef<Element>[] = [];
@@ -20,9 +21,16 @@
     }
   }
 
-  function getPreviouslyFocusedElement(): Element | undefined {
+  function getPreviouslyFocusedElement(skipHidden?: boolean): Element | undefined {
     clearDisconnectedPreviouslyFocusedElements();
-    return previouslyFocusedElements[previouslyFocusedElements.length - 1]?.deref();
+    for (let i = previouslyFocusedElements.length - 1; i >= 0; i -= 1) {
+      const element = previouslyFocusedElements[i].deref();
+      // The marker skips elements outside an open popup, such as behind a modal.
+      if (!skipHidden || !closest(element, '[hidden],[data-base-ui-inert]')) {
+        return element;
+      }
+    }
+    return undefined;
   }
 </script>
 
@@ -51,7 +59,6 @@
   import { createAttribute } from './utils/createAttribute.js';
   import {
     activeElement,
-    closest,
     contains,
     getFloatingFocusElement,
     getTarget,
@@ -67,6 +74,7 @@
     focusable,
     getNextTabbable,
     getPreviousTabbable,
+    getTabbableNearElement,
     isOutsideEvent,
     isTabbable,
     tabbable,
@@ -366,7 +374,10 @@
         focusEl.focus();
         if (restoreFocus === 'popup') {
           restoreFocusFrame.request(() => {
-            focusEl.focus();
+            const currentActiveElement = activeElement(doc);
+            if (currentActiveElement == null || currentActiveElement === doc.body) {
+              focusEl.focus();
+            }
           });
           return;
         }
@@ -470,7 +481,11 @@
           (untrapped || relatedTarget !== getPreviouslyFocusedElement())
         ) {
           preventReturnFocus = true;
-          store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+          // A popup that stays mounted after it closed (during its exit animation or after
+          // `preventUnmountOnClose()`) already reported that close.
+          if (store.open) {
+            store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+          }
         }
       });
     }
@@ -667,10 +682,11 @@
     const elementFocusedBeforeOpen = activeElement(doc);
     const preferPreviousFocus = untrack(() => openInteractionType) == null;
 
+    // Safari and Firefox on macOS don't focus a pressed button, so record the reference instead.
     addPreviouslyFocusedElement(
-      elementFocusedBeforeOpen && getNodeName(elementFocusedBeforeOpen) !== 'body'
-        ? elementFocusedBeforeOpen
-        : domRef,
+      elementFocusedBeforeOpen === doc.body && !preferPreviousFocus
+        ? domRef
+        : elementFocusedBeforeOpen,
     );
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails): void {
@@ -782,7 +798,15 @@
         if (pendingReturnFocus === job) {
           pendingReturnFocus = null;
         }
-        const tabbableReturnElement = getFirstTabbableElement(returnElement);
+        let tabbableReturnElement = getFirstTabbableElement(returnElement);
+        // A hidden element, such as an item in a closed Select or `keepMounted` Menu, can't take
+        // focus. Use the newest visible element focused before it instead, unless the closing
+        // commit already moved focus (e.g. `autoFocus`).
+        if (tabbableReturnElement?.isConnected && closest(tabbableReturnElement, '[hidden]')) {
+          tabbableReturnElement = [activeEl, doc.body].includes(activeElement(doc))
+            ? getPreviouslyFocusedElement(true) || null
+            : null;
+        }
         const hasExplicitReturnFocus =
           capturedExplicit ?? typeof returnFocusValueOrFn !== 'boolean';
 
@@ -865,7 +889,7 @@
     onfocus={(event) => {
       if (modal) {
         const els = getTabbableContent();
-        void enqueueFocus(els[els.length - 1]);
+        els[els.length - 1]?.focus();
       } else if (portalContext?.portalNode) {
         preventReturnFocus = false;
         if (isOutsideEvent(event, portalContext.portalNode)) {
@@ -887,7 +911,7 @@
     bind:ref={afterGuardEl}
     onfocus={(event) => {
       if (modal) {
-        void enqueueFocus(getTabbableContent()[0]);
+        getTabbableContent()[0]?.focus();
       } else if (portalContext?.portalNode) {
         if (closeOnFocusOut) {
           preventReturnFocus = true;
@@ -896,8 +920,12 @@
           const prevTabbable = getPreviousTabbable(domReference);
           prevTabbable?.focus();
         } else {
+          // A closed popup that stays mounted for its exit animation no longer renders the
+          // guards after the reference, so continue the tab order from the reference itself.
           const target =
-            resolveElement(nextFocusableElement) ?? portalContext.afterOutsideRef.current;
+            resolveElement(nextFocusableElement) ??
+            portalContext.afterOutsideRef.current ??
+            getTabbableNearElement(domReference, 1, floating);
           target?.focus();
         }
       }

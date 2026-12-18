@@ -4,7 +4,7 @@ import { createOpenChangeComplete } from './createOpenChangeComplete.svelte.js';
 
 export interface CreateUnmountAfterCloseParameters {
   open: () => boolean;
-  getElement: () => HTMLElement | null | undefined;
+  getElement: () => Element | null | undefined;
   preventUnmountOnClose: () => boolean;
   setPreventUnmountOnClose: (value: boolean) => void;
   onUnmount: () => void;
@@ -51,9 +51,13 @@ export function createUnmountAfterClose(
   });
 
   let mountedSync = untrack(() => transition.mounted);
-  let pendingUnmount = false;
+  let unmountRequest = $state(0);
+  let unmountRequestCounter = 0;
+  let pendingUnmount: number | null = null;
+  let unmountedInCommit = false;
 
   function unmount(): void {
+    unmountedInCommit = true;
     mountedSync = false;
     transition.setMounted(false);
     onUnmount();
@@ -62,10 +66,14 @@ export function createUnmountAfterClose(
   $effect.pre(() => {
     const isMounted = transition.mounted;
     const isOpen = open();
-    mountedSync = isMounted;
-    if (pendingUnmount) {
-      pendingUnmount = false;
-      if (!isOpen && isMounted) {
+    const currentRequest = unmountRequest;
+    if (!unmountedInCommit) {
+      mountedSync = isMounted;
+    }
+    unmountedInCommit = false;
+    if (pendingUnmount !== null && pendingUnmount <= currentRequest) {
+      pendingUnmount = null;
+      if (!isOpen && mountedSync) {
         unmount();
       }
     }
@@ -76,16 +84,24 @@ export function createUnmountAfterClose(
       return;
     }
     if (untrack(open)) {
-      pendingUnmount = true;
+      unmountRequestCounter += 1;
+      pendingUnmount = unmountRequestCounter;
+      unmountRequest = unmountRequestCounter;
       return;
     }
     unmount();
   }
 
+  const waitsForClose = $derived(transition.mounted && !open() && !preventUnmountingOnClose);
+
+  // Restart the wait if the popup element attaches after close waiting started.
+  const attachedElement = $derived(waitsForClose ? getElement() : null);
+
   createOpenChangeComplete({
-    enabled: () => transition.mounted && !open() && !preventUnmountingOnClose,
+    enabled: () => waitsForClose,
     open,
     getElement,
+    restartKey: () => attachedElement,
     onComplete() {
       if (!untrack(open)) {
         forceUnmount();
