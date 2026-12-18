@@ -21,7 +21,7 @@
     align = 'center',
     sideOffset = 0,
     alignOffset = 0,
-    alignItemWithTrigger = true,
+    alignItemWithTrigger: alignItemWithTriggerProp = true,
     collisionBoundary = 'clipping-ancestors',
     collisionPadding = 5,
     collisionAvoidance = {
@@ -42,6 +42,9 @@
 
   const store = useSelectRootContext();
   const nodeId = useFloatingParentNodeId();
+
+  // A filterable popup holds an input above the list, so it never overlaps the trigger.
+  const alignItemWithTrigger = $derived(!store.filterable && alignItemWithTriggerProp);
 
   const scrollUpArrowRef: { current: HTMLDivElement | null } = { current: null };
   const scrollDownArrowRef: { current: HTMLDivElement | null } = { current: null };
@@ -157,6 +160,7 @@
     });
     return () => {
       untrack(() => {
+        store.clearPublishedItems();
         if (store.positionerElement === node) {
           store.setPositionerElement(null);
         }
@@ -169,6 +173,7 @@
     side: renderedSide,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
+    instant: store.instantType,
   });
 
   const showInternalBackdrop = $derived(store.mounted && store.modal === true);

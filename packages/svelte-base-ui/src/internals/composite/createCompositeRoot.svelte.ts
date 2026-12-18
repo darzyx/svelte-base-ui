@@ -21,7 +21,7 @@ import {
 import { isElementDisabled } from '../../utils/isElementDisabled.js';
 import { ownerDocument } from '../../utils/owner.js';
 import { activeElement, contains, getTarget } from '../../utils/shadowDom.js';
-import { ACTIVE_COMPOSITE_ITEM } from './constants.js';
+import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from './constants.js';
 import {
   CompositeHighlightStore,
   setCompositeRootContext,
@@ -479,6 +479,7 @@ export function createCompositeRoot<Metadata = any>(
     context: contextValue,
     store,
     props: {
+      [COMPOSITE_ROOT_ATTRIBUTE]: '',
       onfocusin: handleFocusIn,
       onkeydown: handleKeyDown,
     },

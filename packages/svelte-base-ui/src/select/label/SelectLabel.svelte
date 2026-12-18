@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { Render } from '../../use-render/index.js';
   import { useFieldRootContext } from '../../internals/field-root-context/index.js';
   import { fieldValidityMapping } from '../../internals/field-constants/index.js';
@@ -21,13 +23,44 @@
 
   const generatedId = $props.id();
   const defaultLabelId = $derived(getDefaultLabelId(store.triggerId) ?? `${generatedId}-label`);
+  let renderedId = $state<string | null | undefined>(undefined);
+
+  const labelId = $derived(
+    (render ? (renderedId !== undefined ? renderedId : defaultLabelId) : defaultLabelId) ||
+      undefined,
+  );
+
+  const idObserverAttachment: Attachment<HTMLElement> = (node) => {
+    const sync = () => {
+      const next = node.getAttribute('id');
+      untrack(() => {
+        renderedId = next;
+      });
+    };
+    sync();
+    if (typeof MutationObserver === 'undefined') {
+      return () => {
+        untrack(() => {
+          renderedId = undefined;
+        });
+      };
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(node, { attributes: true, attributeFilter: ['id'] });
+    return () => {
+      observer.disconnect();
+      untrack(() => {
+        renderedId = undefined;
+      });
+    };
+  };
 
   const label = createLabel({
-    id: () => defaultLabelId,
+    id: () => labelId,
     fallbackControlId: () => store.triggerElement?.id ?? store.triggerId,
     native: () => false,
     setLabelId: (nextId) => {
-      const current = defaultLabelId;
+      const current = labelId;
       if (nextId === undefined) {
         store.setLabelId((prev) => (prev === current ? undefined : prev));
       } else {
@@ -47,7 +80,7 @@
     return copy;
   });
 
-  const renderProps = $derived([label.props, restWithoutId]);
+  const renderProps = $derived([label.props, { id: defaultLabelId }, restWithoutId]);
 </script>
 
 <Render
@@ -58,6 +91,7 @@
   class={classProp}
   style={styleProp}
   bind:ref
+  attachment={render ? idObserverAttachment : undefined}
   props={renderProps}
 >
   {@render children?.()}

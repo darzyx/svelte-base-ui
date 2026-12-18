@@ -17,3 +17,8 @@ export { default as ScrollUpArrow } from './scroll-up-arrow/SelectScrollUpArrow.
 export { default as Group } from './group/SelectGroup.svelte';
 export { default as GroupLabel } from './group-label/SelectGroupLabel.svelte';
 export { default as Separator } from '../utils/listbox-separator/ListboxSeparator.svelte';
+export { default as FilterProvider } from './filter-provider/SelectFilterProvider.svelte';
+export { default as Input } from './input/SelectInput.svelte';
+export { default as Clear } from './clear/SelectClear.svelte';
+export { default as Empty } from './empty/SelectEmpty.svelte';
+export { useFilter } from '../internals/filter.js';

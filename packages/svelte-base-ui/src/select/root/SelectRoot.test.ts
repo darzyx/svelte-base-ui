@@ -1217,8 +1217,8 @@ describe('<Select.Root />', () => {
     });
 
     it('sets a hidden input id when name is not provided', () => {
-      render(SelectRootCoreHost, { mode: 'id-test', id: 'test-id' });
-      const hiddenInput = screen.getByRole('textbox', { hidden: true });
+      const { container } = render(SelectRootCoreHost, { mode: 'id-test', id: 'test-id' });
+      const hiddenInput = container.querySelector('input');
       expect(hiddenInput).toHaveAttribute('id', 'test-id-hidden-input');
       expect(hiddenInput).not.toHaveAttribute('name');
     });

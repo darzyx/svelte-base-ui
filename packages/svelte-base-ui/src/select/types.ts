@@ -1,6 +1,9 @@
 import type { Snippet } from 'svelte';
 import type { Padding } from '@floating-ui/dom';
-import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails.js';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
+} from '../internals/createBaseUIEventDetails.js';
 import type { TransitionStatus } from '../internals/createTransitionStatus.svelte.js';
 import type { Group } from '../internals/resolveValueLabel.js';
 import type { REASONS } from '../internals/reasons.js';
@@ -33,6 +36,84 @@ export type SelectRootChangeEventDetails = BaseUIChangeEventDetails<SelectRootCh
 };
 
 export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails;
+
+export type SelectInstantType = 'click' | 'dismiss' | undefined;
+
+export type SelectRootHighlightEventReason =
+  | typeof REASONS.keyboard
+  | typeof REASONS.pointer
+  | typeof REASONS.none;
+
+export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
+  SelectRootHighlightEventReason,
+  {
+    /**
+     * The index of the highlighted item among the rendered items, or `-1` when no item is
+     * highlighted. In a filterable select, only the items that match the query are rendered.
+     */
+    index: number;
+  }
+>;
+
+export type SelectFilterProviderChangeEventReason =
+  | typeof REASONS.inputChange
+  | typeof REASONS.inputClear
+  | typeof REASONS.clearPress
+  | typeof REASONS.popupClose
+  | typeof REASONS.none;
+
+export type SelectFilterProviderChangeEventDetails =
+  BaseUIChangeEventDetails<SelectFilterProviderChangeEventReason> & {
+    /**
+     * When `reason` is `input-clear` in multiple mode, indicates whether an item press caused the
+     * clear.
+     */
+    isItemPress?: boolean | undefined;
+  };
+
+export interface SelectFilterProviderState {}
+
+export interface SelectFilterProviderOptions {
+  filter?: ((text: string, query: string) => boolean) | null | undefined;
+  autoHighlight?: boolean | 'always' | undefined;
+  locale?: Intl.LocalesArgument | undefined;
+  defaultValue?: string | undefined;
+  value?: string | undefined;
+  onValueChange?:
+    | ((value: string, eventDetails: SelectFilterProviderChangeEventDetails) => void)
+    | undefined;
+}
+
+export interface SelectFilterProviderProps extends SelectFilterProviderOptions {
+  children?: Snippet | undefined;
+}
+
+export interface SelectInputState {
+  highlighted: boolean;
+}
+
+export interface SelectInputProps extends Omit<
+  BaseUIComponentProps<'input', SelectInputState>,
+  'name' | 'form'
+> {
+  disabled?: boolean | undefined;
+}
+
+export interface SelectClearState {
+  disabled: boolean;
+}
+
+export interface SelectClearProps extends BaseUIComponentProps<'button', SelectClearState> {
+  disabled?: boolean | undefined;
+  nativeButton?: boolean | undefined;
+  children?: Snippet | undefined;
+}
+
+export interface SelectEmptyState {}
+
+export interface SelectEmptyProps extends BaseUIComponentProps<'div', SelectEmptyState> {
+  children?: Snippet | undefined;
+}
 
 export type SelectItemsProp<_Value = any> =
   | Record<string, unknown>
@@ -77,6 +158,9 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
   required?: boolean | undefined;
   modal?: boolean | undefined;
   highlightItemOnHover?: boolean | undefined;
+  onItemHighlighted?:
+    | ((itemValue: Value | undefined, eventDetails: SelectRootHighlightEventDetails) => void)
+    | undefined;
   children?: Snippet | undefined;
 }
 
@@ -140,6 +224,7 @@ export interface SelectPositionerState {
   side: Side | 'none';
   align: Align;
   anchorHidden: boolean;
+  instant: SelectInstantType;
 }
 
 export interface SelectPositionerProps extends BaseUIComponentProps<'div', SelectPositionerState> {
@@ -164,6 +249,7 @@ export interface SelectPopupState {
   side: Side | 'none';
   align: Align;
   transitionStatus: TransitionStatus;
+  instant: SelectInstantType;
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {

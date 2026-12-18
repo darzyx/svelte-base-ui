@@ -2,23 +2,29 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { platform as floatingPlatform } from '@floating-ui/dom';
+  import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
   import { rectToClientRect, type ClientRectObject } from '@floating-ui/utils';
   import { Render } from '../../use-render/index.js';
   import { createOpenChangeComplete } from '../../internals/createOpenChangeComplete.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
   import { REASONS } from '../../internals/reasons.js';
   import { COMPOSITE_KEYS } from '../../internals/composite/composite.js';
+  import { useLabelableContext } from '../../internals/labelable-provider/index.js';
   import {
     FloatingFocusManager,
+    activeElement,
     contains,
     createAttribute,
+    getTarget,
     isStationaryWebKitPointer,
+    isTypeableElement,
   } from '../../floating/index.js';
   import { useDirection } from '../../direction-provider/index.js';
   import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext.svelte.js';
   import { addEventListener } from '../../utils/addEventListener.js';
   import { AnimationFrame } from '../../utils/animationFrame.svelte.js';
   import { clamp } from '../../utils/clamp.js';
+  import { warn } from '../../utils/log.js';
   import { ownerDocument, ownerWindow } from '../../utils/owner.js';
   import { platform } from '../../utils/platform/index.js';
   import { popupTransitionStateMapping } from '../../utils/popupStateMapping.js';
@@ -30,9 +36,12 @@
     clearStyles,
     getMaxScrollOffset,
     LIST_FUNCTIONAL_STYLES,
+    resolveAriaLabelledBy,
     SCROLL_EDGE_TOLERANCE_PX,
   } from '../utils.js';
   import { useSelectPositionerContext, useSelectRootContext } from '../SelectContext.svelte.js';
+  import { useSelectFilterRuntimeForStore } from '../filter/SelectFilterState.svelte.js';
+  import { isRefocusingOwner, refocusOwner } from '../filter/selectFilterKeyDown.js';
   import type { SelectPopupProps, SelectPopupState } from '../types.js';
 
   const TRANSFORM_STYLE_RESETS = [
@@ -56,19 +65,15 @@
     return floatingPlatform.getScale(element) as { x: number; y: number };
   }
 
-  function normalizeSize(size: number, axis: 'x' | 'y', scale: { x: number; y: number }): number {
-    return size / scale[axis];
-  }
-
   function normalizeRect(
     rect: DOMRect | DOMRectReadOnly,
     scale: { x: number; y: number },
   ): ClientRectObject {
     return rectToClientRect({
-      x: normalizeSize(rect.x, 'x', scale),
-      y: normalizeSize(rect.y, 'y', scale),
-      width: normalizeSize(rect.width, 'x', scale),
-      height: normalizeSize(rect.height, 'y', scale),
+      x: rect.x / scale.x,
+      y: rect.y / scale.y,
+      width: rect.width / scale.x,
+      height: rect.height / scale.y,
     });
   }
 
@@ -95,6 +100,8 @@
 
   let {
     finalFocus = true,
+    'aria-label': ariaLabelProp,
+    'aria-labelledby': ariaLabelledByProp,
     class: classProp,
     style: styleProp,
     render,
@@ -104,18 +111,40 @@
   }: SelectPopupProps = $props();
 
   const store = useSelectRootContext();
+  const filterRuntime = useSelectFilterRuntimeForStore(store);
+  const isFilterable = filterRuntime !== null;
   const positioner = useSelectPositionerContext();
+  const labelableCtx = useLabelableContext();
   const direction = useDirection();
   const insideToolbar = useToolbarRootContext(true) != null;
 
   let popupElement = $state.raw<HTMLElement | null>(null);
+  let renderHasAriaLabel = $state(false);
   let originalPositionerStyles: Record<string, string> | null = null;
   let initialPlaced = false;
   let reachedMaxHeight = false;
 
+  // Filterable popup pointer/nested focus state (from upstream `useFilterDropdownPopup`)
+  let nestedFocusElement: Element | null = null;
+  let popupPointerType = 'mouse';
+
   const scrollArrowFrame = AnimationFrame.create();
 
   $effect(() => () => scrollArrowFrame.cancel());
+
+  // Warn in dev when a filterable select opens without `<Select.Input>`
+  $effect(() => {
+    const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+    if (proc?.env?.NODE_ENV === 'production') {
+      return;
+    }
+    if (filterRuntime && store.open && filterRuntime.focusOwner === null) {
+      warn(
+        'A filterable select opened without a <Select.Input>. Render the input inside ' +
+          '<Select.Popup>, or drop <Select.FilterProvider> for a select that does not filter.',
+      );
+    }
+  });
 
   function handleScroll(scroller: HTMLElement): void {
     const posEl = store.positionerElement;
@@ -136,7 +165,7 @@
     }
 
     const scale = getScale(posEl);
-    const currentHeight = normalizeSize(posEl.getBoundingClientRect().height, 'y', scale);
+    const currentHeight = posEl.getBoundingClientRect().height / scale.y;
     const doc = ownerDocument(posEl);
     const win = ownerWindow(posEl);
     const positionerStyles = win.getComputedStyle(posEl);
@@ -403,7 +432,7 @@
       ) {
         const first = store.getConnectedItems()[0];
         if (first && !first.isDisabled()) {
-          store.setHighlightedElement(first.element, false, false);
+          store.setHighlightedElement(first.element, false, false, REASONS.none);
         }
       }
     } finally {
@@ -434,11 +463,68 @@
     },
   });
 
+  function restoreFilterInputFocus(event: MouseEvent, enteredTrigger: boolean): void {
+    const focusOwner = filterRuntime?.focusOwner;
+    if (!store.open || !focusOwner) {
+      return;
+    }
+
+    const currentTarget = event.currentTarget as HTMLElement;
+    const activeEl = activeElement(ownerDocument(currentTarget));
+    if (activeEl === focusOwner || contains(currentTarget, activeEl)) {
+      return;
+    }
+
+    let submenuTrigger: HTMLElement | null = null;
+    const nearestPopup = event.composedPath().find((node) => {
+      if (!isHTMLElement(node)) {
+        return false;
+      }
+      if (node.getAttribute('role') === 'dialog' || node.hasAttribute('data-rootownerid')) {
+        return true;
+      }
+      if (node.hasAttribute('aria-haspopup')) {
+        submenuTrigger = node;
+      }
+      return false;
+    });
+    if (nearestPopup !== currentTarget) {
+      return;
+    }
+
+    if (nestedFocusElement && !(enteredTrigger && submenuTrigger)) {
+      return;
+    }
+    if (
+      enteredTrigger &&
+      submenuTrigger &&
+      isElement(event.relatedTarget) &&
+      contains(submenuTrigger, event.relatedTarget)
+    ) {
+      return;
+    }
+    refocusOwner(focusOwner);
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
       event.stopPropagation();
     }
     if (store.disabled) return;
+
+    if (filterRuntime) {
+      const target = getTarget(event);
+      if (target === filterRuntime.focusOwner || isTypeableElement(target)) {
+        return;
+      }
+      const closeKey = direction.current === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+      if (event.key === closeKey) {
+        filterRuntime.focusOwner?.focus({ preventScroll: true });
+        event.stopPropagation();
+      }
+      return;
+    }
+
     if (event.key === 'Tab' && event.shiftKey && store.open) {
       const target = event.target as Element | null;
       if (target && popupElement && !popupElement.contains(target)) {
@@ -455,16 +541,16 @@
     }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      store.moveHighlight(1, true);
+      store.moveHighlight(1, true, REASONS.keyboard, event);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      store.moveHighlight(-1, true);
+      store.moveHighlight(-1, true, REASONS.keyboard, event);
     } else if (event.key === 'Home') {
       event.preventDefault();
-      store.moveHighlight('first', true);
+      store.moveHighlight('first', true, REASONS.keyboard, event);
     } else if (event.key === 'End') {
       event.preventDefault();
-      store.moveHighlight('last', true);
+      store.moveHighlight('last', true, REASONS.keyboard, event);
     } else if (
       (event.key === 'Enter' || (event.key === ' ' && !store.isTyping)) &&
       event.target === popupElement &&
@@ -472,6 +558,28 @@
     ) {
       event.preventDefault();
       store.highlightedElement.click();
+    }
+  }
+
+  function onmousedown(event: MouseEvent): void {
+    if (filterRuntime && getTarget(event) === event.currentTarget) {
+      event.preventDefault();
+    }
+  }
+
+  function onfocusin(event: FocusEvent): void {
+    if (!filterRuntime) {
+      return;
+    }
+    const target = getTarget(event);
+    const currentTarget = event.currentTarget as HTMLElement;
+    if (target === filterRuntime.focusOwner) {
+      nestedFocusElement = null;
+    } else if (isHTMLElement(target) && !contains(currentTarget, target) && !isRefocusingOwner()) {
+      nestedFocusElement = target;
+    }
+    if (store.open && target === currentTarget) {
+      filterRuntime.focusOwner?.focus({ preventScroll: true });
     }
   }
 
@@ -495,7 +603,22 @@
     }
   }
 
+  function onpointerdown(event: PointerEvent): void {
+    if (filterRuntime) {
+      popupPointerType = event.pointerType || 'mouse';
+    }
+  }
+
+  function onpointerover(event: PointerEvent): void {
+    if (filterRuntime) {
+      popupPointerType = event.pointerType || 'mouse';
+    }
+  }
+
   function onpointermove(event: PointerEvent): void {
+    if (filterRuntime) {
+      popupPointerType = event.pointerType || 'mouse';
+    }
     if (isStationaryWebKitPointer(event)) {
       return;
     }
@@ -504,22 +627,36 @@
     }
   }
 
+  function onmousemove(event: MouseEvent): void {
+    if (filterRuntime && popupPointerType === 'mouse') {
+      restoreFilterInputFocus(event, false);
+    }
+  }
+
+  function onmouseover(event: MouseEvent): void {
+    if (filterRuntime && popupPointerType === 'mouse' && nestedFocusElement) {
+      restoreFilterInputFocus(event, true);
+    }
+  }
+
   function onpointerleave(event: PointerEvent): void {
     if (
       !store.open ||
       !store.highlightItemOnHover ||
       !store.pointerModality ||
+      !store.resetOnPointerLeave ||
       event.pointerType === 'touch'
     ) {
       return;
     }
     if (store.highlightedElement) {
       const wasFocusedOnItem =
+        !isFilterable &&
         popupElement &&
         document.activeElement &&
         document.activeElement !== popupElement &&
         popupElement.contains(document.activeElement);
-      store.setHighlightedElement(null, false);
+      store.setHighlightedElement(null, false, false, REASONS.pointer, event);
       if (wasFocusedOnItem) {
         popupElement?.focus({ preventScroll: true });
       }
@@ -530,9 +667,21 @@
     untrack(() => {
       popupElement = node;
       store.setPopupElement(node);
+      renderHasAriaLabel = ariaLabelProp == null && node.hasAttribute('aria-label');
     });
+    let observer: MutationObserver | null = null;
+    if (render && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        untrack(() => {
+          renderHasAriaLabel = ariaLabelProp == null && node.hasAttribute('aria-label');
+        });
+      });
+      observer.observe(node, { attributes: true, attributeFilter: ['aria-label'] });
+    }
     return () => {
+      observer?.disconnect();
       untrack(() => {
+        renderHasAriaLabel = false;
         if (popupElement === node) {
           popupElement = null;
           store.setPopupElement(null);
@@ -549,34 +698,73 @@
     };
   });
 
+  const filterDialogAriaLabelledBy = $derived.by(() => {
+    if (!isFilterable) {
+      return ariaLabelledByProp;
+    }
+    if (ariaLabelledByProp != null) {
+      return ariaLabelledByProp;
+    }
+    if (ariaLabelProp != null || renderHasAriaLabel) {
+      return undefined;
+    }
+    return (
+      resolveAriaLabelledBy(labelableCtx.labelId, store.labelId) ??
+      store.triggerElement?.id ??
+      undefined
+    );
+  });
+
   const componentState = $derived<SelectPopupState>({
     open: store.open,
     side: positioner.side,
     align: positioner.align,
     transitionStatus: store.transitionStatus,
+    instant: store.instantType,
   });
 
   const renderProps = $derived([
     store.floatingInteractionProps,
     {
-      ...(store.hasListPart
+      ...(isFilterable
         ? {
-            role: 'presentation',
+            id: `${store.triggerId}-popup`,
+            role: 'dialog' as const,
+            'aria-label': ariaLabelProp,
+            'aria-labelledby': filterDialogAriaLabelledBy,
+            'aria-activedescendant': undefined,
+            'aria-orientation': undefined,
+            'aria-multiselectable': undefined,
+            'aria-readonly': undefined,
           }
-        : {
-            id: store.floatingId,
-            role: 'listbox',
-            'aria-multiselectable': store.multiple ? 'true' : undefined,
-            'aria-readonly': store.readOnly ? 'true' : undefined,
-          }),
+        : store.hasListPart
+          ? {
+              role: 'presentation' as const,
+              'aria-label': ariaLabelProp,
+              'aria-labelledby': ariaLabelledByProp,
+            }
+          : {
+              id: store.floatingId,
+              role: 'listbox' as const,
+              'aria-label': ariaLabelProp,
+              'aria-labelledby': ariaLabelledByProp,
+              'aria-multiselectable': store.multiple ? 'true' : undefined,
+              'aria-readonly': store.readOnly ? 'true' : undefined,
+            }),
       ...FOCUSABLE_POPUP_PROPS,
       ...(positioner.alignItemWithTriggerActive
         ? { style: store.hasListPart ? { height: '100%' } : LIST_FUNCTIONAL_STYLES }
         : undefined),
       onkeydown,
+      onmousedown,
+      onfocusin,
       onscroll,
       onblur,
+      onpointerdown,
+      onpointerover,
       onpointermove,
+      onmousemove,
+      onmouseover,
       onpointerleave,
     },
     getDisabledMountTransitionStyles(store.transitionStatus),
@@ -590,13 +778,19 @@
   modal={false}
   disabled={!store.mounted}
   initialFocus={() => {
+    if (filterRuntime) {
+      const touchOpen =
+        (store.openMethod === 'touch' || store.openMethod === 'pen') && !filterRuntime.virtualPress;
+      return touchOpen ? false : (filterRuntime.focusOwner ?? false);
+    }
     if (popupElement && popupElement.contains(ownerDocument(popupElement).activeElement)) {
       return false;
     }
     return store.highlightedElement ?? popupElement;
   }}
   returnFocus={finalFocus}
-  restoreFocus="popup"
+  restoreFocus={true}
+  previousFocusableElement={store.triggerElement}
 >
   <Render
     defaultTagName="div"

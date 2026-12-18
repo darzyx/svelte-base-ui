@@ -4,8 +4,9 @@
   import { Render } from '../../use-render/index.js';
   import { createButton } from '../../internals/use-button/createButton.svelte.js';
   import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+  import { NOOP } from '../../internals/noop.js';
   import { REASONS } from '../../internals/reasons.js';
-  import { contains } from '../../floating/index.js';
+  import { contains, getFloatingFocusElement, getTarget } from '../../floating/index.js';
   import { isVirtualClick, isVirtualPointerEvent } from '../../floating/utils/event.js';
   import {
     createSetFieldFocused,
@@ -17,11 +18,15 @@
     useLabelableContext,
   } from '../../internals/labelable-provider/index.js';
   import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping.js';
+  import { addEventListener } from '../../utils/addEventListener.js';
   import { ownerDocument } from '../../utils/owner.js';
   import { Timeout } from '../../utils/timeout.svelte.js';
   import type { Side } from '../../internals/createAnchorPositioning.svelte.js';
+  import type { BaseUIEvent } from '../../types/index.js';
   import { isMouseWithinBounds, resolveAriaLabelledBy } from '../utils.js';
   import { useSelectRootContext } from '../SelectContext.svelte.js';
+  import { useSelectFilterRuntimeForStore } from '../filter/SelectFilterState.svelte.js';
+  import { createSelectFilterKeyDown, isTypingKey } from '../filter/selectFilterKeyDown.js';
   import type { SelectTriggerProps, SelectTriggerState } from '../types.js';
 
   const SELECTED_DELAY = 400;
@@ -48,8 +53,18 @@
   }: SelectTriggerProps = $props();
 
   const store = useSelectRootContext();
+  const filterRuntime = useSelectFilterRuntimeForStore(store);
+  const isFilterable = filterRuntime !== null;
   const fieldCtx = useFieldRootContext();
   const labelableCtx = useLabelableContext();
+
+  const handleFilterInputKeyDown = isFilterable
+    ? createSelectFilterKeyDown({
+        store,
+        // The trigger only relays vertical arrows, which navigate regardless of input text.
+        getHasValue: () => false,
+      })
+    : null;
 
   const getTriggerId = createLabelableId({
     id: () => idProp,
@@ -77,40 +92,55 @@
   });
 
   const timeoutFocus = Timeout.create();
-  const timeoutMouseDown = Timeout.create();
   const selectedDelayTimeout = Timeout.create();
-  let flushPendingMouseUpListener: (() => void) | null = null;
+  let removeMouseUpListener: () => void = NOOP;
 
   $effect(() => {
     if (store.open) {
-      flushPendingMouseUpListener?.();
       selectedDelayTimeout.start(SELECTED_DELAY, () => {
         store.selectionState.allowUnselectedMouseUp = true;
         store.selectionState.allowSelectedMouseUp = true;
       });
       return () => {
         selectedDelayTimeout.clear();
+        removeMouseUpListener();
+        removeMouseUpListener = NOOP;
       };
     }
 
     store.selectionState.allowSelectedMouseUp = false;
     store.selectionState.allowUnselectedMouseUp = false;
     store.selectionState.dragY = 0;
-    flushPendingMouseUpListener = null;
-    timeoutMouseDown.clear();
     return undefined;
   });
 
   $effect(() => {
     return () => {
       timeoutFocus.clear();
-      timeoutMouseDown.clear();
       selectedDelayTimeout.clear();
+      removeMouseUpListener();
+      removeMouseUpListener = NOOP;
     };
   });
 
-  function onkeydown(event: KeyboardEvent): void {
+  function onkeydown(event: BaseUIEvent<KeyboardEvent>): void {
     if (disabled) return;
+
+    // Filterable trigger relay: while open, hand arrow keys and typing directly to the input.
+    if (filterRuntime && store.open && filterRuntime.focusOwner) {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        filterRuntime.focusOwner.focus({ preventScroll: true });
+        handleFilterInputKeyDown?.(event);
+        event.preventDefault();
+        event.preventBaseUIHandler?.();
+        return;
+      }
+      if (isTypingKey(event)) {
+        filterRuntime.focusOwner.focus({ preventScroll: true });
+        return;
+      }
+    }
+
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!store.open) {
@@ -156,7 +186,11 @@
 
   function onpointerdown(event: PointerEvent): void {
     if (disabled) return;
-    if (isVirtualPointerEvent(event)) {
+    const isVirtual = isVirtualPointerEvent(event);
+    if (filterRuntime) {
+      filterRuntime.virtualPress = isVirtual;
+    }
+    if (isVirtual) {
       store.setOpenHighlightFallback('first');
     } else {
       store.setOpenHighlightFallback(null);
@@ -187,7 +221,7 @@
         return;
       }
 
-      const mouseUpTarget = mouseEvent.target as Element | null;
+      const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
       if (
         contains(triggerElement, mouseUpTarget) ||
@@ -203,15 +237,10 @@
       store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
     }
 
-    const attachMouseUp = () => {
-      flushPendingMouseUpListener = null;
-      timeoutMouseDown.clear();
-      doc.addEventListener('mouseup', handleMouseUp, { once: true });
-    };
-    flushPendingMouseUpListener = attachMouseUp;
-
-    // Firefox can fire this upon mousedown
-    timeoutMouseDown.start(0, attachMouseUp);
+    // Attach synchronously so a fast click consumes the `{ once: true }` listener immediately
+    // instead of leaving an unrelated mouseup listener dangling (#6048, #5951).
+    removeMouseUpListener();
+    removeMouseUpListener = addEventListener(doc, 'mouseup', handleMouseUp, { once: true });
   }
 
   const triggerAttachment: Attachment<HTMLElement> = (node) => {
@@ -234,9 +263,19 @@
   };
 
   const labelledBy = $derived(resolveAriaLabelledBy(labelableCtx.labelId, store.labelId));
-  const ariaControls = $derived(
-    store.open ? (store.listElement?.id ?? store.popupElement?.id ?? store.floatingId) : undefined,
-  );
+  const ariaControls = $derived.by(() => {
+    if (!store.open) {
+      return undefined;
+    }
+    if (isFilterable) {
+      return (
+        getFloatingFocusElement(store.positionerElement)?.id ||
+        store.popupElement?.id ||
+        `${store.triggerId}-popup`
+      );
+    }
+    return store.listElement?.id ?? store.popupElement?.id ?? store.floatingId;
+  });
 
   // Sync explicit idProp with labelable context
   $effect.pre(() => {
@@ -258,7 +297,7 @@
     {
       id: resolvedId,
       role: 'combobox',
-      'aria-haspopup': 'listbox' as const,
+      'aria-haspopup': isFilterable ? ('dialog' as const) : ('listbox' as const),
       'aria-expanded': store.open ? 'true' : 'false',
       'aria-controls': ariaControls,
       'aria-labelledby': labelledBy,

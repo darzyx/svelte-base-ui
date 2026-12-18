@@ -1,7 +1,7 @@
 {
   "name": "svelte-base-ui",
   "version": "1.0.0-rc.2",
-  "description": "Complete Svelte 5 port of Base UI v1.9.0. All 38 components and 6 utilities, unstyled and accessible.",
+  "description": "Complete Svelte 5 port of Base UI v1.10.0. All 40 components and 6 utilities, unstyled and accessible.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -129,6 +129,11 @@
       "svelte": "./dist/input/index.js",
       "default": "./dist/input/index.js"
     },
+    "./listbox": {
+      "types": "./dist/listbox/index.d.ts",
+      "svelte": "./dist/listbox/index.js",
+      "default": "./dist/listbox/index.js"
+    },
     "./menu": {
       "types": "./dist/menu/index.d.ts",
       "svelte": "./dist/menu/index.js",
@@ -163,6 +168,11 @@
       "types": "./dist/otp-field/index.d.ts",
       "svelte": "./dist/otp-field/index.js",
       "default": "./dist/otp-field/index.js"
+    },
+    "./password-field": {
+      "types": "./dist/password-field/index.d.ts",
+      "svelte": "./dist/password-field/index.js",
+      "default": "./dist/password-field/index.js"
     },
     "./popover": {
       "types": "./dist/popover/index.d.ts",

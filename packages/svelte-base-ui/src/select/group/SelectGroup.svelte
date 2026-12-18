@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Render } from '../../use-render/index.js';
-  import { setSelectGroupContext } from '../SelectContext.svelte.js';
+  import { setSelectGroupContext, useSelectRootContext } from '../SelectContext.svelte.js';
+  import { createSelectFilterGroup } from '../filter/createSelectFilterGroup.svelte.js';
   import type { SelectGroupProps } from '../types.js';
 
   let {
+    hidden: hiddenProp,
     class: classProp,
     style: styleProp,
     render,
@@ -12,6 +14,9 @@
     children,
     ...restProps
   }: SelectGroupProps = $props();
+
+  const store = useSelectRootContext(true);
+  const filterGroup = createSelectFilterGroup(store);
 
   let labelId = $state<string | undefined>(undefined);
 
@@ -28,6 +33,7 @@
     {
       role: 'group',
       'aria-labelledby': labelId,
+      hidden: filterGroup.hidden || hiddenProp || undefined,
     },
     restProps,
   ]);

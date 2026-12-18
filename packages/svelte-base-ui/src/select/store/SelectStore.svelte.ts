@@ -19,15 +19,25 @@ import {
   stringifyAsValue,
   type ItemsInput,
 } from '../../internals/resolveValueLabel.js';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails.js';
+import {
+  createChangeEventDetails,
+  createGenericEventDetails,
+} from '../../internals/createBaseUIEventDetails.js';
 import { REASONS } from '../../internals/reasons.js';
-import { attachPreventUnmountOnClose } from '../../utils/popups/popupOpenState.js';
+import {
+  attachPreventUnmountOnClose,
+  getPressPopupInstantType,
+} from '../../utils/popups/popupOpenState.js';
+import { isKeyboardOpen } from '../../utils/isKeyboardOpen.js';
 import { HighlightTracker } from '../../utils/highlightTracker.svelte.js';
 import { getMaxScrollOffset, normalizeScrollOffset } from '../utils.js';
 import type {
+  SelectInstantType,
   SelectItemsProp,
   SelectRootChangeEventDetails,
   SelectRootChangeEventReason,
+  SelectRootHighlightEventDetails,
+  SelectRootHighlightEventReason,
 } from '../types.js';
 
 export interface SelectOptionEntry {
@@ -47,6 +57,7 @@ export interface SelectSelectionState {
 export interface SelectStoreOptions {
   value: () => any;
   open: () => boolean;
+  openProp?: () => boolean | undefined;
   mounted: () => boolean;
   transitionStatus: () => TransitionStatus;
   multiple: () => boolean;
@@ -59,6 +70,9 @@ export interface SelectStoreOptions {
   required: () => boolean;
   modal: () => boolean;
   highlightItemOnHover: () => boolean;
+  filterable?: () => boolean;
+  allowEscape?: () => boolean;
+  resetOnPointerLeave?: () => boolean;
   floatingId: () => string;
   triggerId: () => string;
   onValueChange: (
@@ -69,6 +83,10 @@ export interface SelectStoreOptions {
   onOpenChange: (open: boolean, eventDetails: SelectRootChangeEventDetails) => void;
   commitOpen: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
+  onItemHighlighted?: (
+    itemValue: any,
+    eventDetails: SelectRootHighlightEventDetails,
+  ) => void;
   onForceUnmount: () => void;
   onCloseBlurField?: () => void;
 }
@@ -88,6 +106,14 @@ export class SelectStore {
   scrollHandler: ((scroller: HTMLElement) => void) | null = null;
   initialValue: any;
 
+  /** Callback registered by SelectFilterRuntime when a multiple select toggles an item. */
+  onItemToggle:
+    | ((
+        itemValue: unknown,
+        eventDetails: ReturnType<typeof createChangeEventDetails<SelectRootChangeEventReason>>,
+      ) => void)
+    | null = null;
+
   #options: SelectStoreOptions;
   #triggerElement = $state.raw<HTMLElement | null>(null);
   #valueElement = $state.raw<HTMLElement | null>(null);
@@ -96,6 +122,9 @@ export class SelectStore {
   #listElement = $state.raw<HTMLElement | null>(null);
   #openMethod = $state<InteractionType | null>(null);
   #previousOpenMethod: InteractionType | null = null;
+  #instantType = $state<SelectInstantType>(undefined);
+  #keyboardOpen = $state(false);
+  #navigateFromSelected = $state(false);
   #labelId = $state<string | undefined>(undefined);
   #hasListPart = $state(false);
   #forceMount = $state(false);
@@ -109,20 +138,41 @@ export class SelectStore {
   #triggerInteractionProps = $state.raw<Record<string, any>>({});
   #customPopupId = $state<string | undefined>(undefined);
 
+  // Open-change request tracking (matching upstream BasePopupStore)
+  #requestedOpen = false;
+  #appliedOpenProp: boolean | undefined;
+
+  // Selection anchor: follows `value` while closed/opening, freezes once open settles,
+  // and updates if a newly mounted/updated item matches the current value.
+  #selectionAnchor: unknown;
+
   // O(1) highlight keyed by element identity + lazy DOM-order sort
   #items: SelectOptionEntry[] = [];
   #itemsDirty = false;
   #itemsVersion = $state(0);
-  #prevItemCount = 0;
+  #prevElements: HTMLElement[] = [];
+  #prevItemValues: unknown[] = [];
+  #removedSinceReconcile = false;
   #reconcileScheduled = false;
   #highlight = new HighlightTracker();
+  #highlightedItemId = $state<string | undefined>(undefined);
   #isTyping = false;
   #openHighlightFallback: 'first' | 'last' | null = null;
+
+  // Highlight reporting (`onItemHighlighted`)
+  #pendingHighlight: { reason: SelectRootHighlightEventReason; event?: Event | undefined } | null =
+    null;
+  #reportedHighlight: { index: number | null; value: any } = {
+    index: null,
+    value: undefined,
+  };
 
   constructor(options: SelectStoreOptions) {
     this.#options = options;
     this.onOpenChangeComplete = options.onOpenChangeComplete;
     this.initialValue = untrack(() => options.value());
+    this.#selectionAnchor = this.initialValue;
+    this.#appliedOpenProp = untrack(() => options.openProp?.());
 
     this.floatingRootContext = new FloatingRootStore({
       open: options.open,
@@ -178,6 +228,53 @@ export class SelectStore {
 
   get highlightItemOnHover(): boolean {
     return this.#options.highlightItemOnHover();
+  }
+
+  get filterable(): boolean {
+    return this.#options.filterable?.() ?? false;
+  }
+
+  get allowEscape(): boolean {
+    return this.#options.allowEscape?.() ?? false;
+  }
+
+  get resetOnPointerLeave(): boolean {
+    return this.#options.resetOnPointerLeave?.() ?? true;
+  }
+
+  get instantType(): SelectInstantType {
+    return this.#instantType;
+  }
+
+  setInstantType(val: SelectInstantType): void {
+    if (this.#instantType !== val) {
+      untrack(() => {
+        this.#instantType = val;
+      });
+    }
+  }
+
+  get keyboardOpen(): boolean {
+    return this.#keyboardOpen;
+  }
+
+  set keyboardOpen(val: boolean) {
+    untrack(() => {
+      this.#keyboardOpen = val;
+      if (!val) {
+        this.#openHighlightFallback = null;
+      }
+    });
+  }
+
+  get navigateFromSelected(): boolean {
+    return this.#navigateFromSelected;
+  }
+
+  set navigateFromSelected(val: boolean) {
+    untrack(() => {
+      this.#navigateFromSelected = val;
+    });
   }
 
   get floatingId(): string {
@@ -390,18 +487,102 @@ export class SelectStore {
     return this.#highlight.current;
   }
 
+  get highlightedItemId(): string | undefined {
+    return this.#highlightedItemId;
+  }
+
   isHighlighted(el: HTMLElement | null): boolean {
     return this.#highlight.isHighlighted(el);
   }
 
-  setHighlightedElement(el: HTMLElement | null, focus = false, scroll = focus): void {
-    this.#highlight.set(el);
-    if (focus && el) {
-      el.focus({ preventScroll: true });
+  setHighlightedElement(
+    el: HTMLElement | null,
+    focus = false,
+    scroll = focus,
+    reason: SelectRootHighlightEventReason = REASONS.none,
+    event?: Event,
+  ): void {
+    const changed = this.#highlight.current !== el;
+    if (changed) {
+      this.#pendingHighlight = { reason, event };
+      this.#highlight.set(el);
+      untrack(() => {
+        this.#highlightedItemId = el?.id || undefined;
+      });
+    }
+    if (el) {
+      if (focus) {
+        el.focus({ preventScroll: true });
+      }
       if (scroll) {
         el.scrollIntoView?.({ block: 'nearest' });
       }
     }
+    this.syncHighlight();
+  }
+
+  syncHighlight(): void {
+    const el = this.#highlight.current;
+    if (el && !el.isConnected) {
+      return;
+    }
+
+    untrack(() => {
+      const nextId = el?.id || undefined;
+      if (this.#highlightedItemId !== nextId) {
+        this.#highlightedItemId = nextId;
+      }
+    });
+
+    const connected = this.getConnectedItems();
+    const rawIdx = el ? connected.findIndex((i) => i.element === el) : -1;
+    const index = rawIdx === -1 ? null : rawIdx;
+    const itemValue = index === null ? undefined : connected[index]!.getValue();
+    const reported = this.#reportedHighlight;
+
+    if (
+      (index !== null && itemValue === undefined) ||
+      (index === reported.index &&
+        compareItemEquality(itemValue, reported.value, this.getComparer()))
+    ) {
+      return;
+    }
+
+    const pending = this.#pendingHighlight;
+    this.#pendingHighlight = null;
+    const reason = pending?.reason ?? REASONS.none;
+    const event = pending?.event;
+    this.#reportedHighlight = { index, value: itemValue };
+    this.#options.onItemHighlighted?.(
+      itemValue,
+      createGenericEventDetails(reason, event as any, { index: index ?? -1 }) as any,
+    );
+  }
+
+  syncOpenProp(openProp: boolean | undefined): void {
+    const changed = openProp !== this.#appliedOpenProp;
+    this.#appliedOpenProp = openProp;
+    if (!changed || openProp === undefined) {
+      return;
+    }
+    if (openProp !== this.#requestedOpen) {
+      untrack(() => {
+        this.#instantType = undefined;
+        if (!openProp) {
+          this.#requestedOpen = false;
+          this.#keyboardOpen = false;
+          this.#openHighlightFallback = null;
+        }
+      });
+    }
+  }
+
+  syncSelectionAnchor(nextValue: unknown): void {
+    this.#selectionAnchor = nextValue;
+  }
+
+  get selectionAnchor(): unknown {
+    return this.#selectionAnchor;
   }
 
   getComparer(): (itemValue: any, selectedValue: any) => boolean {
@@ -462,10 +643,14 @@ export class SelectStore {
   setValue(
     nextValue: any,
     eventDetails: ReturnType<typeof createChangeEventDetails<SelectRootChangeEventReason>>,
+    toggledItem?: { value: unknown },
   ): void {
     this.#options.onValueChange(nextValue, eventDetails);
     if (!eventDetails.isCanceled) {
       this.#options.commitValue(nextValue);
+      if (toggledItem) {
+        this.onItemToggle?.(toggledItem.value, eventDetails);
+      }
     }
   }
 
@@ -473,8 +658,9 @@ export class SelectStore {
     if (this.disabled || this.readOnly) return;
 
     const comparer = this.getComparer();
+    const isMultiple = this.multiple;
     let nextValue: any;
-    if (this.multiple) {
+    if (isMultiple) {
       const current = Array.isArray(this.value) ? this.value : [];
       const exists = selectedValueIncludes(current, itemValue, comparer);
       // Always reassign a fresh array (never mutate $state proxy in place)
@@ -487,9 +673,9 @@ export class SelectStore {
       REASONS.itemPress,
       event as MouseEvent | PointerEvent | KeyboardEvent | undefined,
     );
-    this.setValue(nextValue, details);
+    this.setValue(nextValue, details, isMultiple ? { value: itemValue } : undefined);
 
-    if (!this.multiple) {
+    if (!isMultiple) {
       this.setOpen(
         false,
         createChangeEventDetails(
@@ -517,7 +703,6 @@ export class SelectStore {
   }
 
   notifyItemChanged(): void {
-    this.#prevItemCount = Math.max(this.#prevItemCount, this.#items.length);
     this.#itemsDirty = true;
     untrack(() => {
       this.#itemsVersion += 1;
@@ -537,41 +722,94 @@ export class SelectStore {
   #reconcileItems(): void {
     this.#ensureSorted();
     const connected = this.#items.filter((i) => i.element.isConnected);
-    const values = connected.map((i) => i.getValue());
-    const prevCount = this.#prevItemCount;
-    this.#prevItemCount = connected.length;
+    const elements = connected.map((i) => i.element);
+    const itemValues = connected.map((i) => i.getValue());
 
-    if (values.length === 0) {
-      return;
-    }
+    const previousElements = this.#prevElements;
+    const previousValues = this.#prevItemValues;
+    this.#prevElements = elements;
+    this.#prevItemValues = itemValues;
+
+    const elementsChanged =
+      this.#removedSinceReconcile ||
+      previousElements.length !== elements.length ||
+      elements.some((el, idx) => el !== previousElements[idx]);
+    const hadRemoval = this.#removedSinceReconcile;
+    this.#removedSinceReconcile = false;
 
     const comparer = this.getComparer();
     const val = untrack(() => this.value);
     const isMultiple = untrack(() => this.multiple);
-    const eventDetails = createChangeEventDetails<SelectRootChangeEventReason>(REASONS.none);
+    const isOpen = untrack(() => this.open);
+    const isFilterable = untrack(() => this.filterable);
 
-    if (prevCount !== 0 && !isMultiple && val !== null && val !== undefined) {
-      const selectedValueIndex = findItemIndex(values, val, comparer);
-      if (selectedValueIndex === -1) {
+    const isNewItem = (itemValue: unknown, index: number) =>
+      index >= previousValues.length ||
+      !compareItemEquality(itemValue, previousValues[index], comparer);
+
+    // An item that newly holds the current value takes the selected index, as when the
+    // selected option mounts after the value changed. Items that were already there keep it,
+    // so a selection or a controlled change while open doesn't move list navigation.
+    const selectsNewItem = itemValues.some(
+      (itemValue, index) =>
+        isNewItem(itemValue, index) &&
+        findSelectionIndex([itemValue], val, comparer, isMultiple) !== null,
+    );
+
+    if (selectsNewItem) {
+      this.#selectionAnchor = val;
+      if (isOpen && (!isFilterable || this.#navigateFromSelected)) {
+        const nextIdx = findSelectionIndex(itemValues, val, comparer, isMultiple);
+        if (nextIdx !== null) {
+          const entry = connected[nextIdx];
+          if (entry && !entry.isDisabled()) {
+            this.setHighlightedElement(
+              entry.element,
+              !isFilterable,
+              !isFilterable && !this.alignItemWithTriggerActive,
+              REASONS.none,
+            );
+          }
+        }
+      }
+    }
+
+    this.syncHighlight();
+
+    // Filtering unmounts options without removing them from the select: the value stays, and
+    // `Select.Value` resolves its label from `items` rather than from a mounted option.
+    if (isFilterable) {
+      if (elementsChanged && this.#listElement) {
+        this.handleScrollArrowVisibility(this.#listElement);
+      }
+      return;
+    }
+
+    // Removing the selected items resets the value. The first publish of a mount only
+    // reports the items that are there.
+    const itemsRemoved = hadRemoval || (elementsChanged && previousElements.length !== 0);
+    if (itemsRemoved && itemValues.length > 0) {
+      const eventDetails = createChangeEventDetails<SelectRootChangeEventReason>(REASONS.none);
+      const hasItem = (itemValue: any) => findItemIndex(itemValues, itemValue, comparer) !== -1;
+
+      if (!isMultiple && val != null && !hasItem(val)) {
         const initialSelectedValue = this.initialValue;
-        const hasInitial =
-          initialSelectedValue != null &&
-          findItemIndex(values, initialSelectedValue, comparer) !== -1;
-        const nextValue = hasInitial ? initialSelectedValue : null;
+        const nextValue =
+          initialSelectedValue != null && hasItem(initialSelectedValue)
+            ? initialSelectedValue
+            : null;
         this.setValue(nextValue, eventDetails);
+      }
+
+      if (isMultiple && Array.isArray(val)) {
+        const nextValue = val.filter(hasItem);
+        if (nextValue.length !== val.length) {
+          this.setValue(nextValue, eventDetails);
+        }
       }
     }
 
-    if (prevCount !== 0 && isMultiple && Array.isArray(val)) {
-      const nextValue = val.filter(
-        (selectedItemValue) => findItemIndex(values, selectedItemValue, comparer) !== -1,
-      );
-      if (nextValue.length !== val.length) {
-        this.setValue(nextValue, eventDetails);
-      }
-    }
-
-    if (untrack(() => this.open) && this.alignItemWithTriggerActive) {
+    if (elementsChanged && isOpen && this.alignItemWithTriggerActive) {
       this.setScrollArrowVisibility(false, false);
       if (this.#positionerElement) {
         this.#positionerElement.style.height = '';
@@ -580,6 +818,12 @@ export class SelectStore {
         this.#popupElement.style.height = '';
       }
     }
+  }
+
+  clearPublishedItems(): void {
+    this.#prevElements = [];
+    this.#prevItemValues = [];
+    this.#removedSinceReconcile = false;
   }
 
   registerItem(entry: SelectOptionEntry): () => void {
@@ -591,11 +835,14 @@ export class SelectStore {
     this.#scheduleReconcile();
 
     return () => {
-      this.#prevItemCount = Math.max(this.#prevItemCount, this.#items.length);
+      this.#removedSinceReconcile = true;
       const idx = this.#items.indexOf(entry);
       if (idx !== -1) this.#items.splice(idx, 1);
       if (this.#highlight.current === entry.element) {
         this.#highlight.set(null);
+        untrack(() => {
+          this.#highlightedItemId = undefined;
+        });
       }
       untrack(() => {
         this.#itemsVersion += 1;
@@ -605,16 +852,16 @@ export class SelectStore {
   }
 
   /**
-   * Returns the `<Select.ItemText>` element of the first selected item (in rendered DOM order),
-   * or of the first item when no value is selected. Returns `null` if no `<Select.ItemText>`
-   * element is rendered (matching upstream `SelectPopup.tsx:261-269`).
+   * Returns the `<Select.ItemText>` element of the selected item (derived from `selectionAnchor`
+   * and the published item list), or of the first item when no value is selected.
    */
   getAlignmentTextElement(): HTMLElement | null {
     const items = this.getConnectedItems();
     if (items.length === 0) return null;
-    const selected = items.find((e) => this.isSelected(e.getValue()));
-    if (selected) {
-      const textEl = selected.getTextElement();
+    const selectedIdx = this.getSelectedIndex();
+    if (selectedIdx !== null) {
+      const selected = items[selectedIdx];
+      const textEl = selected?.getTextElement() ?? null;
       return textEl && textEl.isConnected ? textEl : null;
     }
     if (!this.hasSelectedValue) {
@@ -706,14 +953,20 @@ export class SelectStore {
     const items = this.getConnectedItems();
     if (items.length === 0) return null;
     const values = items.map((i) => i.getValue());
-    return findSelectionIndex(values, this.value, this.getComparer(), this.multiple);
+    return findSelectionIndex(values, this.#selectionAnchor, this.getComparer(), this.multiple);
   }
 
-  highlightIndex(index: number, focus = true, scroll = focus): void {
+  highlightIndex(
+    index: number,
+    focus = !this.filterable,
+    scroll = focus,
+    reason: SelectRootHighlightEventReason = REASONS.none,
+    event?: Event,
+  ): void {
     const items = this.getConnectedItems();
     const entry = items[index];
-    if (entry && !entry.isDisabled()) {
-      this.setHighlightedElement(entry.element, focus, scroll);
+    if (entry && (this.filterable || !entry.isDisabled())) {
+      this.setHighlightedElement(entry.element, focus, scroll, reason, event);
     }
   }
 
@@ -721,48 +974,89 @@ export class SelectStore {
     this.#openHighlightFallback = target;
   }
 
-  highlightSelectedOrFirst(focus = true): void {
+  peekOpenHighlightFallback(): 'first' | 'last' | null {
+    return this.#openHighlightFallback;
+  }
+
+  highlightSelectedOrFirst(focus = !this.filterable): void {
     this.pointerModality = false;
     const items = this.getConnectedItems();
     const fallback = this.#openHighlightFallback;
     this.#openHighlightFallback = null;
     if (items.length === 0) return;
 
-    // First selected item in rendered DOM order (works across single, multiple, and groups)
-    const selected = items.find((e) => !e.isDisabled() && this.isSelected(e.getValue()));
-    if (selected) {
-      // Do not scrollIntoView when aligned positioning owns scrollTop
-      this.setHighlightedElement(
-        selected.element,
-        focus,
-        focus && !this.alignItemWithTriggerActive,
-      );
-      return;
+    const isFilterable = this.filterable;
+    const canNavigateFromSelected = !isFilterable || this.#navigateFromSelected;
+
+    if (canNavigateFromSelected) {
+      const selectedIdx = this.getSelectedIndex();
+      if (selectedIdx !== null) {
+        const selected = items[selectedIdx];
+        if (selected && (isFilterable || !selected.isDisabled())) {
+          // Do not scrollIntoView when aligned positioning owns scrollTop
+          this.setHighlightedElement(
+            selected.element,
+            focus,
+            !this.alignItemWithTriggerActive,
+            REASONS.none,
+          );
+          return;
+        }
+      }
     }
 
-    const enabled = items.filter((e) => !e.isDisabled());
-    if (enabled.length === 0) return;
+    const candidates = isFilterable ? items : items.filter((e) => !e.isDisabled());
+    if (candidates.length === 0) return;
 
-    if (fallback || this.openMethod === 'keyboard') {
-      const target = fallback === 'last' ? enabled[enabled.length - 1]! : enabled[0]!;
-      this.setHighlightedElement(target.element, focus, focus && !this.alignItemWithTriggerActive);
+    if (fallback || this.#keyboardOpen || (!isFilterable && this.openMethod === 'keyboard')) {
+      const target = fallback === 'last' ? candidates[candidates.length - 1]! : candidates[0]!;
+      this.setHighlightedElement(
+        target.element,
+        focus,
+        !this.alignItemWithTriggerActive,
+        REASONS.none,
+      );
     }
   }
 
-  moveHighlight(delta: 1 | -1 | 'first' | 'last', focus = true): void {
+  moveHighlight(
+    delta: 1 | -1 | 'first' | 'last',
+    focus = !this.filterable,
+    reason: SelectRootHighlightEventReason = REASONS.keyboard,
+    event?: Event,
+  ): void {
     this.pointerModality = false;
     const list = this.getConnectedItems();
     if (list.length === 0) return;
     if (delta === 'first') {
-      this.setHighlightedElement(list[0]!.element, focus);
+      this.setHighlightedElement(list[0]!.element, focus, true, reason, event);
       return;
     }
     if (delta === 'last') {
-      this.setHighlightedElement(list[list.length - 1]!.element, focus);
+      this.setHighlightedElement(list[list.length - 1]!.element, focus, true, reason, event);
       return;
     }
     const current = this.#highlight.current;
     const currentIdx = current ? list.findIndex((i) => i.element === current) : -1;
+
+    if (this.filterable) {
+      let nextIdx: number | null;
+      if (currentIdx === -1) {
+        nextIdx = delta > 0 ? 0 : list.length - 1;
+      } else if (this.allowEscape) {
+        const candidate = currentIdx + delta;
+        nextIdx = candidate < 0 || candidate >= list.length ? null : candidate;
+      } else {
+        nextIdx = (currentIdx + delta + list.length) % list.length;
+      }
+      if (nextIdx === null) {
+        this.setHighlightedElement(null, false, false, reason, event);
+      } else {
+        this.setHighlightedElement(list[nextIdx]!.element, false, true, reason, event);
+      }
+      return;
+    }
+
     let nextIdx: number;
     if (currentIdx === -1) {
       nextIdx = delta > 0 ? 0 : list.length - 1;
@@ -775,22 +1069,23 @@ export class SelectStore {
         document.activeElement !== current &&
         ((delta > 0 && currentIdx === 0) || (delta < 0 && currentIdx === list.length - 1))
       ) {
-        this.setHighlightedElement(current, true);
+        this.setHighlightedElement(current, true, true, reason, event);
         return;
       }
       nextIdx = Math.max(0, Math.min(list.length - 1, currentIdx + delta));
     }
-    this.setHighlightedElement(list[nextIdx]!.element, focus);
+    this.setHighlightedElement(list[nextIdx]!.element, focus, true, reason, event);
   }
 
   clearAfterUnmount(): void {
-    this.#highlight.set(null);
+    this.setHighlightedElement(null, false, false, REASONS.none);
     this.pointerModality = false;
     this.#isTyping = false;
     this.#openHighlightFallback = null;
     this.#previousOpenMethod = null;
     untrack(() => {
       this.#openMethod = null;
+      this.#keyboardOpen = false;
       this.#scrollUpArrowVisible = false;
       this.#scrollDownArrowVisible = false;
       this.#preventUnmountingOnClose = false;
@@ -807,6 +1102,12 @@ export class SelectStore {
       return;
     }
 
+    // Unified open-change rule (#6111): a controlled popup can hold a request the `open` prop
+    // hasn't caught up with yet, so a close is dropped only when both are closed.
+    if (!nextOpen && !this.open && !this.#requestedOpen) {
+      return;
+    }
+
     const shouldPreventUnmount = attachPreventUnmountOnClose(eventDetails);
     const details = eventDetails as SelectRootChangeEventDetails;
 
@@ -815,13 +1116,23 @@ export class SelectStore {
       return;
     }
 
-    this.floatingRootContext.dispatchOpenChange(nextOpen, details);
+    this.#requestedOpen = nextOpen;
 
-    if (nextOpen) {
-      this.#preventUnmountingOnClose = false;
-    } else {
-      this.#preventUnmountingOnClose = shouldPreventUnmount();
-    }
+    const nativeEvent = details.event as Event | undefined;
+    const nextInstantType = getPressPopupInstantType(nextOpen, details.reason, nativeEvent);
+    const nextKeyboardOpen = nextOpen && isKeyboardOpen(details.reason, nativeEvent);
+
+    untrack(() => {
+      this.#instantType = nextInstantType;
+      this.#keyboardOpen = nextKeyboardOpen;
+      if (nextOpen) {
+        this.#preventUnmountingOnClose = false;
+      } else {
+        this.#preventUnmountingOnClose = shouldPreventUnmount();
+      }
+    });
+
+    this.floatingRootContext.dispatchOpenChange(nextOpen, details);
 
     this.#options.commitOpen(nextOpen);
 

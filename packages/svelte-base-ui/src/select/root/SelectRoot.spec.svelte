@@ -1,6 +1,15 @@
 <script lang="ts">
   import { expectType } from '../../test/expectType.js';
-  import { Select, type SelectRootProps } from '../index.js';
+  import {
+    Select,
+    type SelectClearState,
+    type SelectFilterProviderChangeEventDetails,
+    type SelectInputState,
+    type SelectPopupState,
+    type SelectPositionerState,
+    type SelectRootHighlightEventDetails,
+    type SelectRootProps,
+  } from '../index.js';
   import { mergeProps } from '../../merge-props/index.js';
 
   const objectItems = [
@@ -85,6 +94,21 @@
   ): SelectRootProps<Value, Multiple> {
     return props;
   }
+
+  // Filterable select & v1.10.0 type checks
+  let filterQuery = $state('');
+  const selectFilter = Select.useFilter({ sensitivity: 'base' });
+  expectType<boolean, ReturnType<typeof selectFilter.contains>>(
+    selectFilter.contains('France', 'fr'),
+  );
+  const _checkPopupInstant = (state: SelectPopupState) => {
+    expectType<'click' | 'dismiss' | undefined, typeof state.instant>(state.instant);
+  };
+  const _checkPositionerInstant = (state: SelectPositionerState) => {
+    expectType<'click' | 'dismiss' | undefined, typeof state.instant>(state.instant);
+  };
+  void _checkPopupInstant;
+  void _checkPositionerInstant;
 </script>
 
 <Select.Root items={groupedItemsReadonly} />
@@ -269,3 +293,48 @@
   }}
 />
 <Select.Root multiple defaultValue={tupleValue} onValueChange={setArrayValue} />
+
+<!-- Filterable select & onItemHighlighted -->
+<Select.FilterProvider
+  bind:value={filterQuery}
+  autoHighlight="always"
+  onValueChange={(nextValue, details) => {
+    expectType<string, typeof nextValue>(nextValue);
+    expectType<SelectFilterProviderChangeEventDetails, typeof details>(details);
+    expectType<boolean | undefined, typeof details.isItemPress>(details.isItemPress);
+  }}
+>
+  <Select.Root
+    items={objectItems}
+    defaultValue="a"
+    onItemHighlighted={(itemValue, details) => {
+      expectType<string | undefined, typeof itemValue>(itemValue);
+      expectType<SelectRootHighlightEventDetails, typeof details>(details);
+      expectType<number, typeof details.index>(details.index);
+    }}
+  >
+    <Select.Trigger />
+    <Select.Portal>
+      <Select.Positioner>
+        <Select.Popup>
+          <Select.Input
+            class={(state) => {
+              expectType<SelectInputState, typeof state>(state);
+              return state.highlighted ? 'hi' : '';
+            }}
+          />
+          <Select.Clear
+            class={(state) => {
+              expectType<SelectClearState, typeof state>(state);
+              return state.disabled ? 'dis' : '';
+            }}
+          />
+          <Select.Empty>No matches</Select.Empty>
+          <Select.List>
+            <Select.Item value="a">Apple</Select.Item>
+          </Select.List>
+        </Select.Popup>
+      </Select.Positioner>
+    </Select.Portal>
+  </Select.Root>
+</Select.FilterProvider>
