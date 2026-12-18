@@ -163,7 +163,11 @@
       const initialDiff = isInitialTop
         ? getMaxScrollTop(scroller) - scroller.scrollTop
         : scroller.scrollTop;
-      if (scroller.scrollTop === expectedScrollTop && initialDiff > 0) {
+      if (
+        scroller.scrollTop === expectedScrollTop &&
+        initialDiff > 0 &&
+        initialDiff <= SCROLL_EDGE_TOLERANCE_PX
+      ) {
         store.handleScrollArrowVisibility(scroller);
         return;
       }

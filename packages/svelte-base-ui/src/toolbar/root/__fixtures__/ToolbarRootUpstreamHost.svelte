@@ -34,6 +34,10 @@
 
   let secondEl = $state<HTMLElement | null>(null);
 
+  function focusOnMount(node: HTMLElement): void {
+    node.focus();
+  }
+
   $effect(() => {
     if (scenario === 'focus-mount-effect') {
       secondEl?.focus();
@@ -124,8 +128,7 @@
     <Toolbar.Button>First</Toolbar.Button>
     <Toolbar.Button>
       {#snippet render(props)}
-        <!-- svelte-ignore a11y_autofocus -->
-        <button {...props} type="button" autofocus>Second</button>
+        <button {@attach focusOnMount} {...props} type="button">Second</button>
       {/snippet}
     </Toolbar.Button>
   </Toolbar.Root>
@@ -136,8 +139,7 @@
     {#if showSecond}
       <Toolbar.Button>
         {#snippet render(props)}
-          <!-- svelte-ignore a11y_autofocus -->
-          <button {...props} type="button" autofocus>Second</button>
+          <button {@attach focusOnMount} {...props} type="button">Second</button>
         {/snippet}
       </Toolbar.Button>
     {/if}

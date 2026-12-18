@@ -223,11 +223,6 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveFocus();
       await expect.element(second).toHaveAttribute('tabindex', '0');
 
-      // Svelte's `autofocus` helper focuses in a microtask while leaving the native
-      // `autofocus` attribute set; clear it once initial focus is verified so WebKit's
-      // deferred HTML autofocus flush cannot steal focus back from `Before` mid-Tab.
-      (second.element() as HTMLButtonElement).autofocus = false;
-
       const user = rtlUserEvent.setup();
       const before = screen.getByRole('button', { name: 'Before' });
       (before.element() as HTMLElement).focus();
@@ -254,8 +249,6 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveFocus();
       await expect.element(second).toHaveAttribute('tabindex', '0');
       await expect.element(first).toHaveAttribute('tabindex', '-1');
-
-      (second.element() as HTMLButtonElement).autofocus = false;
 
       const user = rtlUserEvent.setup();
       const before = screen.getByRole('button', { name: 'Before' });

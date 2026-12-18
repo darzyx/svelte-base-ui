@@ -88,7 +88,9 @@ describe('<Drawer.VirtualKeyboardProvider /> — alignment, labels, touch edge c
 
       vi.advanceTimersToNextFrame();
       scrollBottom = 480;
-      await vi.runAllTimersAsync();
+      // Run all fake timers synchronously so a real browser focus-reveal scroll cannot
+      // interleave between fake frames and the delayed realign passes.
+      vi.runAllTimers();
 
       expect(scroll.scrollTop).toBe(280);
       expect(scrollToSpy).toHaveBeenCalledTimes(1);

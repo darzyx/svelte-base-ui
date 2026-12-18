@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import rtlUserEvent from '@testing-library/user-event';
 import { userEvent } from 'vitest/browser';
 import { Timeout } from '../../utils/timeout.svelte.js';
 import type { MenuPopupState } from '../types.js';
@@ -43,18 +44,19 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
         },
       });
 
+      const user = rtlUserEvent.setup();
       const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
       const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });
 
-      await userEvent.hover(trigger1);
+      await user.hover(trigger1);
       await waitFor(() => {
         expect(screen.getByTestId('content').textContent).toBe('1');
       });
 
-      await userEvent.hover(trigger2, { force: true });
-      await expect
-        .poll(() => screen.getByTestId('content').textContent, { interval: 10 })
-        .toBe('2');
+      await user.hover(trigger2);
+      await waitFor(() => {
+        expect(screen.getByTestId('content').textContent).toBe('2');
+      });
 
       if (settleTriggerChange) {
         await waitFor(() => {
@@ -65,6 +67,7 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
       instantsWhileEnding.length = 0;
 
       return {
+        user,
         trigger1,
         trigger2,
         instantsWhileEnding,
@@ -73,9 +76,9 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
     }
 
     it('does not apply the trigger-change instant to a hover close after switching triggers', async () => {
-      const { trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { user, trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await userEvent.unhover(trigger2, { force: true });
+      await user.unhover(trigger2);
       await waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -110,18 +113,20 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
         },
       });
 
+      const user = rtlUserEvent.setup();
       const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
       const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });
 
-      await userEvent.hover(trigger1);
+      await user.hover(trigger1);
       await waitFor(() => {
         expect(screen.queryByTestId('popup')).not.toBeNull();
       });
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-starting-style');
+      });
 
-      await waitMs(100);
-
-      await userEvent.hover(trigger2, { force: true });
-      await userEvent.unhover(trigger2, { force: true });
+      await user.hover(trigger2);
+      await user.unhover(trigger2);
 
       await waitFor(
         () => {
@@ -136,18 +141,20 @@ describe('<Menu.Root /> detached triggers (browser)', () => {
     });
 
     it('does not restore the trigger-change instant after a hover close has started', async () => {
-      const { trigger2, popup } = await renderHoverDetachedTriggers({
+      const { user, trigger2, popup } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
       });
 
       const positioner = screen.getByTestId('positioner');
-      await expect
-        .poll(() => positioner.getAnimations().length, { interval: 10 })
-        .toBeGreaterThan(0);
+      await waitFor(() => {
+        expect(positioner.getAnimations().length).toBeGreaterThan(0);
+      });
       const switchAnimations = positioner.getAnimations();
 
-      await userEvent.unhover(trigger2, { force: true });
-      await expect.poll(() => popup.hasAttribute('data-ending-style'), { interval: 10 }).toBe(true);
+      await user.unhover(trigger2);
+      await waitFor(() => {
+        expect(popup).toHaveAttribute('data-ending-style');
+      });
 
       await Promise.all(switchAnimations.map((animation) => animation.finished));
 
