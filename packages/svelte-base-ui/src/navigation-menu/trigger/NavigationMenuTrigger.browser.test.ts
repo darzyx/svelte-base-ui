@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitFor } from '@testing-library/svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 import rtlUserEvent from '@testing-library/user-event';
@@ -196,8 +197,11 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     await user.hover(productBtn);
 
-    await expect.poll(() => document.querySelector('[data-testid="popup-root"]')).not.toBeNull();
-    const popupRoot = document.querySelector('[data-testid="popup-root"]') as HTMLElement;
+    const popupRoot = await waitFor(() => {
+      const el = document.querySelector('[data-testid="popup-root"]') as HTMLElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
     const setPropertySpy = vi.spyOn(popupRoot.style, 'setProperty');
     const getWidthCallsSince = (startIndex = 0) =>
       getPopupWidthCalls(
@@ -206,7 +210,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
         >,
       );
 
-    await expect.poll(() => popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+    await waitFor(() => {
+      expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+    });
 
     const callsBeforeSolutionsHover = setPropertySpy.mock.calls.length;
 
@@ -235,8 +241,11 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
 
     await user.hover(productBtn);
 
-    await expect.poll(() => document.querySelector('[data-testid="popup-root"]')).not.toBeNull();
-    const popupRoot = document.querySelector('[data-testid="popup-root"]') as HTMLElement;
+    const popupRoot = await waitFor(() => {
+      const el = document.querySelector('[data-testid="popup-root"]') as HTMLElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
     const positioner = popupRoot.parentElement as HTMLElement;
     const setPositionerPropertySpy = vi.spyOn(positioner.style, 'setProperty');
     const getPositionerWidthCallsSince = (startIndex = 0) =>
@@ -246,7 +255,9 @@ describe('<NavigationMenu.Trigger /> (browser)', () => {
         >,
       );
 
-    await expect.poll(() => positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
+    await waitFor(() => {
+      expect(positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
+    });
 
     let popupWidth = 700;
     let popupHeight = 420;

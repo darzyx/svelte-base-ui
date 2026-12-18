@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
+import rtlUserEvent from '@testing-library/user-event';
 import type { TextDirection } from '../../direction-provider/index.js';
 import type { Orientation } from '../../types/index.js';
 import ToolbarRootUpstreamHost from './__fixtures__/ToolbarRootUpstreamHost.svelte';
@@ -222,13 +223,16 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveFocus();
       await expect.element(second).toHaveAttribute('tabindex', '0');
 
-      // Let WebKit finish its native HTML autofocus flush before moving focus away.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      // Svelte's `autofocus` helper focuses in a microtask while leaving the native
+      // `autofocus` attribute set; clear it once initial focus is verified so WebKit's
+      // deferred HTML autofocus flush cannot steal focus back from `Before` mid-Tab.
+      (second.element() as HTMLButtonElement).autofocus = false;
 
+      const user = rtlUserEvent.setup();
       const before = screen.getByRole('button', { name: 'Before' });
       (before.element() as HTMLElement).focus();
       await expect.element(before).toHaveFocus();
-      await userEvent.tab();
+      await user.keyboard('[Tab]');
       await expect.element(second).toHaveFocus();
     });
 
@@ -251,13 +255,13 @@ describe('<Toolbar.Root /> (browser)', () => {
       await expect.element(second).toHaveAttribute('tabindex', '0');
       await expect.element(first).toHaveAttribute('tabindex', '-1');
 
-      // Let WebKit finish its native HTML autofocus flush before moving focus away.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      (second.element() as HTMLButtonElement).autofocus = false;
 
+      const user = rtlUserEvent.setup();
       const before = screen.getByRole('button', { name: 'Before' });
       (before.element() as HTMLElement).focus();
       await expect.element(before).toHaveFocus();
-      await userEvent.tab();
+      await user.keyboard('[Tab]');
       await expect.element(second).toHaveFocus();
     });
 

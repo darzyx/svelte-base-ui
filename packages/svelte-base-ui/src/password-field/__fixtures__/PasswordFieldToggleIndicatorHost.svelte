@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PasswordField } from '../index.js';
+  import { PasswordFieldPreview as PasswordField } from '../index.js';
 
   let {
     scenario = 'basic',

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { describeConformance } from '../../test/describeConformance.js';
-import { Listbox } from '../index.js';
+import { ListboxPreview as Listbox } from '../index.js';
 import ListboxRootWrapper from '../__fixtures__/ListboxRootWrapper.svelte';
 import ListboxListHost from '../__fixtures__/ListboxListHost.svelte';
 

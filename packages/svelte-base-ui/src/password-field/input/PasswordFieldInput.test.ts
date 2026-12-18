@@ -5,7 +5,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { PasswordField } from '../index.js';
+import { PasswordFieldPreview as PasswordField } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import { getSvelteComponentFilename } from '../../test/hydrate.js';
 import PasswordFieldInputHost from '../__fixtures__/PasswordFieldInputHost.svelte';

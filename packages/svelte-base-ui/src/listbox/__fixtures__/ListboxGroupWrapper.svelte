@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Listbox } from '../index.js';
+  import { ListboxPreview as Listbox } from '../index.js';
 
   let { children }: { children?: Snippet } = $props();
 </script>

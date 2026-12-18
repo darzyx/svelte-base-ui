@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { userEvent } from 'vitest/browser';
+import rtlUserEvent from '@testing-library/user-event';
 import { Popover } from '../index.js';
 import PopoverDetachedTriggersHost from './__fixtures__/PopoverDetachedTriggersHost.svelte';
 
@@ -119,15 +119,16 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
         onEndingInstant: (instant: string | undefined) => instantsWhileEnding.push(instant),
       });
 
-      const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
-      const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });
+      const user = rtlUserEvent.setup();
+      const trigger1 = screen.getByRole('button', { name: 'Trigger 1' }).element() as HTMLElement;
+      const trigger2 = screen.getByRole('button', { name: 'Trigger 2' }).element() as HTMLElement;
 
-      await trigger1.hover();
+      await user.hover(trigger1);
       await vi.waitFor(() => {
         expect(screen.getByTestId('content').element().textContent).toBe('1');
       });
 
-      await trigger2.hover();
+      await user.hover(trigger2);
       await vi.waitFor(() => {
         expect(screen.getByTestId('content').element().textContent).toBe('2');
       });
@@ -145,6 +146,7 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
 
       return {
         screen,
+        user,
         trigger1,
         trigger2,
         instantsWhileEnding,
@@ -153,9 +155,9 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
     }
 
     it('does not apply the trigger-change instant to a hover close after switching triggers', async () => {
-      const { trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { user, trigger2, popup, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await userEvent.unhover(trigger2);
+      await user.unhover(trigger2);
       await vi.waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });
@@ -177,9 +179,9 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
     });
 
     it('does not apply the trigger-change instant after switching back to the original trigger', async () => {
-      const { screen, trigger1, instantsWhileEnding } = await renderHoverDetachedTriggers();
+      const { screen, user, trigger1, instantsWhileEnding } = await renderHoverDetachedTriggers();
 
-      await trigger1.hover();
+      await user.hover(trigger1);
       await vi.waitFor(() => {
         expect(screen.getByTestId('content').element().textContent).toBe('1');
       });
@@ -191,7 +193,7 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
       });
       instantsWhileEnding.length = 0;
 
-      await userEvent.unhover(trigger1);
+      await user.unhover(trigger1);
       await vi.waitFor(() => {
         expect(screen.getByTestId('popup').element()).toHaveAttribute('data-ending-style');
       });
@@ -200,18 +202,18 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
     });
 
     it('does not restore the trigger-change instant after a reopen on the same trigger', async () => {
-      const { screen, trigger2 } = await renderHoverDetachedTriggers({
+      const { screen, user, trigger2 } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
         switchDuration: 500,
         exitDuration: 400,
       });
 
-      await userEvent.unhover(trigger2);
+      await user.unhover(trigger2);
       await vi.waitFor(() => {
         expect(screen.getByTestId('popup').element()).toHaveAttribute('data-ending-style');
       });
 
-      await trigger2.hover();
+      await user.hover(trigger2);
       await vi.waitFor(() => {
         expect(screen.getByTestId('popup').element()).not.toHaveAttribute('data-ending-style');
       });
@@ -264,8 +266,9 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
         expect(document.querySelector('[data-testid="popup"]')).not.toBeNull();
       });
 
-      // Wait for initial positioning to settle
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await vi.waitFor(() => {
+        expect(screen.getByTestId('popup').element()).not.toHaveAttribute('data-starting-style');
+      });
 
       controls!.setTriggerId!('t2');
       await vi.waitFor(() => {
@@ -333,17 +336,20 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
         onOpenedTriggerId: (id: string | undefined) => openedTriggerIds.push(id),
       });
 
-      const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
-      const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });
+      const user = rtlUserEvent.setup();
+      const trigger1 = screen.getByRole('button', { name: 'Trigger 1' }).element() as HTMLElement;
+      const trigger2 = screen.getByRole('button', { name: 'Trigger 2' }).element() as HTMLElement;
 
-      await trigger1.hover();
+      await user.hover(trigger1);
       await vi.waitFor(() => {
         expect(document.querySelector('[data-testid="popup"]')).not.toBeNull();
       });
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await vi.waitFor(() => {
+        expect(screen.getByTestId('popup').element()).not.toHaveAttribute('data-starting-style');
+      });
 
-      await trigger2.hover();
-      await userEvent.unhover(trigger2);
+      await user.hover(trigger2);
+      await user.unhover(trigger2);
 
       await vi.waitFor(
         () => {
@@ -358,7 +364,7 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
     });
 
     it('does not restore the trigger-change instant after a hover close has started', async () => {
-      const { screen, trigger2, popup } = await renderHoverDetachedTriggers({
+      const { screen, user, trigger2, popup } = await renderHoverDetachedTriggers({
         settleTriggerChange: false,
       });
 
@@ -368,7 +374,7 @@ describe('<Popover.Root /> (detached triggers, browser)', () => {
       });
       const switchAnimations = positioner.getAnimations();
 
-      await userEvent.unhover(trigger2);
+      await user.unhover(trigger2);
       await vi.waitFor(() => {
         expect(popup).toHaveAttribute('data-ending-style');
       });

@@ -1,11 +1,26 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
+import { platform } from '../../utils/platform/index.js';
 import { Toast } from '../index.js';
 import ToastViewportHost from '../__fixtures__/ToastViewportHost.svelte';
 import ToastViewportV110Host from '../__fixtures__/ToastViewportV110Host.svelte';
 
+// WebKit on macOS (and Linux WebKitGTK) does not move focus to native `<button>` elements on mouse clicks.
+function focusButtonOnWebKit(el: Element): void {
+  if (platform.engine.webkit) {
+    (el as HTMLElement).focus();
+  }
+}
+
 describe('<Toast.Viewport /> browser', () => {
+  beforeEach(() => {
+    (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  afterEach(() => {
+    (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
   it('sets the measured frontmost toast height CSS variable', async () => {
     const screen = await render(ToastViewportHost);
 
@@ -26,8 +41,7 @@ describe('<Toast.Viewport /> browser', () => {
       await userEvent.click(addButton);
       await userEvent.click(addButton);
       await userEvent.click(addButton);
-      // macOS WebKit does not focus native buttons on pointer click.
-      (addButton.element() as HTMLElement).focus();
+      focusButtonOnWebKit(addButton.element());
       expect(screen.getByTestId('root').all()).toHaveLength(3);
 
       for (let remaining = 3; remaining > 0; remaining -= 1) {
@@ -41,7 +55,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await userEvent.click(addButton);
-      (addButton.element() as HTMLElement).focus();
+      focusButtonOnWebKit(addButton.element());
 
       // Pressing the toast text moves focus into the toast; the close button is pressed next.
       await userEvent.click(screen.getByTestId('title'));
@@ -67,7 +81,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const origin = screen.getByRole('button', { name: 'origin' });
       await userEvent.click(origin);
-      (origin.element() as HTMLElement).focus();
+      focusButtonOnWebKit(origin.element());
       await userEvent.click(screen.getByTestId('a-title'));
       await expect.element(screen.getByTestId('a')).toHaveFocus();
 
@@ -91,7 +105,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const origin = screen.getByRole('button', { name: 'origin' });
       await userEvent.click(origin);
-      (origin.element() as HTMLElement).focus();
+      focusButtonOnWebKit(origin.element());
       await userEvent.click(screen.getByTestId('a-title'));
       await expect.element(screen.getByTestId('a')).toHaveFocus();
 
@@ -104,7 +118,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       const addButton = screen.getByRole('button', { name: 'add' });
       await userEvent.click(addButton);
-      (addButton.element() as HTMLElement).focus();
+      focusButtonOnWebKit(addButton.element());
 
       await userEvent.keyboard('{F6}{Tab}');
       await expect.element(screen.getByTestId('root')).toHaveFocus();
@@ -137,7 +151,7 @@ describe('<Toast.Viewport /> browser', () => {
 
       await userEvent.keyboard('{Escape}');
       await expect.element(screen.getByTestId('replacement')).toBeInTheDocument();
-      await expect.element(screen.getByTestId('first')).not.toBeInTheDocument();
+      expect(screen.getByTestId('first').query()).toBe(null);
       await expect.element(origin).toHaveFocus();
     });
 

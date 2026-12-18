@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import { Listbox } from '../index.js';
+  import { ListboxPreview as Listbox } from '../index.js';
 
   let {
     mode = 'basic',

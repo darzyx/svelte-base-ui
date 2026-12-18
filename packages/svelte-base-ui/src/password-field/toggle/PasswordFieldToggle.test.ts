@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { PasswordField } from '../index.js';
+import { PasswordFieldPreview as PasswordField } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import PasswordFieldToggleHost from '../__fixtures__/PasswordFieldToggleHost.svelte';
 

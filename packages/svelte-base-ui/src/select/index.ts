@@ -1,5 +1,7 @@
 export * as Select from './index.parts.js';
 export { SelectSeparatorDataAttributes } from './utils.js';
+export * as SelectInputDataAttributes from './input/SelectInputDataAttributes.js';
+export * as SelectClearDataAttributes from './clear/SelectClearDataAttributes.js';
 export type {
   Filter as SelectFilter,
   GetFilterParameters as SelectFilterOptions,

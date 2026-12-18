@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { PasswordField } from '../index.js';
+import { PasswordFieldPreview as PasswordField } from '../index.js';
 import { describeConformance } from '../../test/describeConformance.js';
 import PasswordFieldGroupHost from '../__fixtures__/PasswordFieldGroupHost.svelte';
 

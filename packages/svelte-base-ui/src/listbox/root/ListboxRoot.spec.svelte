@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import { expectType } from '../../test/expectType.js';
-  import { Listbox, type ListboxItemProps, type ListboxRootProps } from '../index.js';
+  import {
+    ListboxPreview as Listbox,
+    type ListboxPreviewItemProps as ListboxItemProps,
+    type ListboxPreviewRootProps as ListboxRootProps,
+  } from '../index.js';
 
   let singleValue = $state<string | null>('a');
   const setSingleValue = (next: string | null) => {

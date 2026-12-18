@@ -123,6 +123,10 @@
     let cumulativeDelta = 0;
 
     function handleScrubPointerUp(event: PointerEvent): void {
+      // Stop scrubbing immediately on release so pointermove events arriving during
+      // Firefox's 20ms pointer-lock exit delay cannot scrub or suppress the click.
+      isScrubbingRef = false;
+
       function handler(): void {
         try {
           ownerDocument(scrubEl).exitPointerLock?.();
@@ -211,7 +215,7 @@
 
   // If the scrub area unmounts mid-scrub, release pointer lock and clear root scrubbing without committing.
   $effect(() => () => {
-    if (isScrubbingRef) {
+    if (isScrubbingRef || isScrubbing) {
       isScrubbingRef = false;
       nf.setIsScrubbing(false);
       try {

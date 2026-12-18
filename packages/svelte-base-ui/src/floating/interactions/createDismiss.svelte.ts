@@ -111,13 +111,12 @@ export function createDismiss(
   // receive lower layer numbers than their children (matching React's top-down render order).
   $effect.pre(() => {
     const store = getStore();
-    const enabled = options.enabled?.() ?? true;
-    if (store.open && enabled) {
+    if (store.open) {
       if (layer === 0) {
         openCount += 1;
         layer = openCount;
       }
-    } else if (!store.open) {
+    } else {
       layer = 0;
     }
   });

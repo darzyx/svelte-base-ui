@@ -182,6 +182,7 @@ export function createNavigationMenuPopupSize(
   // replaced the content when the effect runs, so the popup can no longer be
   // measured for the size to animate from.
   let sizedValue: unknown = null;
+  let activeMutationObserver: MutationObserver | null = null;
 
   $effect(() => {
     const isOpen = open();
@@ -205,6 +206,12 @@ export function createNavigationMenuPopupSize(
 
     const contentReplaced = sizedValue != null && sizedValue !== currentValue;
     sizedValue = currentValue;
+
+    // Discard DOM mutations produced by the value switch itself so the MutationObserver
+    // doesn't treat the panel swap as an interrupted in-panel content mutation.
+    if (contentReplaced) {
+      activeMutationObserver?.takeRecords();
+    }
 
     const currentSize = getCurrentSize(popup, contentReplaced ? renderedSize : null);
     transitionToContentSize(popup, positioner, currentSize);
@@ -252,7 +259,7 @@ export function createNavigationMenuPopupSize(
     };
   });
 
-  $effect(() => {
+  $effect.pre(() => {
     const isOpen = open();
     void value();
     const observedElement = contentRef.current;
@@ -286,6 +293,7 @@ export function createNavigationMenuPopupSize(
       }
     });
 
+    activeMutationObserver = mutationObserver;
     mutationObserver.observe(observedElement, {
       childList: true,
       subtree: true,
@@ -297,6 +305,9 @@ export function createNavigationMenuPopupSize(
     });
 
     return () => {
+      if (activeMutationObserver === mutationObserver) {
+        activeMutationObserver = null;
+      }
       mutationObserver.disconnect();
     };
   });

@@ -48,5 +48,3 @@ export function createRenderedId(
     attachment,
   };
 }
-
-export const useRenderedId = createRenderedId;

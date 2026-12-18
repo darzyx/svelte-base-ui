@@ -4,7 +4,7 @@
   import { DirectionProvider } from '../../direction-provider/index.js';
   import { mergeProps } from '../../merge-props/index.js';
   import type { BaseUIEvent } from '../../types/index.js';
-  import { Listbox } from '../index.js';
+  import { ListboxPreview as Listbox } from '../index.js';
   import type {
     ListboxRootChangeEventDetails,
     ListboxRootHighlightEventDetails,

@@ -11,8 +11,8 @@ Updated to full parity with [`mui/base-ui@v1.10.0`](https://github.com/mui/base-
 
 ### Added
 
-- **New `Listbox` component** (`svelte-base-ui/listbox`): `Root`, `Label`, `List`, `Group`, `GroupLabel`, `Item`, and `ItemIndicator` with single, multiple, and opt-in selection, O(1) highlight tracking, roving focus, keyboard navigation, and typeahead.
-- **New `PasswordField` component** (`svelte-base-ui/password-field`): `Root`, `Group`, `Input`, `Toggle`, and `ToggleIndicator` with SSR-safe masking, focus/selection preservation, native reveal suppression, form submit/reset masking, and full `Field` integration.
+- **New `ListboxPreview` component (Preview)** (`svelte-base-ui/listbox`): `Root`, `Label`, `List`, `Group`, `GroupLabel`, `Item`, and `ItemIndicator` with single, multiple, and opt-in selection, O(1) highlight tracking, roving focus, keyboard navigation, and typeahead.
+- **New `PasswordFieldPreview` component (Preview)** (`svelte-base-ui/password-field`): `Root`, `Group`, `Input`, `Toggle`, and `ToggleIndicator` with SSR-safe masking, focus/selection preservation, native reveal suppression, form submit/reset masking, and full `Field` integration.
 - **Filterable `Select`**: Added `Select.FilterProvider`, `Select.Input`, `Select.Clear`, `Select.Empty`, `Select.useFilter`, and `onItemHighlighted`.
 - **Generic `Menu.RadioGroup`**: Typed `Menu.RadioGroup` generically over `Value`.
 - **New internal export**: `./internals/resolveRenderedId`.

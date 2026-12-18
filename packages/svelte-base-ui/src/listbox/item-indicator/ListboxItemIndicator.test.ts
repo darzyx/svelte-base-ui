@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describeConformance } from '../../test/describeConformance.js';
-import { Listbox } from '../index.js';
+import { ListboxPreview as Listbox } from '../index.js';
 import ListboxItemWrapper from '../__fixtures__/ListboxItemWrapper.svelte';
 import ListboxItemIndicatorHost from '../__fixtures__/ListboxItemIndicatorHost.svelte';
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { userEvent } from 'vitest/browser';
 import rtlUserEvent from '@testing-library/user-event';
 import NavMenuSizedPopupHost from './__fixtures__/NavMenuSizedPopupHost.svelte';
 
@@ -19,7 +20,10 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
       // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
       const user = rtlUserEvent.setup({ pointerEventsCheck: 0 });
 
-      await user.hover(screen.getByRole('button', { name: 'Wide' }).element());
+      // Move the real browser pointer onto Wide first so a stray pointer left in the
+      // 700x400 popup region by an earlier test cannot fire a real mouseleave when
+      // the popup shrinks to 300x200.
+      await userEvent.hover(screen.getByRole('button', { name: 'Wide' }));
 
       await vi.waitFor(() => {
         expect(document.querySelector('[data-testid="popup"]')).not.toBeNull();
@@ -28,8 +32,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-        expect(popup.offsetWidth).toBe(700);
       });
+      expect(popup.offsetWidth).toBe(700);
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
@@ -52,8 +56,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-        expect(popup.offsetWidth).toBe(700);
       });
+      expect(popup.offsetWidth).toBe(700);
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
@@ -79,8 +83,8 @@ describe('<NavigationMenu.Popup /> (browser)', () => {
 
       await vi.waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-        expect(popup.offsetWidth).toBe(700);
       });
+      expect(popup.offsetWidth).toBe(700);
 
       await screen.rerender({ value: null, keepMountedPortal: true });
 

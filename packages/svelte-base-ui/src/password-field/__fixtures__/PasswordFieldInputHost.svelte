@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PasswordField } from '../index.js';
+  import { PasswordFieldPreview as PasswordField } from '../index.js';
   import { Field } from '../../field/index.js';
   import { Form } from '../../form/index.js';
   import { Input } from '../../input/index.js';

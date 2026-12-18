@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Listbox } from '../index.js';
+  import { ListboxPreview as Listbox } from '../index.js';
   import type {
     ListboxRootChangeEventDetails,
     ListboxRootHighlightEventDetails,

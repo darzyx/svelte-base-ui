@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Field } from '../../field/index.js';
-  import { Listbox } from '../index.js';
+  import { ListboxPreview as Listbox } from '../index.js';
 
   let {
     mode = 'basic',

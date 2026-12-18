@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import rtlUserEvent from '@testing-library/user-event';
 import { userEvent } from 'vitest/browser';
 import { REASONS } from '../../internals/reasons.js';
 import { Timeout } from '../../utils/timeout.svelte.js';
@@ -410,7 +411,8 @@ describe('<Menu.Root /> (browser)', () => {
         await userEvent.hover(firstItem);
         await waitFor(() => expect(firstItem).toHaveFocus());
 
-        await userEvent.keyboard('{Escape}');
+        const user = rtlUserEvent.setup();
+        await user.keyboard('{Escape}');
         fireEvent.mouseLeave(screen.getByTestId('menu-positioner'), {
           relatedTarget: document.body,
         });

@@ -123,6 +123,7 @@
   let originalPositionerStyles: Record<string, string> | null = null;
   let initialPlaced = false;
   let reachedMaxHeight = false;
+  let initialScrollTop: number | null = null;
 
   // Filterable popup pointer/nested focus state (from upstream `useFilterDropdownPopup`)
   let nestedFocusElement: Element | null = null;
@@ -150,6 +151,22 @@
     const posEl = store.positionerElement;
     if (!posEl || !popupElement || !initialPlaced) {
       return;
+    }
+
+    if (initialScrollTop !== null) {
+      const expectedScrollTop = initialScrollTop;
+      initialScrollTop = null;
+      // Setting `scroller.scrollTop` during initial alignment dispatches an async `scroll` event
+      // at that exact offset. On Firefox, fractional `maxScrollTop` quantization can leave
+      // `scrollTop` shy of `maxScrollTop` (`diff > 0`) and otherwise nudge `positioner.style.height`.
+      const isInitialTop = posEl.style.top === '0px';
+      const initialDiff = isInitialTop
+        ? getMaxScrollTop(scroller) - scroller.scrollTop
+        : scroller.scrollTop;
+      if (scroller.scrollTop === expectedScrollTop && initialDiff > 0) {
+        store.handleScrollArrowVisibility(scroller);
+        return;
+      }
     }
 
     const isTopPositioned = posEl.style.top === '0px';
@@ -261,6 +278,7 @@
     }
     initialPlaced = false;
     reachedMaxHeight = false;
+    initialScrollTop = null;
     if (originalPositionerStyles) {
       clearStyles(store.positionerElement, originalPositionerStyles);
     }
@@ -405,11 +423,15 @@
           posEl.style.top = positionerRect.height >= maxHeight ? '0' : `${topOffset}px`;
           posEl.style.bottom = '';
           posEl.style.height = `${height}px`;
+          const prevScrollTop = scroller.scrollTop;
           scroller.scrollTop = getMaxScrollTop(scroller);
+          initialScrollTop = scroller.scrollTop !== prevScrollTop ? scroller.scrollTop : null;
         } else {
           posEl.style.top = '';
           posEl.style.bottom = '0';
+          const prevScrollTop = scroller.scrollTop;
           scroller.scrollTop = scrollTop;
+          initialScrollTop = scroller.scrollTop !== prevScrollTop ? scroller.scrollTop : null;
         }
 
         if (textRect) {
