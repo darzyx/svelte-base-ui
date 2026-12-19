@@ -653,6 +653,13 @@
     });
   });
 
+  // Keep reactive subscriptions active on `returnFocus` and `explicitReturnFocus` so Svelte 5.58.x
+  // updates memoized prop/derived getters before unmount cleanup reads them via `untrack()`.
+  $effect.pre(() => {
+    void returnFocus;
+    void explicitReturnFocus;
+  });
+
   // Track return focus targets and restore focus on close/unmount
   let pendingReturnFocus: { cancelled: boolean } | null = null;
 

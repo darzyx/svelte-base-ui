@@ -55,15 +55,21 @@
     };
   };
 
+  let registeredLabelId: string | undefined;
+
   const label = createLabel({
     id: () => labelId,
     fallbackControlId: () => store.triggerElement?.id ?? store.triggerId,
     native: () => false,
     setLabelId: (nextId) => {
-      const current = labelId;
       if (nextId === undefined) {
-        store.setLabelId((prev) => (prev === current ? undefined : prev));
+        const prevRegistered = registeredLabelId;
+        registeredLabelId = undefined;
+        if (prevRegistered !== undefined) {
+          store.setLabelId((prev) => (prev === prevRegistered ? undefined : prev));
+        }
       } else {
+        registeredLabelId = nextId;
         store.setLabelId(nextId);
       }
     },
